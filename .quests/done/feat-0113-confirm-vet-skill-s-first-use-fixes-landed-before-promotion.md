@@ -28,6 +28,7 @@ The maintainer chose on 2026-11-27 to promote [`vet-skill`](../../.agents/skills
 ## Decisions
 
 - **A premise that turned out false:** the quest expected some of the first vetting's fixes might be missing. Its builder (2026-11-27) found all thirteen in the body at `7b918ac`, each with its line, and made no commit; with no commit there was nothing for a separate verifier to check, so the orchestrator spot-checked three of the thirteen against the file (the hooks-off clone, no remote images, the dependency-to-vet-first verdict).
+- **The three spot-checked lines (added 2026-11-29).** In `.agents/skills/vet-skill/SKILL.md` at `7b918ac`: 34-39 the hooks-off clone, 104-105 no remote images, 138-140 the dependency-to-vet-first verdict. `a49860e` removed two metadata lines above them, so from there they sit at 32-37, 102-103 and 136-138.
 
 ## Acceptance criteria (mechanically verifiable)
 

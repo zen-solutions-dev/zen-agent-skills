@@ -25,6 +25,10 @@ The maintainer chose on 2026-11-27 to promote [`research`](../../.agents/skills/
 
 **Out of scope:** A new research procedure. Fetching any source. Any file outside the skill's directory.
 
+## Decisions
+
+- **The lesson report (recorded 2026-11-29), at lines of `.agents/skills/research/SKILL.md` as of that date:** the reach probe, landed (Step 1, lines 56-59); the never-reconstruct rule, landed (Step 2, lines 78-80); the asker's spot-check, landed (Step 4, lines 101-107); the rarity ladder, landed (lines 30-52); the lesson that a refusal can be the environment, not the source, fixed here (`66139ac`; lines 59-61).
+
 ## Acceptance criteria (mechanically verifiable)
 
     ZEN_CHECKS_SCOPE=full python scripts/run-checks.py

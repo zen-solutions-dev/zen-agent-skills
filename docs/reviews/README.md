@@ -21,7 +21,6 @@ Dated reports about this kit, one per pass. None is loaded into a session unaske
 | [Marjana decisions](2026-11-25-marjana-decisions.md) | 2026-11-25 | live | The maintainer's answers to the Marjana decision sheet, verbatim, and what is still open |
 | [Round 2 handoff](2026-11-25-round-2-handoff.md) | 2026-11-25 | live | The brief the round 2 orchestrating session starts from |
 | [Rollout, first adopter](2026-11-25-rollout-first-adopter.md) | 2026-11-25 | live | Campaign G's first slice in the Zen product app, and eight findings for the kit |
-| [Draft promotions, 2026-11-27: plan](2026-11-27-promotions-plan.md) | 2026-11-27 | live | The promotion review of twelve drafts, the maintainer's answers, and the children |
 | [Rollout round 3: plan](2026-11-25-rollout-r3-plan.md) | 2026-11-25 | live | The answers, children and doors for the round after the first adopter run; its skills are in [the dogfood record](2026-11-26-dogfood/rollout-r3.md) |
 | [Plan F1: daily improvement loop](2026-11-25-plan-f1-improvement-loop.md) | 2026-11-25 | live | Plan only (`chore-0110`): a scheduled `improve-architecture` run opening one pull request; asks which repositories |
 | [Plan F2: knowledge wiki](2026-11-25-plan-f2-knowledge-wiki.md) | 2026-11-25 | live | Plan only (`chore-0111`): a private wiki fed by the maintainer's channels, outside this repository |
@@ -29,6 +28,7 @@ Dated reports about this kit, one per pass. None is loaded into a session unaske
 | [Plan F4: issue-to-PR loop](2026-11-25-plan-f4-issue-to-pr.md) | 2026-11-25 | live | Plan only (`chore-0113`): labelled issues on public repositories become draft pull requests |
 | [Plan F5: sandboxed runs](2026-11-25-plan-f5-sandboxed-runs.md) | 2026-11-25 | live | Plan only (`chore-0114`): running untrusted code and skills with no secrets, network or write path |
 | [Rollout campaign map](2026-11-25-plan-rollout-campaign.md) | 2026-11-25 | live | Plan only (`chore-0115`): installing and proving the kit in each of the maintainer's repositories, the Zen product app first |
+| [Draft promotions, 2026-11-27: plan](2026-11-27-promotions-plan.md) | 2026-11-27 | live | The promotion review of twelve drafts, the maintainer's answers, and the children |
 
 Dogfood records for the Marjana workstreams are under [`2026-11-24-dogfood/`](2026-11-24-dogfood/).
 
