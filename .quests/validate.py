@@ -28,6 +28,10 @@ repository has one: exactly one `zen-config` block, known keys, valid values, an
 paths that exist. See zen_config_findings(). A task's optional `mode` must be `afk`
 or `hitl`.
 
+This repository's copy alone also runs two ledger ratchets (chore-0117), each beside a
+shrinking exception list: a closed quest whose id no changelog line names, and an open
+quest whose `parent` resolves nowhere. See ledger_findings().
+
 Standard library only, so it runs anywhere a bare Python 3 does. Exits non-zero
 on any error, so it drops cleanly into CI or a pre-commit hook.
 
@@ -892,6 +896,147 @@ def zen_config_findings(repo_root):
     return found
 
 
+# Two ledger ratchets this repository's copy carries and the `init-worktracking` template
+# does not (chore-0117, retro R-103 and R-105). Whether they belong in the template too is
+# a question for the maintainer: both lean on this repository's ledger shape (a CHANGELOG.md
+# with archives under docs/history/, and a ROADMAP.md of lettered Campaigns), which an
+# adopter's tree at lite does not have. The test that holds the two copies' executable code
+# identical names every one of these as known to differ.
+#
+# Each has an exception list beside it. An entry is `(quest id, why it is excused)`.
+# **Each list only shrinks**: an entry for a quest the rule no longer finds fails the run as
+# stale, so the change that fixes a quest also deletes its entry, and a test pins each list's
+# ceiling. An entry naming an id the tree does not hold is neither applied nor stale, because
+# a test's fixture tree holds none of the real quests.
+
+# R-103: a closed quest whose id is named on no line of the changelog ledger. The ledger is
+# CHANGELOG.md plus the archives AGENTS.md section 3 moves older lines into. Measured on
+# 2026-11-30 at 7256244 over 261 closed quests: 202 named on no line of CHANGELOG.md alone,
+# 1 once the archives are read (chore-0118). chore-0125, closed at 01ed760 while this was
+# built, was the second when it merged in.
+CHANGELOG_PATH = "CHANGELOG.md"
+CHANGELOG_ARCHIVE_GLOB = "docs/history/changelog-*.md"
+CHANGELOG_LINE_EXCEPTIONS = (
+    ("chore-0118", "closed at 7256244 in round 5's Wave 1; its line is the orchestrator's, "
+                   "written at the round's integration, which deletes this entry with it"),
+    ("chore-0125", "closed at 01ed760 in round 5's Wave 2; its line is the orchestrator's, "
+                   "written at the round's integration, which deletes this entry with it"),
+)
+
+# R-105: an open quest whose `parent` resolves nowhere. Measured on 2026-11-30 at 7256244
+# over 30 open quests: 1 resolves nowhere, this entry. (Over the 261 closed quests, which
+# this rule does not read, the same definition rejects 240, most of them naming a Campaign
+# by its old name, Epic.)
+ROADMAP_PATH = "ROADMAP.md"
+PARENT_EXCEPTIONS = (
+    ("chore-0073", "names the archived 'Kit coherence hardening' section, which is no "
+                   "Campaign and no path; re-parenting it is its owner's edit"),
+)
+CAMPAIGN_HEADING_RE = re.compile(r"^#{1,6}[ \t]+Campaign[ \t]+([A-Z])\b", re.MULTILINE)
+PARENT_CAMPAIGN_RE = re.compile(r"\bCampaign\s+([A-Z])\b")
+PARENT_PATH_RE = re.compile(r"(?<![\w/.-])([\w.-]+(?:/[\w.-]+)+)")
+
+
+def names_quest_id(text, tid):
+    """Whether `text` names `tid` as a whole id: not inside a longer word or number.
+
+    A hyphen may follow it, so a link to the quest's own file (`chore-0118-....md`) names it.
+    """
+    return re.search(r"(?<![\w-])" + re.escape(tid) + r"(?!\w)", text) is not None
+
+
+def parent_resolves(parent, campaigns, repo_root):
+    """Whether a quest's `parent` points at something that exists (R-105), narrowly.
+
+    It resolves when it names `Campaign <letter>` and ROADMAP.md has a heading for that
+    Campaign, or when it holds a repository-relative path with at least one `/` that exists
+    and stays inside the repository. Nothing else resolves: not a chain number
+    (`ROADMAP#9`), not the old name `Epic`, not prose that happens to match a heading.
+    """
+    if not isinstance(parent, str):
+        return False
+    if any(letter in campaigns for letter in PARENT_CAMPAIGN_RE.findall(parent)):
+        return True
+    root = Path(repo_root).resolve()
+    for token in PARENT_PATH_RE.findall(parent):
+        target = (root / token).resolve()
+        if (target == root or root in target.parents) and target.exists():
+            return True
+    return False
+
+
+def ledger_findings(parsed, repo_root):
+    """The two ledger ratchets' findings, as `(file, message)` pairs (R-103, R-105).
+
+    `parsed` maps each quest file to its frontmatter. Each rule runs only when the file it
+    measures against exists (CHANGELOG.md, ROADMAP.md): without one there is nothing to
+    resolve against, and a scaffolded tree at lite has no ROADMAP.md by design. A ledger
+    file that is not UTF-8 is reported, and its rule does not run on a partial read.
+    """
+    repo_root = Path(repo_root)
+    findings = []
+    quests = {}
+    for f, fm in parsed.items():
+        tid = fm.get("id", "")
+        if isinstance(tid, str) and tid:
+            quests.setdefault(tid, (f, fm))
+
+    def rel(f):
+        return f.relative_to(repo_root).as_posix()
+
+    def read(path):
+        try:
+            return read_text_utf8(path)
+        except NotUTF8 as exc:
+            findings.append((rel(path), f"could not be read for the ledger ratchets. {exc}"))
+            return None
+
+    def apply(list_name, entries, found, excuses):
+        excused = {tid for tid, _reason in entries}
+        for tid in sorted(found):
+            if tid not in excused:
+                findings.append(found[tid])
+        for tid, _reason in entries:
+            if tid in quests and tid not in found:
+                findings.append((rel(quests[tid][0]),
+                                 f"on {list_name}, which excuses {excuses}, and it has none; "
+                                 f"delete its entry from {list_name} in .quests/validate.py, "
+                                 f"a list that only shrinks"))
+
+    changelog = repo_root / CHANGELOG_PATH
+    texts = []
+    if changelog.is_file():
+        texts = [read(changelog)] + [read(p) for p in
+                                     sorted(repo_root.glob(CHANGELOG_ARCHIVE_GLOB))
+                                     if p.is_file()]
+    if texts and None not in texts:
+        ledger = "\n".join(texts)
+        found = {}
+        for tid, (f, fm) in quests.items():
+            if f.parent.name == "done" and not names_quest_id(ledger, tid):
+                found[tid] = (rel(f), f"closed quest {tid} is named on no line of "
+                                      f"{CHANGELOG_PATH} or its archives "
+                                      f"({CHANGELOG_ARCHIVE_GLOB}); add its dated line, per "
+                                      f"AGENTS.md section 3, step 5")
+        apply("CHANGELOG_LINE_EXCEPTIONS", CHANGELOG_LINE_EXCEPTIONS, found,
+              "a closed quest with no changelog line")
+
+    roadmap = repo_root / ROADMAP_PATH
+    roadmap_text = read(roadmap) if roadmap.is_file() else None
+    if roadmap_text is not None:
+        campaigns = set(CAMPAIGN_HEADING_RE.findall(roadmap_text))
+        found = {}
+        for tid, (f, fm) in quests.items():
+            parent = fm.get("parent", "")
+            if f.parent.name != "done" and not parent_resolves(parent, campaigns, repo_root):
+                found[tid] = (rel(f), f"parent {parent!r} resolves nowhere: it names no "
+                                      f"Campaign with a heading in {ROADMAP_PATH} and no "
+                                      f"repository path that exists")
+        apply("PARENT_EXCEPTIONS", PARENT_EXCEPTIONS, found,
+              "a parent that resolves nowhere")
+    return findings
+
+
 def main(argv=None) -> int:
     # `argv` is injectable so the CLI layer is reachable from a test, matching
     # validate-skills.py, build-adapters.py, and install.py (chore-0017). Calling
@@ -1099,6 +1244,13 @@ def main(argv=None) -> int:
             err(ZEN_CONFIG_PATH, msg)
     except NotUTF8 as exc:
         err(ZEN_CONFIG_PATH, f"could not be read. {exc}")
+
+    # The two ledger ratchets (chore-0117, R-103 and R-105), each with its shrinking
+    # exception list beside it above. Errors, not warnings: a closed quest with no changelog
+    # line breaks AGENTS.md section 3, and a parent that resolves nowhere points no reader
+    # anywhere. This repository's copy only; see the comment above CHANGELOG_PATH.
+    for path, msg in ledger_findings(parsed, REPO_ROOT):
+        err(path, msg)
 
     # Links are checked in done/ too, unlike touched_files. The asymmetry is
     # deliberate: a completed task's touched_files are a historical claim that

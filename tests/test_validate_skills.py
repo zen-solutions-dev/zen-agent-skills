@@ -21,6 +21,7 @@ import io
 import tempfile
 import unittest
 from pathlib import Path
+from unittest import mock
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
 MODULE_PATH = REPO_ROOT / "scripts" / "validate-skills.py"
@@ -137,8 +138,10 @@ class TestValidatorRun(unittest.TestCase):
         self.assertIn("thin", out)
 
     def test_oversized_body_warns_but_exits_zero(self):
-        # Scenario S-006: a body over the line guideline warns and does not fail.
-        big_body = "\n".join(f"line {i}" for i in range(600)) + "\n"
+        # Scenario S-006: a body over the line guideline warns and does not fail. It gives
+        # the one-line reason chore-0116's 250-line rule asks for, so only S-006 is in play.
+        big_body = ("This body runs past the kit's 250-line guide because it is a fixture.\n"
+                    + "\n".join(f"line {i}" for i in range(600)) + "\n")
         _write_skill(self.root, "epsilon", GOOD_FM.format(name="epsilon", desc=LONG_DESC), body=big_body)
         code, out = _run(self.root)
         self.assertEqual(code, 0)
@@ -2240,6 +2243,9 @@ class TestInvocationMetadata(unittest.TestCase):
         for status in (None, "status: draft", "status: shipped"):
             for invocation in (None, "invocation: user", "invocation: model"):
                 lines = [x for x in (status, invocation) if x]
+                if status == "status: draft":
+                    # A draft carries its drafted date since chore-0116 (R-306).
+                    lines.append('drafted: "2026-11-01"')
                 with self.subTest(lines=lines):
                     _write_skill(self.root, "alpha", self._fm(lines))
                     code, out = _run(self.root)
@@ -2288,11 +2294,12 @@ class TestStepsEndOnDoneWhen(unittest.TestCase):
     heading of the same or a higher level; a criterion is a line that starts "Done when",
     outside a code fence.
 
-    A warning, never an error: other workstreams were rewriting skill bodies when this landed,
-    and a step without a criterion is a defect in the skill rather than a reason to refuse the
-    whole tree. The pair that proves the check reads the criterion rather than the heading is
-    `test_a_step_without_a_criterion_warns` beside `test_a_step_with_a_criterion_is_quiet`:
-    identical headings, one added line, opposite verdicts.
+    A warning when it landed; an error since `chore-0116` (`R-102`), with a shrinking exception
+    list beside the check, `DONE_WHEN_EXCEPTIONS`, seeded empty because no skill tripped it on
+    the day it became an error. The pair that proves the check reads the criterion rather than
+    the heading is `test_a_step_without_a_criterion_fails` beside
+    `test_a_step_with_a_criterion_is_quiet`: identical headings, one added line, opposite
+    verdicts.
     """
 
     FINDING = "with no \"Done when\" line"
@@ -2316,13 +2323,46 @@ class TestStepsEndOnDoneWhen(unittest.TestCase):
         _write_skill(root, "alpha", GOOD_FM.format(name="alpha", desc=LONG_DESC), body=body)
         return _run(root)
 
-    def test_a_step_without_a_criterion_warns(self):
+    def test_a_step_without_a_criterion_fails(self):
+        # chore-0116 (R-102): the convention is an error now, not a warning.
         code, out = self._run_body(self.STEP_NO_CRITERION)
-        self.assertEqual(code, 0, "a missing criterion warns, it never fails the tree")
-        self.assertIn(self.FINDING, out)
+        self.assertEqual(code, 1, out)
+        self.assertTrue(any(line.startswith("ERROR ")
+                            and "alpha/SKILL.md: 1 step(s) " + self.FINDING in line
+                            for line in out.splitlines()), out)
         self.assertIn("1. Survey the tree", out)
         self.assertNotIn("2. Report", out, "the step that has a criterion is not named")
-        self.assertIn("1 warning(s)", out)
+        self.assertIn("1 error(s), 0 warning(s)", out)
+
+    def test_an_exception_listed_skill_passes(self):
+        with mock.patch.object(vs, "DONE_WHEN_EXCEPTIONS",
+                               (("alpha", "a fixture's reason"),)):
+            code, out = self._run_body(self.STEP_NO_CRITERION)
+        self.assertEqual(code, 0, out)
+        self.assertNotIn(self.FINDING, out)
+
+    def test_an_entry_that_excuses_nothing_fails_as_stale(self):
+        with mock.patch.object(vs, "DONE_WHEN_EXCEPTIONS",
+                               (("alpha", "a fixture's reason"),)):
+            code, out = self._run_body(self.STEP_WITH_CRITERION)
+        self.assertEqual(code, 1, out)
+        self.assertTrue(any(line.startswith("ERROR ")
+                            and "alpha/SKILL.md: on DONE_WHEN_EXCEPTIONS, which excuses a "
+                                "step with no \"Done when\" line, and it has none; delete "
+                                "its entry" in line
+                            for line in out.splitlines()), out)
+
+    def test_an_entry_for_a_skill_not_in_the_tree_is_neither_applied_nor_stale(self):
+        # A fixture tree holds none of the real skills, so a shipped entry must not fail it;
+        # that a shipped entry names a real skill is pinned over this repository instead.
+        with mock.patch.object(vs, "DONE_WHEN_EXCEPTIONS",
+                               (("no-such-skill", "a fixture's reason"),)):
+            code, out = self._run_body(self.STEP_WITH_CRITERION)
+        self.assertEqual(code, 0, out)
+
+    def test_the_shipped_list_only_shrinks(self):
+        # Seeded empty on 2026-11-30: no workflow skill had a step without a criterion.
+        self.assertEqual(tuple(vs.DONE_WHEN_EXCEPTIONS), ())
 
     def test_a_step_with_a_criterion_is_quiet(self):
         _, out = self._run_body(self.STEP_WITH_CRITERION)
@@ -2378,3 +2418,103 @@ class TestStepsEndOnDoneWhen(unittest.TestCase):
                 text = (REPO_ROOT / ".agents" / "skills" / name / "SKILL.md").read_text(
                     encoding="utf-8")
                 self.assertEqual(vs.steps_missing_done_when(text), [])
+
+
+class TestLongBodyNeedsAReason(unittest.TestCase):
+    """R-102 (chore-0116): a body past 250 lines carries a one-line reason, or fails.
+
+    The Marjana plan's rule 6 ("Slim what you own") asks for a body under about 250 lines, or a
+    one-line reason in the body for running past it. The detectable form is the one the four
+    bodies that already give a reason share: "runs past", then "250", then "because", in one
+    sentence outside a code fence, which may wrap across lines (`orchestrate`'s does). The
+    skills over the line with no reason on 2026-11-30 are on `LONG_BODY_EXCEPTIONS`, which only
+    shrinks.
+    """
+
+    REASON = ("This body runs past the kit's 250-line guide because the excess is steps "
+              "every run needs.\n")
+
+    def setUp(self):
+        self._tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self._tmp.cleanup)
+        self.root = Path(self._tmp.name)
+        self._trees = 0
+
+    def _run_body(self, body):
+        self._trees += 1
+        root = self.root / f"tree{self._trees}" / "skills"
+        root.mkdir(parents=True)
+        _write_skill(root, "alpha", GOOD_FM.format(name="alpha", desc=LONG_DESC), body=body)
+        return _run(root)
+
+    @staticmethod
+    def _lines(n, head=""):
+        """A body of exactly `n` lines, `head` (whole lines) first."""
+        filler = n - head.count("\n")
+        return head + "".join(f"Line {i} of filler prose.\n" for i in range(filler))
+
+    @staticmethod
+    def _errors(out):
+        return [line for line in out.splitlines() if line.startswith("ERROR ")]
+
+    def test_a_body_past_250_lines_with_no_reason_fails(self):
+        code, out = self._run_body(self._lines(251))
+        self.assertEqual(code, 1, out)
+        self.assertTrue(any("alpha/SKILL.md: body is 251 lines, past the 250-line guide, "
+                            "with no one-line reason" in e for e in self._errors(out)), out)
+
+    def test_exactly_250_lines_passes(self):
+        code, out = self._run_body(self._lines(250))
+        self.assertEqual(code, 0, out)
+
+    def test_a_reason_in_the_body_passes(self):
+        code, out = self._run_body(self._lines(300, "# alpha\n\n" + self.REASON))
+        self.assertEqual(code, 0, out)
+
+    def test_a_reason_wrapped_across_two_lines_passes(self):
+        # orchestrate's form: "250-line guide" ends one line and "because" opens the next.
+        head = ("# alpha\n\nThis body runs past the kit's 250-line guide\n"
+                "because the excess is steps every run needs.\n")
+        code, out = self._run_body(self._lines(300, head))
+        self.assertEqual(code, 0, out)
+
+    def test_a_reason_inside_a_fence_does_not_count(self):
+        head = "# alpha\n\n```text\n" + self.REASON + "```\n"
+        code, out = self._run_body(self._lines(300, head))
+        self.assertEqual(code, 1, out)
+
+    def test_a_sentence_missing_because_does_not_count(self):
+        head = "# alpha\n\nThis body runs past the kit's 250-line guide. Sorry.\n"
+        code, out = self._run_body(self._lines(300, head))
+        self.assertEqual(code, 1, out)
+
+    def test_an_exception_listed_skill_passes(self):
+        with mock.patch.object(vs, "LONG_BODY_EXCEPTIONS", (("alpha", "a fixture's reason"),)):
+            code, out = self._run_body(self._lines(300))
+        self.assertEqual(code, 0, out)
+
+    def test_an_entry_that_excuses_nothing_fails_as_stale(self):
+        with mock.patch.object(vs, "LONG_BODY_EXCEPTIONS", (("alpha", "a fixture's reason"),)):
+            code, out = self._run_body(self._lines(40))
+        self.assertEqual(code, 1, out)
+        self.assertTrue(any("alpha/SKILL.md: on LONG_BODY_EXCEPTIONS, which excuses a body "
+                            "past 250 lines with no reason, and it has none; delete its entry"
+                            in e for e in self._errors(out)), out)
+
+    def test_the_detectable_form_matches_every_reason_the_tree_gives(self):
+        # The oracle is independent of the regex: the four bodies a person wrote a reason
+        # into before this check existed (a search for "250" on 2026-11-30).
+        for name in ("house-review", "orchestrate", "quest-tracker", "systematic-debugging"):
+            with self.subTest(skill=name):
+                text = (REPO_ROOT / ".agents" / "skills" / name / "SKILL.md").read_text(
+                    encoding="utf-8")
+                self.assertTrue(vs.gives_long_body_reason(text))
+
+    def test_the_shipped_list_only_shrinks_and_names_real_skills(self):
+        seeded = {"fix-batch", "pr-describe", "reconcile-worktrees"}
+        names = [name for name, _reason in vs.LONG_BODY_EXCEPTIONS]
+        self.assertLessEqual(set(names), seeded, "LONG_BODY_EXCEPTIONS only shrinks")
+        for name, reason in vs.LONG_BODY_EXCEPTIONS:
+            with self.subTest(skill=name):
+                self.assertTrue((REPO_ROOT / ".agents" / "skills" / name / "SKILL.md").is_file())
+                self.assertTrue(reason.strip(), "every entry says why")
