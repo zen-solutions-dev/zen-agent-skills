@@ -15,8 +15,10 @@ them safe again. It decides four forms, none of which is a line anchor.
 
 Exit codes
 ----------
-    0   every citation this checker can decide still resolves
-    1   at least one citation no longer resolves
+    0   every citation this checker can decide still resolves, or is a double-quoted
+        phrase in a row on the exception list
+    1   at least one citation no longer resolves, or an exception-list entry excuses
+        nothing
     2   the check could not run: no matrix was found, or one was found and could not be
         read, so for that file the question was never asked
 
@@ -55,15 +57,19 @@ Three forms are decided:
 | Test name | `test_*`, anywhere in a matrix row | a `def` under `tests/` | a test name is a Python function name, so no file attribution is needed at all |
 | Symbol | `name(...)` or `UPPER_SNAKE`, in the Evidence column | word-boundary presence in a candidate | a renamed symbol leaves the file entirely |
 | Quoted phrase | a multi-token span, in the Evidence column | normalised substring of a candidate | a substring test against a named file |
-| Double-quoted phrase | a multi-token `"..."` outside code spans, in the Evidence column | the same, with Markdown markup also removed | the same; **reported, never failed**, until its first-run reports are disposed (R-004) |
+| Double-quoted phrase | a multi-token `"..."` outside code spans, in the Evidence column | the same, with Markdown markup also removed | the same; a row on `DOUBLE_QUOTED_EXCEPTIONS` is named, not failed |
 
 The fourth form was added by `feat-0103` (retro `R-004`). Before it, a matrix row quoting
 its source in double quotes was never read, and two such quotes went stale in one change
 (`feat-0083`). Measured on the corpus on 2026-11-25 before it was switched on: 290 phrases,
-24 resolving in no file their row names. Those 24 are listed by the run as `WARN` lines and
-do not change the exit code; the run that disposes of them by hand is what may switch the
-form to failing, the order R-004 asked for. Markup is removed on both sides for this form
-only, because a quoted sentence drops the emphasis and code spans of the prose it quotes.
+24 resolving in no file their row names, listed as `WARN` lines that did not change the exit
+code, the order R-004 asked for: measure, dispose by hand, then fail. `chore-0118` (retro
+`R-307`) did the disposing on 2026-11-30, when 22 remained: 19 cells were requoted or
+pointed at the file holding the phrase, and the 3 rows whose verdict no longer held against
+the moved source went on `DOUBLE_QUOTED_EXCEPTIONS` rather than being requoted into a verdict
+nobody re-derived. Since then an unresolved double-quoted phrase fails like any other
+citation. Markup is removed on both sides for this form only, because a quoted sentence
+drops the emphasis and code spans of the prose it quotes.
 
 Everything else is unchecked and counted as such: single words, flags, task and scenario
 ids, bare filenames, prose, section headings named in running text rather than in
@@ -202,6 +208,35 @@ CODE_SPAN = re.compile(r"`[^`]*`")
 MARKUP = re.compile(r"[`*]")
 DOUBLE_QUOTED_KIND = "double-quoted phrase"
 
+# The double-quoted exception list (chore-0118, retro R-307). Each entry is a row whose
+# quoted source has moved on and whose verdict no longer holds against it, so requoting the
+# source would assert a verdict nobody re-derived. The cell is left as the audit wrote it and
+# the row waits here for a fresh audit (A7). An entry is `(matrix file name, the row's Item
+# cell exactly, why)`, and it excuses only an unresolved double-quoted phrase in that one
+# row. An entry that excuses nothing fails the run, so a re-audit that fixes a row must also
+# delete its entry. **This list only shrinks**: `tests/test_check_citations.py` pins its
+# ceiling. Measured 2026-11-30 at 57b20e9: 22 unresolved phrases, 19 fixed in their cells,
+# these 3 left.
+DOUBLE_QUOTED_EXCEPTIONS = (
+    ("zen-config.conformance.md",
+     "S-014 a reader without the fact discovers it and says so",
+     "Diverged because domain-language keyed discovery on the file; feat-0091's D4 fix "
+     "replaced the quoted clause, so the verdict waits on a fresh audit"),
+    ("zen-config.conformance.md",
+     "S-022 a reader does not rely on a block it cannot parse",
+     "Conformed on 'use none of it, discover instead'; the four readers now say 'use none "
+     "of it' without the discovery half, so the verdict needs re-deriving"),
+    ("zen-config.conformance.md",
+     "S-039 a re-run over a broken file stops",
+     "Diverged because step 6 did not report the validator's findings; feat-0091's D5 fix "
+     "added that, so the verdict waits on a fresh audit"),
+)
+
+
+def _exceptions(exceptions):
+    """The list a run applies: the shipped one unless a caller passes its own."""
+    return DOUBLE_QUOTED_EXCEPTIONS if exceptions is None else tuple(exceptions)
+
 UNCHECKED_ELISION = "signposted elision"
 UNCHECKED_NO_SUBJECT = "no resolvable subject file"
 UNCHECKED_BUILTIN = "builtin name whose presence test could not fail"
@@ -253,9 +288,10 @@ class Result:
     corrected at the one call site that happened to be wrong.
     """
 
-    def __init__(self, matrices, citations, unreadable=()):
+    def __init__(self, matrices, citations, unreadable=(), exceptions=()):
         self.matrices = list(matrices)
         self.citations = list(citations)
+        self.exceptions = tuple(exceptions)
         # Matrices this checker could not ask its question of. Kept apart from the citation
         # counts on purpose: they are not a citation that failed, they are a file whose
         # citations were never looked at, and folding the two together is how `bug-0049`
@@ -307,14 +343,21 @@ class Result:
         return [c for c in self.citations if c.status == "unresolved"]
 
     @property
-    def reported(self):
-        """Double-quoted phrases that resolve nowhere: warned, never failed (R-004).
+    def excepted(self):
+        """Unresolved double-quoted phrases in a row on the exception list: named, not failed."""
+        return [c for c in self.citations if c.status == "excepted"]
 
-        The class is report-only until its first-run reports are disposed by hand, the
-        order R-004 set: measure before switching on, so the switch does not fail every
-        matrix at once over quotes written before anything read them.
+    def stale_exceptions(self):
+        """Entries for a matrix in this tree that excused nothing. Each one fails the run.
+
+        An entry naming a matrix the tree does not hold is not applied and not stale: a
+        fixture tree holds none of the real matrices. That a shipped entry names a real
+        matrix and row is pinned by a test over this repository instead.
         """
-        return [c for c in self.citations if c.status == "reported"]
+        present = {Path(m).name for m in self.matrices}
+        used = {(Path(c.matrix).name, c.item) for c in self.excepted}
+        return [entry for entry in self.exceptions
+                if entry[0] in present and (entry[0], entry[1]) not in used]
 
     def audited_kinds(self):
         """What was actually decided, by form. Sums to `audited`."""
@@ -607,9 +650,15 @@ def _classify(span):
     return None, None
 
 
-def audit(root=None):
-    """Read every matrix and decide every citation in it. Returns a `Result`."""
+def audit(root=None, exceptions=None):
+    """Read every matrix and decide every citation in it. Returns a `Result`.
+
+    `exceptions` is the double-quoted exception list to apply, the shipped
+    `DOUBLE_QUOTED_EXCEPTIONS` when None.
+    """
     root = REPO_ROOT if root is None else Path(root)
+    exceptions = _exceptions(exceptions)
+    excused = {(name, item) for name, item, _reason in exceptions}
     matrices = matrices_under(root)
     index = _index_by_basename(root)
     test_names = _defined_test_names(root)
@@ -705,12 +754,15 @@ def audit(root=None):
                         citations.append(Citation(matrix, item, kind, phrase,
                                                   "unchecked", UNCHECKED_NO_SUBJECT))
                     else:
-                        citations.append(Citation(
-                            matrix, item, kind, phrase,
-                            "resolved" if _resolves(kind, phrase, candidates, sources)
-                            else "reported",
-                            candidates=candidates))
-    return Result(matrices, citations, unreadable)
+                        if _resolves(kind, phrase, candidates, sources):
+                            status = "resolved"
+                        elif (matrix.name, item) in excused:
+                            status = "excepted"
+                        else:
+                            status = "unresolved"
+                        citations.append(Citation(matrix, item, kind, phrase, status,
+                                                  candidates=candidates))
+    return Result(matrices, citations, unreadable, exceptions)
 
 
 def _resolves(kind, needle, candidates, sources):
@@ -757,7 +809,7 @@ def report(result, root, out):
         named = ", ".join(sorted(_relative(c, root) for c in citation.candidates))
         out.write(f"{where}\n")
         out.write(f"    {citation.item}\n")
-        out.write(f"    {citation.kind} `{citation.text}` no longer resolves in "
+        out.write(f"    {citation.kind} {_shown(citation)} no longer resolves in "
                   f"{named or 'any file this row names'}\n")
 
     if unresolved:
@@ -766,17 +818,19 @@ def report(result, root, out):
                   "code before repointing it: a citation repaired without\nre-deriving "
                   "what it supports asserts a freshness the repair did not establish.\n\n")
 
-    reported = result.reported
-    for citation in reported:
+    excepted = result.excepted
+    for citation in excepted:
         where = _relative(citation.matrix, root)
-        named = ", ".join(sorted(_relative(c, root) for c in citation.candidates))
-        out.write(f"WARN  {where}\n    {citation.item}\n    {citation.kind} "
-                  f"\"{citation.text}\" is in none of {named}\n")
-    if reported:
-        out.write("\nA double-quoted phrase that resolves nowhere is reported, not failed, "
-                  "until the class's first-run\nreports are disposed by hand (R-004): the "
-                  "phrase may be a paraphrase, quote a file the row\ndoes not name, or "
-                  "have gone stale.\n\n")
+        out.write(f"EXCEPTED  {where}\n    {citation.item}\n    {citation.kind} "
+                  f"{_shown(citation)} resolves nowhere; the row is on "
+                  f"DOUBLE_QUOTED_EXCEPTIONS\n")
+    stale = result.stale_exceptions()
+    for name, item, _reason in stale:
+        out.write(f"STALE EXCEPTION  {name} / {item}: excuses no unresolved double-quoted "
+                  f"phrase; delete it from DOUBLE_QUOTED_EXCEPTIONS in "
+                  f"scripts/check-citations.py\n")
+    if excepted or stale:
+        out.write("\n")
     # No `if kind != "other"` filter here any more, and none is needed: every citation of
     # the `other` kind is unchecked by construction, so the audited half never holds one.
     # That filter was part of what disguised the arithmetic defect described on `Result`.
@@ -791,8 +845,8 @@ def report(result, root, out):
         if matrix not in unreadable_paths:
             out.write(f"note: {matrix} yielded no citation. Readable, and nothing in it "
                       f"cites anything yet.\n")
-    out.write(f"Matrix citations: {len(unresolved)} unresolved, {len(reported)} "
-              f"double-quoted phrase(s) reported.\n")
+    out.write(f"Matrix citations: {len(unresolved)} unresolved, {len(excepted)} on the "
+              f"double-quoted exception list, {len(stale)} stale exception(s).\n")
     out.write(f"Audited {result.audited} of {result.extracted} citation(s) "
               f"by decidable form: {audited_kinds}.\n")
     out.write(f"Unaudited {result.unaudited} of {result.extracted}, reported rather than "
@@ -810,11 +864,21 @@ def report(result, root, out):
     # the more urgent of the two.
     if result.unreadable:
         return 2
-    return 1 if unresolved else 0
+    return 1 if unresolved or stale else 0
 
 
-def main(argv=None, out=None, root=None) -> int:
-    """Entry point. Takes no options; `argv` exists only to reject any that are passed."""
+def _shown(citation):
+    """The cited text as the matrix writes it: in double quotes for that form, else a span."""
+    if citation.kind == DOUBLE_QUOTED_KIND:
+        return f"\"{citation.text}\""
+    return f"`{citation.text}`"
+
+
+def main(argv=None, out=None, root=None, exceptions=None) -> int:
+    """Entry point. Takes no options; `argv` exists only to reject any that are passed.
+
+    `exceptions` replaces the shipped double-quoted exception list, for a test's fixture.
+    """
     argv = sys.argv[1:] if argv is None else argv
     out = sys.stdout if out is None else out
     if argv:
@@ -822,7 +886,7 @@ def main(argv=None, out=None, root=None) -> int:
                   "always.\n")
         return 2
     root = REPO_ROOT if root is None else Path(root)
-    return report(audit(root), root, out)
+    return report(audit(root, exceptions), root, out)
 
 
 if __name__ == "__main__":
