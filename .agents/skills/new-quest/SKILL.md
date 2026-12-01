@@ -128,7 +128,9 @@ Done when you can state the outcome and the out-of-scope list.
 
 Grep for the symbol, config key, or behavior named in the request. Identify the source files that
 change and their tests, and the scoped test command. `touched_files` carries only paths that exist;
-a file to be created is named, with its exact path, in **Scope**.
+a file to be created is named, with its exact path, in **Scope**. A `hitl` quest that is a person's
+own step and changes no file (a deploy, a dashboard setting) takes `touched_files: []`, which
+`validate.py` accepts; never invent a path to fill it.
 
 Every statement the quest makes about the code ("the regex already handles the anchor form") is
 checked before it is written: run it, grep it, or read it. A confident wrong premise prompts

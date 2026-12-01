@@ -9,6 +9,12 @@ tools carry the transport:
 
 - `create_session` starts a child with its brief as the prompt; `send_message` is how a child
   reports back and how you reply to it.
+- The kit reaches a child through the cloud environment's setup script, which installs it at user
+  scope, with drafts where the run uses them (the Zen Agent Skills repository's `docs/INSTALL.md`
+  shows the script). `install.py` has no project scope, so a brief never asks for one. A child
+  confirms the install with `install.py --check` before work (exit 0: every placed file matches;
+  exit 2: nothing is installed). A user-invoked skill is not listed by the skill tool: read its
+  `SKILL.md`.
 - `list_events` overflows without a tight filter: pass `kinds` (for example `["result"]`) and a
   small `limit`, and use it only to check that a child is alive. The report is the evidence.
 - `send_later` schedules the fallback check-in.

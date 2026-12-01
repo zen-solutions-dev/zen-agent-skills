@@ -2,7 +2,7 @@
 id: chore-0125
 title: Write the round 2 retro's approved wording changes into orchestrate, house-review, house-style, new-quest and CONTRIBUTING
 type: chore
-status: open
+status: done
 priority: P2
 parent: "ROADMAP Campaign A: broadly shareable (docs/reviews/2026-11-30-kit-r5-plan.md)"
 depends_on: [chore-0118]
@@ -24,7 +24,7 @@ created: 2026-11-30
 
 ## Problem
 
-The round 2 retro ([report](../docs/reviews/2026-11-25-retro-marjana-r2.md)) proposed six written-standard and navigation changes, each a two-way door, all approved by the maintainer on 2026-11-30 and none built: `R-308`, `R-309`, `R-310`, `R-311`, `R-312` and `R-313`. Separately, `feat-0110` (round 3) made `.quests/validate.py` accept `touched_files: []` on a `hitl` quest, a person's own step, but [`new-quest`](../.agents/skills/new-quest/SKILL.md) never says so, so its author keeps inventing a path.
+The round 2 retro ([report](../../docs/reviews/2026-11-25-retro-marjana-r2.md)) proposed six written-standard and navigation changes, each a two-way door, all approved by the maintainer on 2026-11-30 and none built: `R-308`, `R-309`, `R-310`, `R-311`, `R-312` and `R-313`. Separately, `feat-0110` (round 3) made `.quests/validate.py` accept `touched_files: []` on a `hitl` quest, a person's own step, but [`new-quest`](../../.agents/skills/new-quest/SKILL.md) never says so, so its author keeps inventing a path.
 
 ## Scope
 
