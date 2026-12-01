@@ -2,7 +2,7 @@
 id: chore-0118
 title: Resolve the double-quoted phrases the citation audit only warns on, then make it fail on them
 type: chore
-status: open
+status: done
 priority: P2
 parent: "ROADMAP Campaign A: broadly shareable (docs/reviews/2026-11-30-kit-r5-plan.md)"
 depends_on: []
@@ -19,7 +19,7 @@ created: 2026-11-30
 
 ## Problem
 
-[`check-citations.py`](../scripts/check-citations.py) audits the Evidence cells of every conformance matrix under [`docs/spec/`](../docs/spec/). For a multi-word double-quoted phrase that resolves in no file its row names, it prints a `WARN` line and passes. When retro `R-004` switched that class on (`feat-0103`, 2026-11-25), 24 phrases were unresolved; the round 2 retro counted 23 at `fcb5419` ([retro report](../docs/reviews/2026-11-25-retro-marjana-r2.md), `R-307`). A warning cannot stop a fix round from leaving a stale quote behind, which is what happened at `S-044` (`3b1bd22`). Retro `R-307`, approved by the maintainer on 2026-11-30, asks for this quest first in the round, before any child edits a contract. The 24, with their two kinds (attribution and stale), are listed in [the platform dogfood record](../docs/reviews/2026-11-25-dogfood/platform.md#the-double-quoted-phrase-class-first-run-r-004).
+[`check-citations.py`](../../scripts/check-citations.py) audits the Evidence cells of every conformance matrix under [`docs/spec/`](../../docs/spec/). For a multi-word double-quoted phrase that resolves in no file its row names, it prints a `WARN` line and passes. When retro `R-004` switched that class on (`feat-0103`, 2026-11-25), 24 phrases were unresolved; the round 2 retro counted 23 at `fcb5419` ([retro report](../../docs/reviews/2026-11-25-retro-marjana-r2.md), `R-307`). A warning cannot stop a fix round from leaving a stale quote behind, which is what happened at `S-044` (`3b1bd22`). Retro `R-307`, approved by the maintainer on 2026-11-30, asks for this quest first in the round, before any child edits a contract. The 24, with their two kinds (attribution and stale), are listed in [the platform dogfood record](../../docs/reviews/2026-11-25-dogfood/platform.md#the-double-quoted-phrase-class-first-run-r-004).
 
 ## Scope
 
