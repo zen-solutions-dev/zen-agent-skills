@@ -5,7 +5,7 @@ type: feat
 status: open
 priority: P2
 parent: "ROADMAP Campaign G: rollout (docs/reviews/2026-11-25-rollout-first-adopter.md, finding 8)"
-depends_on: []
+depends_on: [chore-0118]
 spec: docs/spec/sitrep.md
 scenarios: []
 external: ""
@@ -32,6 +32,10 @@ created: 2026-11-25
 ## Open question
 
 Approve the amendment's order (`.sitrep.json` first, then `zen-config`), or should `zen-config` win over `.sitrep.json`? Recommended: `.sitrep.json` first, because it is sitrep's own file and the more specific one.
+
+## Decision
+
+2026-11-30, the maintainer, in the round 5 decision round: `.sitrep.json` first, then `zen-config`'s `base_branch`, then `origin`'s default branch, then `main`, the recommended order. The order is settled; the amended spec text still needs the maintainer's re-approval in round 5's pull request, so the build child writes the amendment marked pending re-approval and builds against it.
 
 ## Acceptance criteria (mechanically verifiable)
 
