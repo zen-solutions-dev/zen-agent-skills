@@ -70,6 +70,8 @@ Contents, derived from the task log (2026-07-23 to 2026-07-29, now in [`docs/his
 
 ## Task log
 
+- [x] (2026-11-30) Closed [`chore-0124`](.quests/done/chore-0124-quest-tracker-tests-time-limit-flake.md): the two quest-tracker time-limit tests assert that the sandbox's own limit fired, not a 30-second wall clock that counted Node start-up; shown failing on two planted hangs.
+- [x] (2026-11-30) Closed [`chore-0123`](.quests/done/chore-0123-private-terms-and-release-metadata-gates.md): gates `private terms` (`scan-secrets.py --private-terms`, a list kept outside the repository, never echoed) and `release metadata` (`release.py --check`); `release.py` names the tag's commit (`--tag-command`). 15 gates.
 - [x] (2026-11-27) Closed [`feat-0116`](.quests/done/feat-0116-promote-sitrep-vet-skill-research-and-orchestrate-and-extend-two-draft.md): promoted `sitrep`, `vet-skill`, `research` and `orchestrate` (29 shipped, 8 drafts); two drafts extended. [Plan](docs/reviews/2026-11-27-promotions-plan.md).
 - [x] (2026-11-27) Closed [`feat-0115`](.quests/done/feat-0115-fold-round-3-s-lessons-into-orchestrate-before-promotion.md): `orchestrate` folds in round 3: run a local-only gate first, verifiers sweep past scope, name a merge commit where a squash drops history, and the desktop app's limits.
 - [x] (2026-11-27) Closed [`feat-0114`](.quests/done/feat-0114-refine-research-from-its-real-use-before-promotion.md): `research` says a refusal can be the environment, to re-probe once after a restart, never to route around it.

@@ -2,7 +2,7 @@
 id: chore-0123
 title: Add the private-terms and release-metadata gates, and print the commit a release tag will name
 type: chore
-status: open
+status: done
 priority: P2
 parent: "ROADMAP Campaign A: broadly shareable (docs/reviews/2026-11-30-kit-r5-plan.md)"
 depends_on: [chore-0118]
@@ -22,10 +22,10 @@ created: 2026-11-30
 
 ## Problem
 
-Three gaps, the first two from the round 2 retro ([report](../docs/reviews/2026-11-25-retro-marjana-r2.md)), approved by the maintainer on 2026-11-30:
+Three gaps, the first two from the round 2 retro ([report](../../docs/reviews/2026-11-25-retro-marjana-r2.md)), approved by the maintainer on 2026-11-30:
 
 - **`R-304`**: private repository names and account details reached a public branch three times in round 2, though a written rule forbade them. The secret scan checks fixed-prefix token shapes only.
-- **`R-305`**: [`release.py`](../scripts/release.py) `--check` decides whether `VERSION` has a matching `CHANGELOG.md` section, but no gate runs it.
+- **`R-305`**: [`release.py`](../../scripts/release.py) `--check` decides whether `VERSION` has a matching `CHANGELOG.md` section, but no gate runs it.
 - **A seam recorded in round 4**: `release.py` prints `git tag -a vX.Y.Z -m ...` with no commit, so the tag lands on whatever `HEAD` is when the person runs it, not necessarily the release commit.
 
 ## Scope

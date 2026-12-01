@@ -2,7 +2,7 @@
 id: chore-0124
 title: Stop the quest-tracker tests failing on a slow Node start
 type: chore
-status: open
+status: done
 priority: P2
 parent: "ROADMAP Campaign A: broadly shareable (docs/reviews/2026-11-30-kit-r5-plan.md)"
 depends_on: [chore-0118]
@@ -17,7 +17,7 @@ created: 2026-11-30
 
 ## Problem
 
-Two tests in [`test_quest_tracker.py`](../tests/test_quest_tracker.py) assert that a run finished in under 30 seconds of wall-clock time (`assertLess(... .total_seconds(), 30)`, near lines 793 and 812 at `ca392ac`). One CI cell (Windows, Python 3.11) failed that assertion once in round 4 on a slow Node start, a flake rather than a defect.
+Two tests in [`test_quest_tracker.py`](../../tests/test_quest_tracker.py) assert that a run finished in under 30 seconds of wall-clock time (`assertLess(... .total_seconds(), 30)`, near lines 793 and 812 at `ca392ac`). One CI cell (Windows, Python 3.11) failed that assertion once in round 4 on a slow Node start, a flake rather than a defect.
 
 ## Scope
 
