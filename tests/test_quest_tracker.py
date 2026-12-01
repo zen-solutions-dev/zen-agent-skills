@@ -786,11 +786,22 @@ class TestCheck(unittest.TestCase):
     def test_a_block_that_never_settles_is_stopped_by_the_sandboxs_time_limit(self):
         """Found by the second verification: a microtask loop ran past the vm's limit to the
         subprocess's, a minute later."""
-        started = datetime.now()
         run = self.check(self.good.replace(tracker.END_LINE, "Promise.resolve().then(() => { while (true) {} });\n"
                                            + tracker.END_LINE, 1))
         self.assertEqual(run.returncode, 2, run.stdout + run.stderr)
-        self.assertLess((datetime.now() - started).total_seconds(), 30)
+        self.assert_the_sandbox_limit_fired(run)
+
+    def assert_the_sandbox_limit_fired(self, run: subprocess.CompletedProcess) -> None:
+        """The block was stopped by the vm's own time limit, not by the subprocess's.
+
+        chore-0124: this replaced `assertLess(elapsed, 30)`, whose 30 seconds stood for "sooner than
+        the subprocess's 60-second timeout". Both stops exit 2, and both messages say "timed out", so
+        the clock was the only thing telling them apart, and it counted interpreter and Node start-up
+        too: one slow Node start failed a CI cell. The message names which limit fired, with no clock."""
+        limit = re.search(r"\{timeout: (\d+)\}", tracker.SANDBOX).group(1)
+        self.assertIn(f"checking the data block failed: Error: Script execution timed out after {limit}ms",
+                      run.stderr, "the sandbox's time limit did not stop the block")
+        self.assertNotIn("did not finish", run.stderr, "the subprocess's timeout stopped the block instead")
 
     def with_line(self, line: str) -> str:
         return self.good.replace(tracker.END_LINE, line + "\n" + tracker.END_LINE, 1)
@@ -805,11 +816,9 @@ class TestCheck(unittest.TestCase):
         run = self.check(self.with_line(probe))
         self.assertNotIn("process.stdin", run.stdout + run.stderr, "a hook reached the outer program")
         self.assertNotIn("require(", run.stdout + run.stderr, "a hook reached the outer program")
-        started = datetime.now()
         looped = self.check(self.with_line("Object.prototype.toJSON = function () { for (;;) {} };"))
         self.assertEqual(looped.returncode, 2, looped.stdout + looped.stderr)
-        self.assertIn("timed out", looped.stderr)
-        self.assertLess((datetime.now() - started).total_seconds(), 30)
+        self.assert_the_sandbox_limit_fired(looped)
 
     def test_what_the_block_throws_or_returns_is_never_read_by_its_own_code(self):
         cases = {
