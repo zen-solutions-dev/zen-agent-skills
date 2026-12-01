@@ -91,6 +91,12 @@ PY = sys.executable
 # The gates a documentation-only change still runs: the ones whose subject is prose,
 # task files and links, plus the secret scan, since a pasted credential in a README is
 # the commonest way one reaches a public repository. Everything else exercises code.
+#
+# `private terms` (chore-0123) for the same reason as the secret scan: a private name
+# leaks through prose first. `release metadata` (chore-0123) because CHANGELOG.md is
+# documentation in `_change_scope`'s terms, so an edit to it alone is a docs-only change,
+# and that edit can remove or rename the section VERSION needs. A change to VERSION itself
+# is not Markdown and runs every gate anyway. Both cost well under a second.
 DOCS_GATES = frozenset({
     "backlog",
     "changelog lines",
@@ -99,7 +105,13 @@ DOCS_GATES = frozenset({
     "matrix citations",
     "roadmap bookkeeping",
     "secret scan",
+    "private terms",
+    "release metadata",
 })
+
+# The variables a hermetic gate never passes on: each names a file in the person's real
+# home, which the hermetic home exists to keep out of reach (chore-0123).
+HERMETIC_DROPPED = ("ZEN_PRIVATE_TERMS",)
 
 
 class Gate:
@@ -744,6 +756,14 @@ def gates():
         # Added by chore-0098 (retro R-008). Runs on every change, documentation-only ones
         # included, which is why it is in DOCS_GATES.
         Gate("secret scan", [[PY, "scripts/scan-secrets.py"]]),
+        # Added by chore-0123 (retro R-304). Reads a term list the person keeps outside
+        # the repository, so deliberately not hermetic: the real home is its subject. With
+        # no list it says "not checked: no term list" and passes, as in CI.
+        Gate("private terms", [[PY, "scripts/scan-secrets.py", "--private-terms"]]),
+        # Added by chore-0123 (retro R-305): release.py already decided whether VERSION
+        # has its changelog section, and nothing ran it, so a VERSION with no section
+        # was committed once and caught only in review.
+        Gate("release metadata", [[PY, "scripts/release.py", "--check"]]),
     ]
 
 
@@ -777,6 +797,10 @@ def hermetic_home_env(home):
     env = dict(os.environ)
     env.update(HOME=str(home), USERPROFILE=str(home),
                XDG_CONFIG_HOME=str(home / ".config"))
+    # A variable naming a file in the real home reaches past the scratch one, so it is
+    # dropped: the test suite never reads the person's private term list (chore-0123).
+    for name in HERMETIC_DROPPED:
+        env.pop(name, None)
     return env
 
 
