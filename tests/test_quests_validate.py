@@ -1919,7 +1919,9 @@ class ClosedQuestChangelogLineTests(LedgerRatchetCase):
                             for e in self._errors(out)), out)
 
     def test_the_shipped_list_only_shrinks(self):
-        self.assertLessEqual({tid for tid, _ in tv.CHANGELOG_LINE_EXCEPTIONS}, {"chore-0118"})
+        # Seeded with chore-0118, and chore-0125 when it merged in closed with no line.
+        self.assertLessEqual({tid for tid, _ in tv.CHANGELOG_LINE_EXCEPTIONS},
+                             {"chore-0118", "chore-0125"})
 
 
 class ParentResolvesTests(LedgerRatchetCase):

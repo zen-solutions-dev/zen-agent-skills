@@ -912,11 +912,14 @@ def zen_config_findings(repo_root):
 # R-103: a closed quest whose id is named on no line of the changelog ledger. The ledger is
 # CHANGELOG.md plus the archives AGENTS.md section 3 moves older lines into. Measured on
 # 2026-11-30 at 7256244 over 261 closed quests: 202 named on no line of CHANGELOG.md alone,
-# 1 once the archives are read, which is this entry.
+# 1 once the archives are read (chore-0118). chore-0125, closed at 01ed760 while this was
+# built, was the second when it merged in.
 CHANGELOG_PATH = "CHANGELOG.md"
 CHANGELOG_ARCHIVE_GLOB = "docs/history/changelog-*.md"
 CHANGELOG_LINE_EXCEPTIONS = (
     ("chore-0118", "closed at 7256244 in round 5's Wave 1; its line is the orchestrator's, "
+                   "written at the round's integration, which deletes this entry with it"),
+    ("chore-0125", "closed at 01ed760 in round 5's Wave 2; its line is the orchestrator's, "
                    "written at the round's integration, which deletes this entry with it"),
 )
 
