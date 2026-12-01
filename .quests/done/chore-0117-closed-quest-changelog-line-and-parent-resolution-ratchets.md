@@ -2,7 +2,7 @@
 id: chore-0117
 title: Fail on a closed quest with no changelog line and on a parent that resolves nowhere, each with a shrinking exception list
 type: chore
-status: open
+status: done
 priority: P2
 parent: "ROADMAP Campaign A: broadly shareable (docs/reviews/2026-11-30-kit-r5-plan.md)"
 depends_on: [chore-0118]
@@ -21,7 +21,7 @@ created: 2026-11-30
 
 ## Problem
 
-Two ratchets from the round 1 retro, accepted as `B13` on 2026-11-25 and reserved as this quest (`R-103` and `R-105`, recorded in [the round 2 plan](../docs/reviews/2026-11-25-marjana-r2-plan.md)):
+Two ratchets from the round 1 retro, accepted as `B13` on 2026-11-25 and reserved as this quest (`R-103` and `R-105`, recorded in [the round 2 plan](../../docs/reviews/2026-11-25-marjana-r2-plan.md)):
 
 - **`R-103`**: a quest file under `.quests/done/` whose id appears in no `CHANGELOG.md` line passes every gate, though AGENTS.md section 3 step 5 requires the line. The changelog-line gate `feat-0103` added checks something nearby; find what it checks and what it misses.
 - **`R-105`**: a quest's `parent` is free text, and nothing checks that it points at anything (a ROADMAP campaign or chain, or a file that exists).

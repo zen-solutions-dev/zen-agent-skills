@@ -2,7 +2,7 @@
 id: chore-0116
 title: Make the skill limits and a draft's missing drafted date validator errors, each with a shrinking exception list
 type: chore
-status: open
+status: done
 priority: P2
 parent: "ROADMAP Campaign A: broadly shareable (docs/reviews/2026-11-30-kit-r5-plan.md)"
 depends_on: [chore-0118]
@@ -23,7 +23,7 @@ created: 2026-11-30
 
 Two retro ratchets, both approved, neither built:
 
-- **`R-102`** (round 1 retro, accepted as `B13` on 2026-11-25 and reserved as this quest): the Marjana plan's rule 6 ([plan](../docs/reviews/2026-11-24-marjana-plan.md), "Slim what you own") asks that every workflow step end with a "Done when" and that no body run over about 250 lines without a one-line reason. [`validate-skills.py`](../scripts/validate-skills.py) checks neither, so the rule holds only while someone remembers it.
+- **`R-102`** (round 1 retro, accepted as `B13` on 2026-11-25 and reserved as this quest): the Marjana plan's rule 6 ([plan](../../docs/reviews/2026-11-24-marjana-plan.md), "Slim what you own") asks that every workflow step end with a "Done when" and that no body run over about 250 lines without a one-line reason. [`validate-skills.py`](../../scripts/validate-skills.py) checks neither, so the rule holds only while someone remembers it.
 - **`R-306`** (round 2 retro, approved 2026-11-30): draft expiry counts from `metadata.drafted`, else from the first commit of `SKILL.md`, and in a shallow clone (every cloud session) that fallback reads "unknown", so the expiry check cannot fire where rounds run. The retro listed six drafts without the key at `fcb5419`; three of those have since been promoted.
 
 ## Scope

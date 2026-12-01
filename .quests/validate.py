@@ -916,12 +916,7 @@ def zen_config_findings(repo_root):
 # built, was the second when it merged in.
 CHANGELOG_PATH = "CHANGELOG.md"
 CHANGELOG_ARCHIVE_GLOB = "docs/history/changelog-*.md"
-CHANGELOG_LINE_EXCEPTIONS = (
-    ("chore-0118", "closed at 7256244 in round 5's Wave 1; its line is the orchestrator's, "
-                   "written at the round's integration, which deletes this entry with it"),
-    ("chore-0125", "closed at 01ed760 in round 5's Wave 2; its line is the orchestrator's, "
-                   "written at the round's integration, which deletes this entry with it"),
-)
+CHANGELOG_LINE_EXCEPTIONS = ()  # emptied 2026-11-30 when the round 5 integration wrote the lines for chore-0118 and chore-0125
 
 # R-105: an open quest whose `parent` resolves nowhere. Measured on 2026-11-30 at 7256244
 # over 30 open quests: 1 resolves nowhere, this entry. (Over the 261 closed quests, which
