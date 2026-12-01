@@ -9,6 +9,7 @@ description: >-
 license: MIT
 metadata:
   status: draft
+  drafted: "2026-08-29"
   extended: "2026-11-27: renaming or messaging a session has not yet run on real work; review by 2027-01-26"
 ---
 

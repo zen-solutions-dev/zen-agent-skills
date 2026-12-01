@@ -16,7 +16,10 @@ and warns when a skill asserts both draft and shipped status. Since the
 must carry `paths` frontmatter so Claude Code loads it on demand, and the rules files
 without it (the always-loaded core) stay under `ALWAYS_LOADED_MAX_LINES`. It flags an
 em-dash in a skill body or a rules file when the house-style lens forbids one, and warns
-on a description over `DESC_ADVISORY_CHARS`. A link inside
+on a description over `DESC_ADVISORY_CHARS`. Since `chore-0116` three rules fail, each
+beside a shrinking exception list: a workflow step with no "Done when" line, a body past
+`LONG_BODY_LINES` that gives no one-line reason, and a draft with no `metadata.drafted`
+(see `apply_exception_lists()`). A link inside
 an inline code span or a fenced code block is left alone, because it renders as
 literal text and opens nothing, so a skill may show an example link. Standard
 library only. Exits non-zero on error.
@@ -926,24 +929,135 @@ def steps_missing_done_when(text: str) -> list:
     return missing
 
 
-def check_steps_end_on_done_when(text: str, rel: str, warnings: list) -> None:
-    """Warn when a workflow-shaped skill has a step with no "Done when" line (R-005).
+def check_steps_end_on_done_when(text: str, rel: str):
+    """The finding for a workflow-shaped skill with a step with no "Done when" line, else None.
 
-    A declared lens is exempt: its headings are a rubric composed into another skill, not
-    steps an agent executes. A warning rather than an error, like the shape check above:
-    the criterion is a writing standard (`writing-for-agents.md`'s checklist), and a missing
-    one is a defect in that skill rather than a reason to refuse every other skill in the
-    tree. One line per skill, naming every step, so a long procedure is one finding.
+    Added as a warning by `feat-0094` (R-005); an error since `chore-0116` (R-102, the
+    Marjana plan's rule 6), with `DONE_WHEN_EXCEPTIONS` beside it, so `main()` collects the
+    finding and `apply_exception_lists()` reports it. A declared lens is exempt: its
+    headings are a rubric composed into another skill, not steps an agent executes. One
+    line per skill, naming every step, so a long procedure is one finding.
     """
     if declares_lens_shape(text):
-        return
+        return None
     missing = steps_missing_done_when(text)
-    if missing:
-        named = "; ".join(f"`{t}`" for t in missing)
-        warnings.append(
-            f"{rel}/SKILL.md: {len(missing)} step(s) with no \"Done when\" line: {named}. "
+    if not missing:
+        return None
+    named = "; ".join(f"`{t}`" for t in missing)
+    return (f"{rel}/SKILL.md: {len(missing)} step(s) with no \"Done when\" line: {named}. "
             f"End each step on a line of its own beginning \"Done when\", per the checklist "
             f"in writing-for-agents.md")
+
+
+# Three rules that became errors in `chore-0116` (retro `R-102` and `R-306`), each with an
+# exception list beside it. An entry is `(skill name, why it is excused)` and excuses that one
+# skill from that one rule. **Each list only shrinks**: an entry for a skill the rule no
+# longer finds fails the run as stale, so the change that fixes a skill also deletes its
+# entry, and the tests pin each list's ceiling. An entry naming a skill the tree does not
+# hold is neither applied nor stale, because a test's fixture tree holds none of the real
+# skills; that a shipped entry names a real skill is pinned by a test over this repository.
+
+# A workflow step with no "Done when" line (R-102, the Marjana plan's rule 6). Measured on
+# 2026-11-30 at 7256244: 0 skills had one, so the list starts empty.
+DONE_WHEN_EXCEPTIONS = ()
+
+# A body past LONG_BODY_LINES with no one-line reason in it (R-102, the Marjana plan's rule
+# 6). Measured on 2026-11-30 at 7256244: 7 bodies past 250 lines, 4 of them giving a reason
+# (house-review, orchestrate, quest-tracker, systematic-debugging), these 3 not. Rewording a
+# body to give a reason, or slimming it, is the skill owner's change, not this script's.
+LONG_BODY_LINES = 250
+LONG_BODY_EXCEPTIONS = (
+    ("fix-batch", "255 lines with no reason on 2026-11-30; the reason, or the cut, is its "
+                  "owner's edit"),
+    ("pr-describe", "257 lines with no reason on 2026-11-30; the reason, or the cut, is its "
+                    "owner's edit"),
+    ("reconcile-worktrees", "257 lines with no reason on 2026-11-30; the reason, or the cut, "
+                            "is its owner's edit"),
+)
+
+# A draft with no `metadata.drafted` (R-306). Measured on 2026-11-30 at 7256244: 3 drafts
+# (agent-observatory, quest-tracker, systematic-debugging), each given the date of the
+# first commit adding its SKILL.md from a full clone in the same change, so the list is
+# empty.
+DRAFTED_EXCEPTIONS = ()
+
+# The one-line reason a long body gives: "runs past", then "250", then "because", in one
+# sentence (no full stop between them, no blank line), which may wrap across lines.
+_SAME_SENTENCE = r"(?:(?!\n[ \t]*\n)[^.])*?"
+LONG_BODY_REASON_RE = re.compile(
+    rf"\bruns\s+past\b{_SAME_SENTENCE}\b{LONG_BODY_LINES}\b{_SAME_SENTENCE}\bbecause\b",
+    re.IGNORECASE)
+
+
+def gives_long_body_reason(text: str) -> bool:
+    """Whether a body says, outside a code fence, why it runs past LONG_BODY_LINES.
+
+    The detectable form is the one every body that already gave a reason shared on
+    2026-11-30, so the rule asks for nothing they did not already write: "runs past", the
+    number 250, and "because", in that order in one sentence, which may wrap across lines
+    (`orchestrate`'s does). `house-review`'s "The body runs past the writing lens's 250
+    lines because ..." and `systematic-debugging`'s "This body runs past the kit's 250-line
+    guide because ..." are both instances. A sentence shown inside a fence is an example,
+    not the skill's own reason.
+    """
+    fences = fenced_block_ranges(text)
+    return any(not any(lo <= m.start() < hi for lo, hi in fences)
+               for m in LONG_BODY_REASON_RE.finditer(text))
+
+
+def long_body_finding(body_lines: int, text: str, rel: str):
+    """The error for a body past LONG_BODY_LINES that gives no reason, else None (R-102)."""
+    if body_lines <= LONG_BODY_LINES or gives_long_body_reason(text):
+        return None
+    return (f"{rel}/SKILL.md: body is {body_lines} lines, past the {LONG_BODY_LINES}-line "
+            f"guide, with no one-line reason; say in the body why it runs past it (\"This "
+            f"body runs past the kit's {LONG_BODY_LINES}-line guide because ...\"), or move "
+            f"detail into a references/ file")
+
+
+def missing_drafted_finding(text: str, rel: str):
+    """The error for a draft with no `metadata.drafted`, else None (R-306).
+
+    The expiry falls back to the first git commit of `SKILL.md`, and in a shallow clone
+    that reads "unknown", so the expiry could not fire where cloud rounds run. A draft
+    writes its date down. `metadata.extended` does not stand in for it: it records when
+    the clock restarted, not when the draft began.
+    """
+    if not is_draft_text(text) or metadata_fields(text).get("drafted", ""):
+        return None
+    return (f"{rel}/SKILL.md: a draft with no metadata.drafted; add `drafted: "
+            f"\"YYYY-MM-DD\"` under `metadata`, the date of the first commit adding its "
+            f"SKILL.md (git log --diff-filter=A --format=%cs), because the git fallback the "
+            f"expiry uses reads unknown in a shallow clone")
+
+
+# Each rule's list, the name its messages give it, and what it excuses.
+EXCEPTION_RULES = (
+    ("DONE_WHEN_EXCEPTIONS", "a step with no \"Done when\" line"),
+    ("LONG_BODY_EXCEPTIONS", "a body past 250 lines with no reason"),
+    ("DRAFTED_EXCEPTIONS", "a draft with no metadata.drafted"),
+)
+
+
+def apply_exception_lists(findings: dict, rels: dict, errors: list) -> None:
+    """Report each rule's findings except the excused ones, and each stale entry.
+
+    `findings` maps a list's name to `{skill: message}`; `rels` maps every skill in the
+    tree to its display path. Read at call time, so a test may patch a list.
+    """
+    for list_name, excuses in EXCEPTION_RULES:
+        entries = globals()[list_name]
+        excused = {name for name, _reason in entries}
+        found = findings.get(list_name, {})
+        for name in sorted(found):
+            if name not in excused:
+                errors.append(found[name])
+        for name, _reason in entries:
+            if name in rels and name not in found:
+                errors.append(f"{rels[name]}/SKILL.md: on {list_name}, which excuses "
+                              f"{excuses}, and it has none; delete its entry from "
+                              f"{list_name} in scripts/validate-skills.py, a list that only "
+                              f"shrinks")
 
 
 def check_invocation(text: str, fm: dict, rel: str, errors: list) -> None:
@@ -1220,6 +1334,11 @@ def main(skills_dir: Path = SKILLS_DIR, repo_root: Path | None = None, today=Non
     descriptions: dict = {}
     supporting = {"markdown": 0, "template": 0, "other": 0}
     forbids_em_dashes = house_style_forbids_em_dashes(portable_root / "rules")
+    # The three rules with exception lists (chore-0116): their findings are gathered here
+    # and reported after the loop, against the lists. `checked` holds every skill the
+    # rules actually ran on, so a stale entry is never reported for one they could not.
+    excepted_findings = {name: {} for name, _excuses in EXCEPTION_RULES}
+    checked: dict = {}
 
     for d in skills:
         rel = _rel(d)
@@ -1281,13 +1400,19 @@ def main(skills_dir: Path = SKILLS_DIR, repo_root: Path | None = None, today=Non
         if body_lines > MAX_BODY_LINES:
             warnings.append(f"{rel}/SKILL.md: body is {body_lines} lines "
                             f"(> {MAX_BODY_LINES}); push detail into referenced files")
+        checked[d.name] = rel
+        for list_name, finding in (
+                ("DONE_WHEN_EXCEPTIONS", check_steps_end_on_done_when(text, rel)),
+                ("LONG_BODY_EXCEPTIONS", long_body_finding(body_lines, text, rel)),
+                ("DRAFTED_EXCEPTIONS", missing_drafted_finding(text, rel))):
+            if finding:
+                excepted_findings[list_name][d.name] = finding
         check_links(skill_md, text, skill_names, f"{rel}/SKILL.md", errors, portable_root)
         if forbids_em_dashes:
             check_no_em_dashes(skill_md, text, errors)
         check_frontmatter_is_parseable(text, rel, errors)
         check_folded_hyphen_break(text, rel, errors)
         check_declared_shape(text, rel, warnings)
-        check_steps_end_on_done_when(text, rel, warnings)
         check_status_contradiction(text, rel, warnings)
         check_invocation(text, fm, rel, errors)
 
@@ -1317,6 +1442,7 @@ def main(skills_dir: Path = SKILLS_DIR, repo_root: Path | None = None, today=Non
     # Three checks over the skills together (feat-0103): who composes whom (R-003),
     # how a shipped skill may name a draft (R2-3), and how long a draft may sit unrun (D1).
     check_composed_by(descriptions, skill_texts, errors)
+    apply_exception_lists(excepted_findings, checked, errors)
     check_draft_references(skill_texts, errors, warnings)
     # The expiry needs the repository the skills sit in, for its dogfood records and its
     # git history; a skills directory outside the `.agents/skills` layout has neither.
