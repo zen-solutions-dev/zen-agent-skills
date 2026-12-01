@@ -8,6 +8,8 @@ implements it one task at a time, in the order that spec's readiness record sets
 built what waits on the person and what is blocked, `feat-0067` added in-flight work and what
 changed since a revision, `feat-0068` added evidence tiers and declared figures, `feat-0069` adds
 the person's watermark, and the tasks after it add the renderings and the session-start hook.
+`feat-0111` reads the integration branch from `zen-config`'s `base_branch` when `.sitrep.json`
+names none, and puts the integration branch on the board as a figure with its tier.
 Sections owed to a later task are present in the board with an empty value, so the board's shape
 never changes under a reader.
 
@@ -86,6 +88,14 @@ PRIORITY_RE = re.compile(r"^P(\d+)$", re.I)
 
 # The repository's own board configuration, committed at its top level.
 CONFIG_FILE = ".sitrep.json"
+# The kit's per-repository setup file, whose `zen-config` block may name `base_branch`
+# (`docs/spec/zen-config.md`). Read without running its validator, per that contract's Readers rule.
+ZEN_CONFIG_FILE = "docs/agents/zen.md"
+ZEN_CONFIG_VERSION = "1"
+# The fence that opens or closes a block: backticks or tildes, indented at most three spaces.
+ZEN_FENCE_RE = re.compile(r"^ {0,3}(`{3,}|~{3,})(.*)$")
+# Where the integration branch came from when it was passed to build_board() directly.
+SOURCE_ARGUMENT = "argument"
 # One `name` or `name[field=value]` per dotted segment.
 SEGMENT_RE = re.compile(r"^([^\[\]]*)(?:\[([^=\[\]]+)=([^\[\]]*)\])?$")
 # The spec's "tracked test file": a name starting `test_`, or containing `.test.` or `_test.`.
@@ -105,6 +115,9 @@ KIND_EXPLICIT = "explicit"
 
 NOTICE_NO_TASKS = "no task tracking"
 NOTICE_NO_INTEGRATION = "no integration branch"
+NOTICE_BASE_NONE = "no integration branch: docs/agents/zen.md sets base_branch: none"
+NOTICE_ZEN_UNPARSED = ("docs/agents/zen.md could not be parsed, so its base_branch was not used: "
+                       "python .quests/validate.py shows why")
 NOTICE_RESET = "watermark reset"
 NOTICE_BOTH_TRACKERS = ("both .quests/ and .tasks/ are tracked: the board reads them together, so "
                         "finish the move with git mv of what is left in .tasks/ into .quests/")
@@ -349,25 +362,128 @@ def worktree_entries(top):
     return entries
 
 
-def resolve_integration(top, declared=None):
-    """The branch finished work merges into, and a notice when there is none (S-039).
+def parse_zen_config(text):
+    """The keys of the one `zen-config` block in `text`, or None when no reader may rely on it.
 
-    The spec's surface order: the declared branch, else the default branch of remote `origin`,
-    else `main`. A declared branch that does not resolve is reported rather than silently replaced
-    by the default, because a board that quietly compares against the wrong branch reports the
-    wrong work as in flight and nothing on it says so.
+    The contract's block recognition and line grammar (`docs/spec/zen-config.md`, Proposed
+    Surface), restated here because a skill cannot reach the repository's `validate.py`: exactly
+    one closed block, every other fence skipped whole, every line `key: value` with a value, no key
+    twice. Anything else is a file that does not parse, and its values are not used (its S-022).
+    """
+    blocks, current, fence = [], None, None
+    for line in text.replace("\r\n", "\n").split("\n"):
+        match = ZEN_FENCE_RE.match(line)
+        if current is None:
+            if match:
+                info = match.group(2).strip()
+                if match.group(1)[0] == "`" and "`" in info:
+                    continue
+                current, fence = ([] if info == "zen-config" else False), match.group(1)
+            continue
+        if (match and match.group(1)[0] == fence[0] and len(match.group(1)) >= len(fence)
+                and not match.group(2).strip()):
+            if current is not False:
+                blocks.append(current)
+            current, fence = None, None
+            continue
+        if current is not False:
+            current.append(line)
+    if current not in (None, False) or len(blocks) != 1:
+        return None
+    values = {}
+    for line in blocks[0]:
+        stripped = line.strip(" \t")
+        if not stripped or stripped.startswith("#"):
+            continue
+        key, sep, value = stripped.partition(":")
+        key, value = key.strip(" \t"), value.strip(" \t")
+        if not sep or not key or not value or key in values:
+            return None
+        values[key] = value
+    return values
+
+
+def read_zen_config(top):
+    """(values, notice): the `zen-config` keys of `docs/agents/zen.md`, or none and why.
+
+    No file is no notice: a repository need not be configured for the kit. A file that is there
+    but does not parse, or carries a `config_version` other than the one this reader knows, gives
+    no values and one notice naming the check that shows why (zen-config S-022).
+    """
+    path = Path(top) / ZEN_CONFIG_FILE
+    if not path.is_file():
+        return {}, None
+    try:
+        values = parse_zen_config(path.read_text(encoding="utf-8"))
+    except (OSError, UnicodeDecodeError):
+        values = None
+    if values is None or values.get("config_version") != ZEN_CONFIG_VERSION:
+        return {}, NOTICE_ZEN_UNPARSED
+    return values, None
+
+
+def _resolves(top, ref):
+    return bool(git_quiet(top, "rev-parse", "--verify", "--quiet", f"{ref}^{{commit}}"))
+
+
+def _integration(top, branch, source):
+    """The `integration branch` figure, with the tier its source earns (S-049).
+
+    Read from a file: Blue when the current revision holds that file, White and labelled
+    `untracked` when it does not. Discovered from git: Purple, like every entry read from git.
+    """
+    figure = {"name": "integration branch", "value": branch, "tier": "purple", "provenance": "git"}
+    if source == SOURCE_ARGUMENT:
+        figure.update(tier="white", provenance=SOURCE_ARGUMENT)
+    elif source:
+        figure.update(tier="blue", provenance=source)
+        if not held_at_head(top, source):
+            figure["tier"], figure["label"] = "white", LABEL_UNTRACKED
+    return figure
+
+
+def choose_integration(top, declared=None, source=CONFIG_FILE):
+    """(figure, notices): the branch finished work merges into, as a board figure, or None.
+
+    The spec's order (S-039, S-043 to S-049): the branch `.sitrep.json` declares, else
+    `zen-config`'s `base_branch`, else the default branch of remote `origin`, else `main`.
+
+    A declared branch that does not resolve is reported and nothing after it is tried, because a
+    board that quietly compares against the wrong branch reports the wrong work as in flight and
+    nothing on it says so. A `base_branch` is different: `zen-config`'s Readers rule treats an
+    unusable value as absent and discovers the fact, so it is reported and discovery follows, and
+    the figure's provenance then says `git`. It is looked for as `origin`'s copy first, the branch
+    work has landed on once pushed, and then as a local branch, which is all a repository with no
+    remote has. `none` is the contract's "this repository has no such thing".
     """
     if declared:
-        if git_quiet(top, "rev-parse", "--verify", "--quiet", f"{declared}^{{commit}}"):
-            return declared, None
-        return None, f"integration branch not found: {declared}"
+        if _resolves(top, declared):
+            return _integration(top, declared, source), []
+        return None, [f"integration branch not found: {declared}"]
+    values, notice = read_zen_config(top)
+    notices = [notice] if notice else []
+    base = values.get("base_branch")
+    if base == "none":
+        return None, notices + [NOTICE_BASE_NONE]
+    if base:
+        for ref, short in ((f"refs/remotes/origin/{base}", f"origin/{base}"),
+                           (f"refs/heads/{base}", base)):
+            if _resolves(top, ref):
+                return _integration(top, short, ZEN_CONFIG_FILE), notices
+        notices.append(f"base_branch not found: {base} ({ZEN_CONFIG_FILE})")
     origin_head = (git_quiet(top, "symbolic-ref", "--quiet", "--short",
                              "refs/remotes/origin/HEAD") or "").strip()
     if origin_head:
-        return origin_head, None
-    if git_quiet(top, "rev-parse", "--verify", "--quiet", "refs/heads/main"):
-        return "main", None
-    return None, NOTICE_NO_INTEGRATION
+        return _integration(top, origin_head, None), notices
+    if _resolves(top, "refs/heads/main"):
+        return _integration(top, "main", None), notices
+    return None, notices + [NOTICE_NO_INTEGRATION]
+
+
+def resolve_integration(top, declared=None):
+    """(branch, notice): choose_integration() as a branch name and its first notice, if any."""
+    figure, notices = choose_integration(top, declared)
+    return (figure["value"] if figure else None), (notices[0] if notices else None)
 
 
 def branch_entries(top, integration):
@@ -747,7 +863,7 @@ def build_board(repo=".", *, since=None, integration=None, now=None):
 
     `since` is an explicit revision for changed-since, used for this run only; without it the
     person's watermark decides. `integration` overrides the `integration_branch` a `.sitrep.json`
-    declares.
+    declares, and its figure is White with the provenance `argument`, since nothing tracked says it.
     """
     repository, revision = repository_facts(repo)
     top = repository["path"]
@@ -756,11 +872,13 @@ def build_board(repo=".", *, since=None, integration=None, now=None):
     notices += task_notices
     waiting, blocked, planned = classify(tasks)
     in_flight = worktree_entries(top)
-    branch, notice = resolve_integration(top, integration or config.get("integration_branch"))
-    if notice:
-        notices.append(notice)
-    if branch:
-        in_flight += branch_entries(top, branch)
+    if integration:
+        chosen, integration_notices = choose_integration(top, integration, SOURCE_ARGUMENT)
+    else:
+        chosen, integration_notices = choose_integration(top, config.get("integration_branch"))
+    notices += integration_notices
+    if chosen:
+        in_flight += branch_entries(top, chosen["value"])
     declared, figure_notices = figures_from_config(top, config)
     notices += figure_notices
     base, kind, since_notices = resolve_since(top, revision, since, now)
@@ -769,7 +887,7 @@ def build_board(repo=".", *, since=None, integration=None, now=None):
         count_figure("waiting on you", waiting, "green"),
         count_figure("blocked", blocked, "green"),
         count_figure("in flight", in_flight, "purple"),
-    ] + declared
+    ] + ([chosen] if chosen else []) + declared
     return {
         "schema_version": SCHEMA_VERSION,
         "repository": repository,

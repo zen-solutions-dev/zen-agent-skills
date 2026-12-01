@@ -15,8 +15,9 @@ what is blocked, which is `S-001` to `S-007`, `S-010` and `S-014`; `feat-0067` a
 and changes from git, which is `S-008`, `S-009`, `S-011` and `S-039`; `feat-0068` added evidence
 tiers and declared figures, which is `S-012`, `S-013` and `S-015` to `S-020`; `feat-0069` added the
 person's watermark, which is `S-021` to `S-026` and `S-040`; `feat-0101` and `feat-0103` added the
-tracker's old name, `S-041` and `S-042`. Every other row is not-built and names
-the task that owes it.
+tracker's old name, `S-041` and `S-042`; `feat-0111` added the integration branch read from
+`zen-config`'s `base_branch`, `S-043` to `S-049`, and amended `S-039`. Every other row is not-built
+and names the task that owes it.
 
 **Conformed is not unbounded.** The watermark rows rest on a transcript field, `origin`, that
 Anthropic does not document as a contract; `chore-0093` measured it on every typed prompt from
@@ -29,10 +30,11 @@ established and `scripts/check-citations.py` enforces.
 
 ## Coverage proof
 
-The spec carries **42** scenarios, `S-001` to `S-042`. This matrix has **42** rows: **30** conformed,
-**0** diverged, **12** not-built. 30 + 0 + 12 = 42, and the arithmetic is stated rather than the
-claim. Recounted 2026-11-25 by `feat-0103`, which added `S-042`; the count had not been moved for
-`S-041` (`feat-0101`).
+The spec carries **49** scenarios, `S-001` to `S-049`. This matrix has **49** rows: **37** conformed,
+**0** diverged, **12** not-built. 37 + 0 + 12 = 49, and the arithmetic is stated rather than the
+claim. Recounted 2026-11-30 by `feat-0111`, which added `S-043` to `S-049`; before it, 2026-11-25
+by `feat-0103`, which added `S-042`. The seven new rows are the implementing child's own verdict,
+not yet audited by another agent (rule `A7`).
 
 ## Matrix
 
@@ -76,7 +78,14 @@ claim. Recounted 2026-11-25 by `feat-0103`, which added `S-042`; the count had n
 | `S-036`: generating a board changes nothing in the repository | not-built | Owed to `feat-0070`. |
 | `S-037`: the board needs no network | not-built | Owed to `feat-0070`. |
 | `S-038`: the board is one versioned document | not-built | Owed to `feat-0070`. |
-| `S-039`: no integration branch reports no branches | **conformed** | `resolve_integration()` in `.agents/skills/sitrep/scripts/sitrep.py` returns `NOTICE_NO_INTEGRATION`, and `build_board()` then lists no branches but still lists worktrees. Proven by `test_s039_a_repository_with_no_integration_branch_reports_no_branches_and_says_so`. |
+| `S-039`: no integration branch reports no branches | **conformed** | `choose_integration()` in `.agents/skills/sitrep/scripts/sitrep.py` returns `NOTICE_NO_INTEGRATION` and no figure, and `build_board()` then lists no branches but still lists worktrees. Proven by `test_s039_a_repository_with_no_integration_branch_reports_no_branches_and_says_so`; the amended Given (no usable `base_branch`) by `test_s046_with_nothing_to_discover_the_board_says_both` in `tests/test_sitrep_base_branch.py`. The amendment's half: Written by the implementing child for `feat-0111`, 2026-11-30, and not yet audited by another agent. |
 | `S-040`: an unmarked prompt never moves the watermark | **conformed** | `human_prompt_after()` in `.agents/skills/sitrep/scripts/sitrep.py` requires the human origin mark. Proven by `test_s040_a_prompt_nobody_is_marked_as_typing_never_moves_the_watermark`. |
 | `S-041`: the tracker's old name is read | **conformed** | `TRACKER_DIRS`, `TASK_PATH_RE` and `DONE_PATH_RE` in `.agents/skills/sitrep/scripts/sitrep.py` read `.quests/` and `.tasks/`; `changes_since()` skips a rename whose source was already under a `done/` directory. Proven by `test_a_tasks_directory_is_read_as_the_tracker` and `test_moving_the_tracker_to_its_new_name_closes_nothing` in `tests/test_sitrep_git.py`; each fails when its half of the change is reverted (mutation runs 2026-11-25, `feat-0101`). Both names at once: `NOTICE_BOTH_TRACKERS` in `load_tasks()`, proven by `test_both_tracker_names_at_once_raise_a_notice` and `test_one_tracker_name_raises_no_notice`; removing the notice fails the first (review fix round, 2026-11-25). Added by the implementer, not re-audited. |
 | `S-042`: the tracker's old name carries an expiry notice | **conformed** | `NOTICE_OLD_TRACKER` in `.agents/skills/sitrep/scripts/sitrep.py`, raised by `load_tasks()` whenever a file is tracked under `.tasks/`. Proven by `test_s042_the_old_name_alone_says_when_the_alias_goes`, `test_a_tasks_directory_is_read_as_the_tracker` and `test_both_tracker_names_at_once_raise_a_notice`, with `test_one_tracker_name_raises_no_notice` for the silent case, in `tests/test_sitrep_git.py`; removing the notice fails the first three (mutation run 2026-11-25, `feat-0103`). Added by the implementer, not re-audited. |
+| `S-043`: zen-config's base branch is the integration branch | **conformed** | `choose_integration()` in `.agents/skills/sitrep/scripts/sitrep.py` reads `base_branch` through `read_zen_config()` when no branch is declared, and looks for it first under `refs/remotes/origin/`; `_integration()` gives the figure Blue and the provenance `ZEN_CONFIG_FILE`. Proven by `test_s043_zen_config_base_branch_is_the_integration_branch` and `test_s043_a_sitrep_json_without_the_key_still_reads_zen_config` in `tests/test_sitrep_base_branch.py`. Written by the implementing child for `feat-0111`, 2026-11-30, and not yet audited by another agent. |
+| `S-044`: `.sitrep.json` wins over the base branch | **conformed** | `choose_integration()` in `.agents/skills/sitrep/scripts/sitrep.py` returns a declared branch that resolves before reading `docs/agents/zen.md` at all. Proven by `test_s044_sitrep_json_wins_over_base_branch` in `tests/test_sitrep_base_branch.py`. Written by the implementing child for `feat-0111`, 2026-11-30, and not yet audited by another agent. |
+| `S-045`: a base branch with no remote ref is used locally | **conformed** | `choose_integration()` in `.agents/skills/sitrep/scripts/sitrep.py` tries `refs/heads/` after `refs/remotes/origin/`. Proven by `test_s045_a_base_branch_with_no_remote_ref_is_used_as_a_local_branch` and `test_s045_with_no_origin_at_all_the_local_branch_is_used` in `tests/test_sitrep_base_branch.py`. Written by the implementing child for `feat-0111`, 2026-11-30, and not yet audited by another agent. |
+| `S-046`: a base branch that names no branch is reported | **conformed** | `choose_integration()` in `.agents/skills/sitrep/scripts/sitrep.py` appends the `base_branch not found` notice and goes on to `origin`'s default branch and `main`. Proven by `test_s046_a_base_branch_that_names_no_branch_is_reported_and_discovery_follows` and `test_s046_with_nothing_to_discover_the_board_says_both` in `tests/test_sitrep_base_branch.py`. Written by the implementing child for `feat-0111`, 2026-11-30, and not yet audited by another agent. |
+| `S-047`: no usable zen-config falls through | **conformed** | `read_zen_config()` in `.agents/skills/sitrep/scripts/sitrep.py` returns no values for a missing file, and no values with `NOTICE_ZEN_UNPARSED` when `parse_zen_config()` rejects the block or the version is not `ZEN_CONFIG_VERSION`. Proven by `test_s047_no_usable_zen_config_falls_through_as_before`, nine cases as subtests, and `test_s047_with_no_origin_main_is_used_as_before` in `tests/test_sitrep_base_branch.py`. Written by the implementing child for `feat-0111`, 2026-11-30, and not yet audited by another agent. |
+| `S-048`: `base_branch: none` means no integration branch | **conformed** | `choose_integration()` in `.agents/skills/sitrep/scripts/sitrep.py` returns no figure and `NOTICE_BASE_NONE`, without consulting `origin`. Proven by `test_s048_base_branch_none_means_no_integration_branch` in `tests/test_sitrep_base_branch.py`. Written by the implementing child for `feat-0111`, 2026-11-30, and not yet audited by another agent. |
+| `S-049`: the integration branch carries its source's tier | **conformed** | `_integration()` in `.agents/skills/sitrep/scripts/sitrep.py`: Blue from a file `held_at_head()` finds, White with `LABEL_UNTRACKED` from one it does not, Purple with provenance `git` when discovered; `build_board()` adds the figure only when one was chosen. Proven by `test_s049_an_untracked_zen_config_gives_a_white_figure`, `test_s049_an_untracked_sitrep_json_gives_a_white_figure` and `test_s049_a_tracked_source_carries_no_untracked_label` in `tests/test_sitrep_base_branch.py`, with Blue and Purple asserted in the `S-043` to `S-047` tests. Written by the implementing child for `feat-0111`, 2026-11-30, and not yet audited by another agent. |
