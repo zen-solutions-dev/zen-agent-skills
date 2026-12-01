@@ -16,6 +16,7 @@ If you are adopting this kit for your own projects: keep this file, empty it, or
 - **No em-dashes.** Use commas, colons, or parentheses. This applies to code comments, documentation, and drafted prose.
 - **Sentence case headings.** Write `## Section title`, not `## Section Title`.
 - **Name your sources.** Cite the primary author, paper, or developer. Avoid anonymous authority ("studies show", "experts say").
+- **Refer to a person by role or name.** Write "the maintainer" or their name; use a pronoun only when the person has stated theirs.
 - **Never count the rows of a table in prose beside it.** Name the row instead. "The `house-review` row" survives an insertion; "the fifth row" and "the other four" do not, and neither does "four of them carry a marker". A count written next to the thing it counts looks permanently true and silently stops being true the moment a row is added, which is a change nobody thinks of as touching the prose. The incidents behind this rule are in `docs/rationale/house-style-history.md` in the Zen Agent Skills repository.
 
 ## Formatting
