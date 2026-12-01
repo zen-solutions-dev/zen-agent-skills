@@ -6,8 +6,6 @@ description: >-
   caught up, with an evidence tier on every figure. Changes nothing. Use for "where are we", "what
   is waiting on me", "what is blocked", "sitrep". For what agents did, see agent-observatory.
 license: MIT
-metadata:
-  status: draft
 ---
 
 # sitrep
@@ -17,10 +15,8 @@ Report the state of one repository from what the repository itself records, so t
 status report written from memory goes wrong in both directions and nothing marks which way; this
 reads the tracked quest files and says what they say.
 
-**This skill is a draft.** It ships with no profile and reaches no adopter until it has been used
-on real work and blessed, per the contribution bar in the target repository's `AGENTS.md`. It is
-also being built in stages, and this body describes only what exists so far: what waits on you,
-what is in flight, what is blocked, what changed since you last caught up, and the figures a
+It was built in stages. This body describes what the board does as of 2026-11-27: what waits on
+you, what is in flight, what is blocked, what changed since you last caught up, and the figures a
 repository declares, each with its tier.
 
 ## When to use
@@ -42,6 +38,11 @@ repository declares, each with its tier.
    Done when the command has exited and you hold its full output, notices included.
 2. Report what it printed, leading with what waits on the person. Quote the reason each quest is
    waiting (`open question` or `needs a human eye`) and, for a blocked quest, what it waits on.
+   In flight is what git holds, not who is working: a stale local branch whose commits the
+   integration branch lacks and an old worktree with leftover changes both count, so name any
+   entry that looks stale as possibly stale rather than as live work.
+   The board has no list of work that can start now; do not present its silence as "nothing
+   ready".
    Done when every quest the board printed is in your report with its file, its reason, and every
    figure's tier.
 3. If it printed a notice, report the notice. `no task tracking` means the repository has no tracked
@@ -59,8 +60,12 @@ repository declares, each with its tier.
 
 In flight is read from git, never from a quest's `status`: a worktree with uncommitted changes,
 untracked files included, and a local branch holding commits the integration branch lacks. The
-integration branch is `origin`'s default branch, else `main`; with neither, the board lists no
-branches and says `no integration branch`.
+integration branch is the `integration_branch` a repository names in `.sitrep.json`, else
+`origin`'s default branch, else `main`; with none of these, the board lists no branches and says
+`no integration branch`. When `.sitrep.json` names a ref that does not resolve, the board lists no
+branches and says `integration branch not found: <ref>`, rather than falling back to the default.
+Name it as a remote-tracking ref (for example `origin/developer`) when it should resolve in a fresh
+clone too: a local branch name does not exist there until someone checks it out.
 
 A quest under `.quests/done/` never waits on you. Only files git tracks are read, so a quest file that
 exists on one machine and was never committed is not part of the board.

@@ -7,7 +7,8 @@ line, marked. The layout and the lint are described in the `orchestrate` skill's
 
 ## Entries
 
-- 2026-11-26 [lesson] [Run the adopter's own pre-PR gate early](2026-11-26-run-the-adopters-gate-early.md): a local-only gate failed on the person's computer for reasons unrelated to the work.
+- 2026-11-27 [lesson] [The "run it once first" half is now in orchestrate](2026-11-27-gate-early-now-in-orchestrate.md): supersedes the 2026-11-26 gate entry's last line.
+- 2026-11-26 [lesson] [Run the adopter's own pre-PR gate early](2026-11-26-run-the-adopters-gate-early.md) (last line superseded 2026-11-27): a local-only gate failed on the person's computer for reasons unrelated to the work.
 - 2026-11-26 [lesson] [In the desktop app, a turn started by a child cannot start sessions](2026-11-26-desktop-transport-limits.md): the run used relays and background subagents instead.
 - 2026-11-26 [lesson] [Ask verifiers to sweep for the same claim past the quest's scope](2026-11-26-verifiers-sweep-past-scope.md): a verifier's wider grep found a live false claim the quest had scoped out.
 - 2026-11-25 [decision] [Memory lives here](2026-11-25-memory-location.md): this directory, with this file as the index the `memory` key names.
