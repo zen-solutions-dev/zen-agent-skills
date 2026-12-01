@@ -262,11 +262,14 @@ asked for, from its findings (their signatures) and the range the fix added. Rea
    build). Mark it **fixed** (the evidence is gone, by a change in the fix range), **open** (it
    still reproduces) or **disputed** (the author answered instead of changing code; quote it).
 2. Read the fix range at `quick` depth for a blocker the fix introduced; a lesser one is a note.
+   Read every change the fix round disclosed beyond the findings the same way; a change the diff
+   shows that the round did not disclose is itself a finding.
 3. Report one line per signature with its mark, the count of each mark, and any new blocker. Then
    stop. A finding still open after this goes to the person to decide, not into another round.
 
-Done when every first-review signature carries exactly one mark, the fix range has been read for
-new blockers, and the report says the review is closed or names what the person must decide.
+Done when every first-review signature carries exactly one mark, the fix range and every change
+it disclosed have been read for new blockers, and the report says the review is closed or names
+what the person must decide.
 
 ## Notes
 
