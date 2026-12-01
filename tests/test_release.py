@@ -228,10 +228,21 @@ class Output(ReleaseCase):
         self.write("CHANGELOG.md", WITH_UNRELEASED)
         code, out, _ = self.run_release("--version", "0.2.0")
         self.assertEqual(code, 0)
-        self.assertIn('git tag -a v0.2.0 -m "Zen Agent Skills v0.2.0"', out)
         self.assertIn("git push origin v0.2.0", out)
         self.assertIn("Tagging is your step", out)
         self.assertIn("did not tag, push, or commit", out)
+
+    def test_the_printed_tag_command_names_a_commit_never_head_by_default(self):
+        # chore-0123: a bare `git tag -a vX.Y.Z -m ...` tags whatever HEAD is when it is
+        # run. The release commit does not exist yet, so the line carries the `<sha>`
+        # slot (a shell refuses `<sha>` rather than tagging HEAD) and the command that
+        # fills it in once the release has merged.
+        self.write("CHANGELOG.md", WITH_UNRELEASED)
+        code, out, _ = self.run_release("--version", "0.2.0")
+        self.assertEqual(code, 0)
+        self.assertIn('git tag -a v0.2.0 <sha> -m "Zen Agent Skills v0.2.0"', out)
+        self.assertNotIn('git tag -a v0.2.0 -m', out)
+        self.assertIn("release.py --tag-command --ref origin/main", out)
 
     def test_git_unavailable_degrades_to_a_note(self):
         # The temp directory is not a repository: git either is absent or fails there.
@@ -280,6 +291,79 @@ class Check(ReleaseCase):
         self.run_release("--bump", "minor")
         code, out, _ = self.run_release("--check")
         self.assertEqual(code, 0, out)
+
+
+SHA = "e694817" + "0" * 33
+SHA_CHANGELOG = (HEAD + "### Unreleased\n\n### v0.2.0 (2026-11-25)\n\nSecond.\n\n"
+                 "### v0.1.0 (2026-07-29)\n\nFirst release.\n\n" + TASK_LOG)
+
+
+class TagCommand(ReleaseCase):
+    """`--tag-command` (chore-0123): the tag command naming the release commit.
+
+    git is a system boundary: its reads are answered by a fake keyed on the command, and
+    nothing here writes to git.
+    """
+
+    def git(self, version="0.2.0\n", changelog=SHA_CHANGELOG, sha=SHA, tags=""):
+        calls = []
+
+        def fake(root, *args):
+            calls.append(args)
+            if args[0] == "log":
+                return sha + "\n" if sha else ""
+            if args[0] == "show":
+                return {"VERSION": version, "CHANGELOG.md": changelog}[args[1].split(":")[1]]
+            if args[0] == "tag":
+                return tags
+            raise AssertionError(f"unexpected git read {args}")
+        fake.calls = calls
+        return fake
+
+    def run_tag(self, fake, *argv):
+        with mock.patch.object(release, "git_read", fake):
+            out, err = io.StringIO(), io.StringIO()
+            with contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
+                code = release.main(["--root", str(self.root), "--tag-command", *argv])
+        return code, out.getvalue(), err.getvalue()
+
+    def test_prints_the_tag_command_naming_the_commit_that_last_changed_version(self):
+        fake = self.git()
+        code, out, err = self.run_tag(fake, "--ref", "origin/main")
+        self.assertEqual(code, 0, err)
+        self.assertIn(f'git tag -a v0.2.0 {SHA} -m "Zen Agent Skills v0.2.0"', out)
+        self.assertIn("git push origin v0.2.0", out)
+        self.assertIn(("log", "-1", "--format=%H", "origin/main", "--", "VERSION"), fake.calls)
+        # VERSION and the changelog are read at the commit the tag will name, not at the ref.
+        self.assertIn(("show", f"{SHA}:VERSION"), fake.calls)
+        self.assertIn(("show", f"{SHA}:CHANGELOG.md"), fake.calls)
+
+    def test_the_ref_defaults_to_head(self):
+        fake = self.git()
+        code, _, err = self.run_tag(fake)
+        self.assertEqual(code, 0, err)
+        self.assertIn(("log", "-1", "--format=%H", "HEAD", "--", "VERSION"), fake.calls)
+
+    def test_a_commit_whose_changelog_lacks_the_section_is_refused(self):
+        code, out, err = self.run_tag(self.git(version="0.3.0\n"))
+        self.assertEqual(code, 1)
+        self.assertIn("no '### v0.3.0' section", err)
+        self.assertNotIn("git tag -a", out)
+
+    def test_an_existing_tag_is_refused(self):
+        code, _, err = self.run_tag(self.git(tags="v0.2.0\n"))
+        self.assertEqual(code, 1)
+        self.assertIn("already has a tag v0.2.0", err)
+
+    def test_no_commit_that_changed_version_is_refused(self):
+        code, _, err = self.run_tag(self.git(sha=""))
+        self.assertEqual(code, 1)
+        self.assertIn("no commit on HEAD changed VERSION", err)
+
+    def test_git_unreadable_could_not_run(self):
+        code, _, err = self.run_tag(lambda root, *args: None)
+        self.assertEqual(code, 2)
+        self.assertIn("git could not be read", err)
 
 
 if __name__ == "__main__":
