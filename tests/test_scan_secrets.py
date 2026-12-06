@@ -218,6 +218,15 @@ class PrivateTermsTests(unittest.TestCase):
         self.assertNotIn(TERM_B, out)
         self.assertNotIn("notes.md", out)
 
+    def test_a_term_in_the_path_of_a_skipped_binary_file_is_still_found(self):
+        # F2: the contents of a binary are skipped, its path is not.
+        self.default_list(f"{TERM_B}\n")
+        Path(self.root, f"{TERM_B}-logo.png").write_bytes(b"\0\x89PNG")
+        code, out = self.run_terms()
+        self.assertEqual(1, code, out)
+        self.assertIn(f"{ss.PATH_PLACEHOLDER}: its path holds the private term on line 1", out)
+        self.assertNotIn(TERM_B, out)
+
     def test_a_content_finding_in_a_file_whose_path_holds_a_term_prints_no_path(self):
         self.default_list(f"{TERM_A}\n{TERM_B}\n")
         Path(self.root, f"{TERM_B}.md").write_text(f"ok\nby {TERM_A}\n", encoding="utf-8")

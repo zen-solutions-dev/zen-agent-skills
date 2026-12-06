@@ -34,12 +34,13 @@ whitespace is dropped. A term matches whatever its case. It reads the same files
 credential scan, which includes untracked files git would add, so a new file is checked
 before the commit that would publish it.
 
-It scans each file's repository-relative path as well as its contents. A finding names the
-file, the line, and the term's line number in the list, never the term, the matching line, or
-the list's path (a home directory names its owner). A file whose path holds a term is named
-by a placeholder instead, since its path would echo the term. The list may be saved with a
-byte order mark. With no list, or a list holding no terms, it says `not checked: ...` and
-passes, so adopters and CI are unaffected. A `ZEN_PRIVATE_TERMS` naming a file that does not exist could not run (exit 2):
+It scans each file's repository-relative path as well as its contents, the path of a skipped
+binary or oversized file included. A finding names the file, the line, and the term's line
+number in the list, never the term, the matching line, or the list's path (a home directory
+names its owner). A file whose path holds a term is named by a placeholder instead, since its
+path would echo the term. The list may be saved with a byte order mark. With no list, or a
+list holding no terms, it says `not checked: ...` and passes, so adopters and CI are
+unaffected. A `ZEN_PRIVATE_TERMS` naming a file that does not exist could not run (exit 2):
 a person who set it meant a list to be read. There is no allow marker here: a private term
 has no legitimate place in a tracked file.
 
@@ -114,8 +115,9 @@ def scan_text(text):
 def _texts(root, runner):
     """`(texts, stats)`: an iterator of `(rel, text)` over every candidate text file, and
     a dict whose `skipped` counts the binary, oversized or unreadable ones once the
-    iterator is spent. One reader for both modes, so they skip the same files."""
-    stats = {"skipped": 0}
+    iterator is spent, and whose `skipped_paths` names them, since a skipped file's path
+    can still hold a private term. One reader for both modes, so they skip the same files."""
+    stats = {"skipped": 0, "skipped_paths": []}
 
     def generate():
         for rel in candidate_files(root, runner):
@@ -123,13 +125,16 @@ def _texts(root, runner):
             try:
                 if not path.is_file() or path.stat().st_size > MAX_BYTES:
                     stats["skipped"] += 1
+                    stats["skipped_paths"].append(rel)
                     continue
                 data = path.read_bytes()
             except OSError:
                 stats["skipped"] += 1
+                stats["skipped_paths"].append(rel)
                 continue
             if b"\0" in data:
                 stats["skipped"] += 1
+                stats["skipped_paths"].append(rel)
                 continue
             yield rel, data.decode("utf-8", "replace")
     return generate(), stats
@@ -178,22 +183,29 @@ def term_list(env, home):
 def scan_terms(root, runner, terms):
     """`(findings, scanned, skipped)` where findings is `[(path, line, list_line)]`.
 
-    The relative path is scanned as well as the contents; a term in the path is a finding
-    whose line is None. A file whose path holds any term is reported as `PATH_PLACEHOLDER`,
-    never by its path, since the path would echo the term.
+    The relative path is scanned as well as the contents, a skipped binary or oversized
+    file's path included; a term in the path is a finding whose line is None. A file whose
+    path holds any term is reported as `PATH_PLACEHOLDER`, never by its path, since the
+    path would echo the term.
     """
     folded = [(number, term.casefold()) for number, term in terms]
     findings, scanned = [], 0
     texts, stats = _texts(root, runner)
+
+    def path_findings(rel):
+        in_path = [number for number, term in folded if term in rel.casefold()]
+        findings.extend((PATH_PLACEHOLDER, None, number) for number in in_path)
+        return PATH_PLACEHOLDER if in_path else rel
+
     for rel, text in texts:
         scanned += 1
-        in_path = [number for number, term in folded if term in rel.casefold()]
-        shown = PATH_PLACEHOLDER if in_path else rel
-        findings.extend((shown, None, number) for number in in_path)
+        shown = path_findings(rel)
         for line_number, line in enumerate(text.splitlines(), start=1):
             haystack = line.casefold()
             findings.extend((shown, line_number, number) for number, term in folded
                             if term in haystack)
+    for rel in stats["skipped_paths"]:
+        path_findings(rel)
     return findings, scanned, stats["skipped"]
 
 
