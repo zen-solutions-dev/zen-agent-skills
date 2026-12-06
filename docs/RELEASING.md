@@ -4,7 +4,7 @@ How a maintainer cuts a tagged release of the kit with [`release.py`](../scripts
 
 ## Where the version lives
 
-A top-level `VERSION` file holds the kit's one version, `MAJOR.MINOR.PATCH`; it was committed at `0.1.0` on 2026-11-25, matching the last tagged release `v0.1.0`, so the next release, `--bump minor`, is `0.2.0`, and the Claude Code plugin's version is built from it by `build-adapters.py`. Were it absent the script takes the current version as `0.0.0` and says so, and it also refuses any version not above the highest `### vX.Y.Z` heading under `## Releases` in [`CHANGELOG.md`](../CHANGELOG.md), so a release is never numbered twice.
+A top-level `VERSION` file holds the kit's one version, `MAJOR.MINOR.PATCH`; it was committed at `0.1.0` on 2026-11-25, and `v0.2.0`, tagged that day, was the first release cut from it. It holds the last released version, `--bump minor` gives the next, and the Claude Code plugin's version is built from it by `build-adapters.py`. Were it absent the script takes the current version as `0.0.0` and says so, and it also refuses any version not above the highest `### vX.Y.Z` heading under `## Releases` in [`CHANGELOG.md`](../CHANGELOG.md), so a release is never numbered twice.
 
 ## Cutting a release
 
@@ -40,4 +40,4 @@ A top-level `VERSION` file holds the kit's one version, `MAJOR.MINOR.PATCH`; it 
 
 ## Exit codes
 
-`0` done, `1` refused (a malformed or non-increasing version, a tag that exists, a changelog with no `## Releases` heading), `2` could not run (a file missing or unreadable). The precedence is the one [`run-checks.py`](../scripts/run-checks.py) uses.
+`0` done, `1` refused (a malformed or non-increasing version, a tag that exists, a changelog with no `## Releases` heading, or, for `--tag-command`, no commit on `--ref` that changed `VERSION`), `2` could not run (a file missing or unreadable, or, for `--tag-command`, git unreadable or an unknown `--ref`). The precedence is the one [`run-checks.py`](../scripts/run-checks.py) uses.
