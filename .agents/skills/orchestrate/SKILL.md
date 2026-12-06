@@ -247,10 +247,10 @@ with no side branch merged; and the frontier is empty.
    that wrote none of it, reads and follows [`house-review`](../house-review/SKILL.md) on both axes
    (the plan, then the written standards), and its security axis when the door is one-way.
 2. Dispatch **one** fix child, fresh and a leaf, for the findings you accept. Its branch is verified
-   and landed like any child's (Step 5), and the re-check covers **only the fixed findings** and
-   the changes the round disclosed beyond them, as
-   [`house-review`](../house-review/SKILL.md) Step 8 and rule 8 of the
-   [`review-quality`](../../rules/review-quality.md) protocol define it. A second broad review does
+   and landed like any child's (Step 5), and the re-check covers **the fixed findings and every
+   change the round disclosed beyond them**, with an undisclosed change the diff shows as itself a
+   finding (as in Step 5 item 7), as [`house-review`](../house-review/SKILL.md) Step 8 and rule 8
+   of the [`review-quality`](../../rules/review-quality.md) protocol define it. A second broad review does
    not converge; do not run one.
 3. **Check that every landed child's quest file was closed at its landing** (Step 5 item 6), and
    add the ledger lines (changelog, roadmap) in one commit of your own, listed like the plan

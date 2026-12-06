@@ -3,8 +3,8 @@ name: house-review
 description: >-
   Reviews a change, pull request or branch on two axes, spec (what its contract asked, no more, no
   less, every guard kept) and standards (written standards plus a swappable rubric), and a security
-  axis on a one-way door, at a depth set by size and risk; after one fix round it re-checks only the
-  fixed findings. Report only. Use for "review this", "code review", or "re-check the fixes".
+  axis on a one-way door, at a depth set by size and risk; after one fix round it re-checks the
+  first review's findings and the fix round's changes, then stops. Report only. Use for "review this", "code review", or "re-check the fixes".
 license: MIT
 ---
 
@@ -25,7 +25,8 @@ evidence shape, gate and signature live in the lens; the axes (spec, standards, 
 it runs) are never reranked against each other; every quote is resolved before its finding is
 reported, and every finding carries a line-free signature; depth is decided in Step 2, an explicit
 depth wins, and depth changes how much is read, never what a finding must prove; and **a review runs
-once, the author fixes once, and a re-check reads only the fixed findings, then stops** (Step 8).
+once, the author fixes once, and a re-check reads the first review's findings and the fix round's
+changes, then stops** (Step 8).
 
 ## Procedure
 
@@ -250,11 +251,13 @@ Done when the header block, every axis section that ran with its verdict and ins
 guard list, and the closing line per axis are written, and nothing in the repository was edited or
 committed.
 
-### Step 8: re-check the fixed findings, then stop
+### Step 8: re-check the findings and the fix round's changes, then stop
 
 A broad review run again over a fixed change never converges: it reads the fix as new work and
-finds new things to say each time. So after the one fix round, re-check only what the first review
-asked for, from its findings (their signatures) and the range the fix added. Read
+finds new things to say each time. So after the one fix round, re-check what the first review asked
+for, from its findings (their signatures), and what the fix round changed: the range it added and
+every change it disclosed beyond the findings. A change the diff shows that the round did not
+disclose is itself a finding. Read
 [`review-quality.md`](../../rules/review-quality.md) now, if this run has not, for its gate.
 
 1. For each finding, read the code it cited at the fix's revision and rerun its evidence: the quote

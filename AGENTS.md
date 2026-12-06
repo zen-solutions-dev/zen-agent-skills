@@ -73,7 +73,7 @@ Lifecycle `open -> in_progress -> done`. On completion:
 python scripts/run-checks.py
 ```
 
-[`run-checks.py`](scripts/run-checks.py) runs every gate, all of them even after one fails. Exit 0 all passed, 1 one failed, 2 one could not run (2 outranks 1). A documentation-only change, as [`_change_scope.py`](scripts/_change_scope.py) decides, runs only the documentation gates and the secret scan; `ZEN_CHECKS_SCOPE=full` runs every gate. CI calls the same script.
+[`run-checks.py`](scripts/run-checks.py) runs every gate, all of them even after one fails. Exit 0 all passed, 1 one failed, 2 one could not run (2 outranks 1). A documentation-only change, as [`_change_scope.py`](scripts/_change_scope.py) decides, runs only the gates in `DOCS_GATES` (the documentation gates, the secret scan, `private terms` and `release metadata`); `ZEN_CHECKS_SCOPE=full` runs every gate. CI calls the same script.
 
 **Passing it is necessary but not sufficient.** CI runs six cells (three operating systems, two Pythons), and every gate decides a mechanical property only. Buy the rest by hand: **construct the empty or degenerate input and see what the tool actually says**. A check that cannot fail is unchecked.
 

@@ -52,11 +52,19 @@ round 5 decision round): the integration branch is chosen from `.sitrep.json`, t
 `base_branch` key of the `zen-config` block in `docs/agents/zen.md` ([`zen-config`](zen-config.md)),
 then `origin`'s default branch, then `main`. A `base_branch` is looked for first as `origin`'s
 remote-tracking branch and then as a local branch; one that names neither is reported and the
-discovery steps follow, as the `zen-config` Readers rule treats an unusable value as absent;
+discovery steps follow, by sitrep's own reading of such a value, which the `zen-config` Readers
+table's `sitrep` row records (reworded 2026-12-06; see below);
 `base_branch: none` means the repository has no integration branch. The integration branch is now
 a figure on the board, with the tier its source earns. New S-043 to S-049, S-039 as amended, and
 the Constraints, Evidence tiers and board configuration tables below. **The order was decided; this
 amended text is pending the maintainer's re-approval in round 5's pull request.**
+
+**Amended 2026-12-06 by round 5's fix round, pending the maintainer's re-approval in round 5's pull
+request.** The paragraph above justified S-046 by the `zen-config` Readers rule, which treats as
+absent a value outside a closed set or a path that does not exist; a `base_branch` naming no branch
+is neither. Reporting it and discovering the integration branch is this contract's own reading, and
+the `zen-config` contract's Readers table now lists `sitrep` with it. No scenario's obligation
+changes.
 
 ## Problem
 
