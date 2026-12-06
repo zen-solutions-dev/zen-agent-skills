@@ -7,7 +7,7 @@ priority: P2
 parent: "ROADMAP Campaign G: rollout (docs/reviews/2026-11-25-rollout-first-adopter.md, finding 8)"
 depends_on: [chore-0118]
 spec: docs/spec/sitrep.md
-scenarios: []
+scenarios: [S-039, S-043, S-044, S-045, S-046, S-047, S-048, S-049]
 external: ""
 mode: hitl
 touched_files:
