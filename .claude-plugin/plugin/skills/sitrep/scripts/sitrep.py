@@ -450,8 +450,8 @@ def choose_integration(top, declared=None, source=CONFIG_FILE):
 
     A declared branch that does not resolve is reported and nothing after it is tried, because a
     board that quietly compares against the wrong branch reports the wrong work as in flight and
-    nothing on it says so. A `base_branch` is different: `zen-config`'s Readers rule treats an
-    unusable value as absent and discovers the fact, so it is reported and discovery follows, and
+    nothing on it says so. A `base_branch` is different: sitrep reads one that names no branch as
+    absent, as its row in `zen-config`'s Readers table says, so it is reported and discovery follows, and
     the figure's provenance then says `git`. It is looked for as `origin`'s copy first, the branch
     work has landed on once pushed, and then as a local branch, which is all a repository with no
     remote has. `none` is the contract's "this repository has no such thing".
