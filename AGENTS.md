@@ -44,7 +44,7 @@ Lifecycle `open -> in_progress -> done`. On completion:
 
 ## 4. Skill structure
 
-- `.agents/skills/<name>/SKILL.md`: frontmatter `name` and `description`, then a harness-agnostic body. The description says what the skill does and when to use it, third person, key use case first (`validate-skills.py` warns over 700 characters). Aim under about 500 lines; supporting files (`templates/`, `references/`) one level deep. Lint with `python scripts/validate-skills.py`.
+- `.agents/skills/<name>/SKILL.md`: frontmatter `name` and `description`, then a harness-agnostic body. The description says what the skill does and when to use it, third person, key use case first (`validate-skills.py` warns over 700 characters). Aim under about 500 lines; a body past 250 lines says why in one sentence ("This body runs past the kit's 250-line guide because ...") or the validator fails it; supporting files (`templates/`, `references/`) one level deep. Lint with `python scripts/validate-skills.py`.
 - **Model-invoked by default.** A skill a person starts by name (orchestrator, scaffold, router) declares `invocation: user` under `metadata`, never as a top-level key: claude.ai and the Skills API accept only six frontmatter keys.
 - **Adding a skill** means the companion edits in [`CONTRIBUTING.md`](CONTRIBUTING.md#adding-a-skill)'s checklist, in the same change.
 - **A new skill is a draft**, `status: draft` and `drafted: YYYY-MM-DD` under `metadata`, placed only with `--include-drafts`. Drafting is free; promotion is gated (section 7), and a draft expires. A shipped skill names a draft sibling in backticks, never as a relative link; to compose one, it loads it by name with the guarded form in section 5.
@@ -93,7 +93,7 @@ Material adapted from elsewhere carries a provenance block. The convention (fiel
 
 **The bar gates promotion, not drafting.** A draft may be written freely: it reaches no adopter without `--include-drafts`. Promotion to shipped needs real use on real work and iteration from what that use exposed, recorded as a **dogfood record**: a file under `docs/reviews/` whose path contains `dogfood` and that names the skill as `` `<name>` ``, `[<name>]` or `<name>/SKILL.md` (a bare word does not count). No speculative skill is promoted.
 
-**A draft expires.** Its age counts from `metadata.drafted` (YYYY-MM-DD), or, when that is absent, from the first commit of its `SKILL.md`. A draft over **90 days** old with no dogfood record is promoted, extended, or removed. An extension is `extended: "YYYY-MM-DD: <reason>"` under `metadata`, quoted because the value holds a colon, and the 90 days then count from that date.
+**A draft expires.** Its age counts from `metadata.drafted` (YYYY-MM-DD), which every draft carries (`validate-skills.py` fails one without it); only for a draft excused on its `DRAFTED_EXCEPTIONS` does the validator read the first commit of its `SKILL.md` instead. A draft over **90 days** old with no dogfood record is promoted, extended, or removed. An extension is `extended: "YYYY-MM-DD: <reason>"` under `metadata`, quoted because the value holds a colon, and the 90 days then count from that date.
 
 **Shareability is the only scope filter.** A skill belongs in the kit when someone other than its author could use it on their own work. A general skill is not excluded for having started as one person's habit; a hyper-specific personal pipeline (one person's content workflow, one client's process) stays out.
 

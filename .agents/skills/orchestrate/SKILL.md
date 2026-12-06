@@ -127,7 +127,9 @@ Step 3. Each brief carries:
 - "leave your quest file where it is, and in any shared document name another child's quest by
   id in backticks": the orchestrator closes each quest file when that child lands (Step 5);
 - for a child that adds a skill but is barred from the roadmap or a skill listing: that it may
-  edit the exception lists excusing the missing entry, which the owner of that ledger empties;
+  edit the exception lists excusing the missing entry (in the Zen Agent Skills repository,
+  `UNLISTED_DRAFT_EXCEPTIONS` and `ROADMAP_STATUS_EXCEPTIONS` in `scripts/run-checks.py`), which
+  the owner of that ledger empties;
 - "acknowledge every relay in one line before acting on it";
 - "after a restart of your worker, fetch, check your branch against the remote, and re-read this
   brief and the plan before anything else";
@@ -143,8 +145,8 @@ build half then goes out as an `afk` child with that decision in the brief, or i
 listed in the pull request as your own unverified work.
 
 **Read a one-way door's shape adversarially before its child builds.** A fresh leaf, at high
-effort, reads the proposed shape with the security axis of [`house-review`](../house-review/SKILL.md)
-and lists its adversarial cases: forged input, limits, deleted or private sources, edits made
+effort, reads and follows the security axis of [`house-review`](../house-review/SKILL.md) over the
+proposed shape and lists its adversarial cases: forged input, limits, deleted or private sources, edits made
 outside the tool. The person approves the shape with those cases answered, and the brief carries
 the answers.
 
@@ -192,8 +194,9 @@ the child's report, not its transcript, is the evidence.
   the one action wanted. A second miss goes to the person with both versions.
   If `wait-what` is installed, read and follow it now; otherwise write the re-pitch to that shape.
 - **A relay beyond a child's owned paths names every path it adds.** A path that ships (in the Zen
-  Agent Skills repository, anything under `.agents/`) or an approved spec goes to a child that owns
-  it, never to a plans child, and the verifier's brief lists the added paths.
+  Agent Skills repository, anything under `.agents/`) or an approved spec goes only to a child that
+  owns it or to the close round's fix child (Step 6), never to a child that does not own it, and
+  the verifier's brief lists the added paths.
 
 Done when every child has reported or been found stopped, every relay has its acknowledgement or has
 gone to the person after one re-pitch, and every question the person raised has an answer or a

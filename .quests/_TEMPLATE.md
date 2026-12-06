@@ -4,7 +4,7 @@ title: One-line imperative summary of the work
 type: bug
 status: open
 priority: P1
-parent: "ROADMAP#N chain-slug"
+parent: "ROADMAP Campaign X #N chain-slug"
 depends_on: []
 # Optional, for a quest decomposed from an approved spec. Omit both when there is
 # no spec. A readiness gate reads them to map this quest back to its contract.

@@ -12,8 +12,10 @@ tools carry the transport:
 - The kit reaches a child through the cloud environment's setup script, which installs it at user
   scope, with drafts where the run uses them (the Zen Agent Skills repository's `docs/INSTALL.md`
   shows the script). `install.py` has no project scope, so a brief never asks for one. A child
-  confirms the install with `install.py --check` before work (exit 0: every placed file matches;
-  exit 2: nothing is installed). A user-invoked skill is not listed by the skill tool: read its
+  confirms the install with `install.py --check` before work, run from the kit clone that holds
+  the install manifest (`scripts/.install-manifest.json`), as `install.py`'s `check()` documents
+  it: exit 0, every installed entry matches its source; 1, an entry has diverged; 2, nothing is
+  installed, an entry has no baseline, or the manifest could not be read. A user-invoked skill is not listed by the skill tool: read its
   `SKILL.md`.
 - `list_events` overflows without a tight filter: pass `kinds` (for example `["result"]`) and a
   small `limit`, and use it only to check that a child is alive. The report is the evidence.
