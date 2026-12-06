@@ -287,6 +287,18 @@ class TierTests(unittest.TestCase):
         self.assertEqual((fig["value"], fig["tier"], fig["provenance"], fig.get("label")),
                          ("developer", "white", ".sitrep.json", "untracked"))
 
+    def test_s049_an_integration_argument_gives_a_white_figure_from_argument(self):
+        """S-049: `integration=` wins over a tracked `.sitrep.json` and a tracked `base_branch`;
+        nothing tracked says it, so the figure is White with the provenance `argument`."""
+        repo = Repo(self)
+        repo.configure(zen=zen_md("base_branch: main"),
+                       sitrep_json={"integration_branch": "origin/main"})
+        board = sitrep.build_board(repo.dir, integration="developer")
+        self.assertEqual(branches(board), {"main": 1, "feature": 1})
+        fig = integration_figure(board)
+        self.assertEqual((fig["value"], fig["tier"], fig["provenance"], fig.get("label")),
+                         ("developer", "white", "argument", None))
+
     def test_s049_a_tracked_source_carries_no_untracked_label(self):
         """S-049: Blue from a tracked file is not labelled."""
         repo = Repo(self)

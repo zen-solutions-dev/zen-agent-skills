@@ -32,6 +32,7 @@ import contextlib
 import importlib.util
 import io
 import json
+import os
 import re
 import subprocess
 import sys
@@ -906,7 +907,8 @@ class ValidatorCopiesAgreeTests(unittest.TestCase):
     # ratchets, R-103 and R-105, live in this repository's copy only, because the brief that
     # built them kept the template unedited and asked the maintainer whether they belong
     # there. Every top-level name below is dropped from both copies before the comparison,
-    # with every statement that mentions one (the single call in `main()`). The test after
+    # with the one statement that mentions one (the single call in `main()`, and
+    # `_drop_kit_only` fails if it would drop any other). The test after
     # this one holds the list exact: each name is defined here and absent from the template,
     # so the list cannot hide a rule the template also has, and shrinks when it gains them.
     KIT_ONLY_NAMES = frozenset({
@@ -927,7 +929,12 @@ class ValidatorCopiesAgreeTests(unittest.TestCase):
 
     @classmethod
     def _drop_kit_only(cls, tree):
-        """`tree` without the KIT_ONLY_NAMES definitions and any statement that uses one."""
+        """`tree` without the KIT_ONLY_NAMES definitions and the one statement that uses one.
+
+        That statement is the single call in `main()`. A copy that defines no kit-only name
+        (the template) drops nothing; one that defines them must drop exactly that one
+        statement, and anything else fails here rather than leaving the comparison unseen.
+        """
         def mentions(stmt):
             return any(isinstance(n, ast.Name) and n.id in cls.KIT_ONLY_NAMES
                        for n in ast.walk(stmt))
@@ -938,14 +945,61 @@ class ValidatorCopiesAgreeTests(unittest.TestCase):
             return isinstance(stmt, ast.Assign) and any(
                 isinstance(t, ast.Name) and t.id in cls.KIT_ONLY_NAMES for t in stmt.targets)
 
+        defined = any(defines(s) for s in tree.body)
         tree.body = [s for s in tree.body if not defines(s)]
-        for node in ast.walk(tree):
-            for field in ("body", "orelse", "finalbody"):
-                stmts = getattr(node, field, None)
-                if isinstance(stmts, list) and node is not tree:
-                    setattr(node, field, [s for s in stmts
-                                          if not (isinstance(s, ast.stmt) and mentions(s))])
+        dropped = []
+        for top in tree.body:
+            for node in ast.walk(top):
+                for field in ("body", "orelse", "finalbody"):
+                    stmts = getattr(node, field, None)
+                    if not isinstance(stmts, list):
+                        continue
+                    kept = []
+                    for s in stmts:
+                        if isinstance(s, ast.stmt) and mentions(s):
+                            dropped.append((getattr(top, "name", None), s.lineno))
+                        else:
+                            kept.append(s)
+                    setattr(node, field, kept)
+        expected = 1 if defined else 0
+        if len(dropped) != expected or any(where != "main" for where, _ in dropped):
+            raise AssertionError(
+                f"_drop_kit_only expected to drop {expected} statement(s), the call in "
+                f"main(), and would drop {dropped} as (function, line): a kit-only name is "
+                f"used somewhere new, so carry it into the template or name it here")
         return tree
+
+    # F5 (round 5 fixes): the drop is held to the one statement it exists for. Before,
+    # any statement mentioning a kit-only name vanished from the comparison silently, so a
+    # second use of a ledger ratchet anywhere in this copy would have passed unseen.
+    KIT_ONLY_SOURCE = (
+        "def ledger_findings(parsed, root):\n"
+        "    return []\n"
+        "\n"
+        "def main():\n"
+        "    for path, msg in ledger_findings(1, 2):\n"
+        "        print(path, msg)\n"
+        "{extra}"
+        "    return 0\n")
+
+    def _drop_source(self, extra):
+        tree = ast.parse(self.KIT_ONLY_SOURCE.format(extra=extra))
+        return self._drop_kit_only(tree)
+
+    def test_the_one_call_in_main_is_dropped(self):
+        tree = self._drop_source("")
+        self.assertEqual(["main"], [n.name for n in tree.body])
+        self.assertEqual(1, len(tree.body[0].body), ast.dump(tree, indent=1))
+
+    def test_a_second_statement_using_a_kit_only_name_is_not_dropped_silently(self):
+        with self.assertRaises(AssertionError):
+            self._drop_source("    if ledger_findings(3, 4):\n        return 1\n")
+
+    def test_a_statement_outside_main_using_a_kit_only_name_is_not_dropped_silently(self):
+        source = self.KIT_ONLY_SOURCE.format(extra="") + (
+            "\ndef helper():\n    x = ledger_findings(5, 6)\n    return 0\n")
+        with self.assertRaises(AssertionError):
+            self._drop_kit_only(ast.parse(source))
 
     def test_the_kit_only_names_are_exactly_the_divergence(self):
         here, there = self._top_level_names(MODULE_PATH), self._top_level_names(TEMPLATE_PATH)
@@ -1973,6 +2027,30 @@ class ParentResolvesTests(LedgerRatchetCase):
                 self._quest("chore-0500", parent=parent)
                 code, out = self._run()
                 self.assertEqual(code, 1, out)
+
+    def test_a_path_that_resolves_to_the_repository_root_does_not_resolve(self):
+        # F4 (round 5 fixes): `nowhere/..` is the root itself, which always exists.
+        for parent in ("nowhere/..", "docs/reviews/../.."):
+            with self.subTest(parent=parent):
+                self._quest("chore-0500", parent=parent)
+                code, out = self._run()
+                self.assertEqual(code, 1, out)
+                self.assertTrue(any(f"parent {parent!r} resolves nowhere" in e
+                                    for e in self._errors(out)), out)
+
+    def test_a_path_that_exists_outside_the_repository_does_not_resolve(self):
+        # F4: the containment guard, held by a path that really exists outside the root.
+        # Without the guard this parent resolves, because the file is there.
+        with tempfile.TemporaryDirectory() as outside:
+            Path(outside, "elsewhere.md").write_text("e\n", encoding="utf-8")
+            parent = Path(os.path.relpath(Path(outside, "elsewhere.md"),
+                                          self.root)).as_posix()
+            self.assertTrue(parent.startswith("../"), parent)
+            self.assertTrue((self.root / parent).resolve().is_file(), parent)
+            self._quest("chore-0500", parent=parent)
+            code, out = self._run()
+        self.assertEqual(code, 1, out)
+        self.assertTrue(any("resolves nowhere" in e for e in self._errors(out)), out)
 
     def test_a_closed_quest_is_not_read(self):
         self._file("CHANGELOG.md", "- 2026-11-30 chore-0500 closed.\n")

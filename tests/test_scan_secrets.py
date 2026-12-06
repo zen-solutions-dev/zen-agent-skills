@@ -191,6 +191,44 @@ class PrivateTermsTests(unittest.TestCase):
         self.assertEqual(2, code)
         self.assertIn("--private-terms", out)
 
+    def test_a_list_saved_with_a_byte_order_mark_still_reads_its_first_term(self):
+        # F1 (round 5 fixes): a list saved by an editor that writes a BOM must not lose
+        # term 1 silently. Only term 1 is planted, so a lost term is a pass here.
+        path = self.home / ".config" / "zen" / "private-terms"
+        path.parent.mkdir(parents=True)
+        path.write_bytes(b"\xef\xbb\xbf" + f"{TERM_A}\n{TERM_B}\n".encode("utf-8"))
+        Path(self.root, "a.md").write_text(f"by {TERM_A}\n", encoding="utf-8")
+        code, out = self.run_terms()
+        self.assertEqual(1, code, out)
+        self.assertIn("a.md:1:", out)
+        self.assertIn("line 1 of the term list", out)
+
+    def test_a_term_in_a_file_path_is_a_finding_and_the_path_is_never_printed(self):
+        # F2 (round 5 fixes): a term in a tracked file's path is found, and the finding
+        # prints a placeholder, because the path would echo the term.
+        self.default_list(f"{TERM_A}\n{TERM_B}\n")
+        Path(self.root, "docs", TERM_B).mkdir(parents=True)
+        Path(self.root, "docs", TERM_B, "notes.md").write_text("clean text\n",
+                                                                 encoding="utf-8")
+        code, out = self.run_terms()
+        self.assertEqual(1, code, out)
+        self.assertIn(f"{ss.PATH_PLACEHOLDER}: its path holds the private term on line 2 "
+                      f"of the term list", out)
+        self.assertIn("1 finding(s)", out)
+        self.assertNotIn(TERM_B, out)
+        self.assertNotIn("notes.md", out)
+
+    def test_a_content_finding_in_a_file_whose_path_holds_a_term_prints_no_path(self):
+        self.default_list(f"{TERM_A}\n{TERM_B}\n")
+        Path(self.root, f"{TERM_B}.md").write_text(f"ok\nby {TERM_A}\n", encoding="utf-8")
+        code, out = self.run_terms()
+        self.assertEqual(1, code, out)
+        self.assertIn(f"{ss.PATH_PLACEHOLDER}:2: holds the private term on line 1", out)
+        self.assertIn("2 finding(s)", out)
+        for leaked in (TERM_A, TERM_B):
+            with self.subTest(leaked=leaked):
+                self.assertNotIn(leaked, out)
+
     def test_the_default_mode_still_scans_for_credentials(self):
         self.default_list(f"{TERM_A}\n")
         Path(self.root, "a.md").write_text(f"{TERM_A}\n", encoding="utf-8")

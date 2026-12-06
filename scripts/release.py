@@ -50,9 +50,16 @@ neither. The tag command always names a commit (`chore-0123`), because a bare
 it with a `<sha>` slot, since the release commit does not exist yet; `--tag-command`,
 run once the release has merged, prints it with the commit on `--ref` that last changed
 `VERSION` (the squash commit, on a squash-merged `main`), after checking that commit's
-`VERSION` has its changelog section and no such tag exists. It reads git only. It reads git at most twice (`git status --porcelain` to warn about uncommitted
-changes, `git tag --list vX.Y.Z` to refuse a tag that already exists), and when git is
-missing or the root is not a repository it says so and carries on. `--no-git` skips both.
+`VERSION` has its changelog section and no such tag exists.
+
+It only ever reads git, and how much depends on the mode. A release run (`--bump` or
+`--version`) reads it at most twice (`git tag --list vX.Y.Z` to refuse a tag that already
+exists, `git status --porcelain` to warn about uncommitted changes); when git is missing or
+the root is not a repository it says so and carries on, and `--no-git` skips both reads.
+`--tag-command` reads it up to four times (`git log` for the last commit on `--ref` that
+changed `VERSION`, `git show` of `VERSION` and of `CHANGELOG.md` at that commit, and
+`git tag --list`); it cannot answer without git, so a missing git, a root that is not a
+repository, or an unknown `--ref` could not run (exit 2). `--check` reads no git.
 
 `--dry-run` computes and prints everything, the changelog change as a unified diff, and
 writes nothing. `--check` writes nothing either: it validates that `VERSION`, if present,
@@ -64,7 +71,8 @@ Exit codes
     1   refused: a malformed version or date, a version not greater than the current one,
         a version the changelog or git already records, a changelog with no
         `## Releases` heading
-    2   could not run: a file missing, unreadable, not UTF-8, or not writable
+    2   could not run: a file missing, unreadable, not UTF-8, or not writable; or, with
+        --tag-command, git unreadable or the release commit's files missing
 
 The same precedence as `run-checks.py` and `install.py --check`: a run that could not read
 its input produced no answer, which is a different fact from an answer of "no".

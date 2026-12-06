@@ -688,7 +688,8 @@ class DoubleQuotedExceptionTests(unittest.TestCase):
     an entry that excuses nothing fails the run, so the list can only shrink by being edited.
     """
 
-    EXCEPTED = (("thing.conformance.md", "S-001 a thing", "verdict to re-derive"),)
+    EXCEPTED = (("thing.conformance.md", "S-001 a thing", "a long gone sentence",
+                 "verdict to re-derive"),)
 
     def test_an_excepted_row_passes_and_is_named_without_a_warning(self):
         with _Tree([row('`assemble()` says "a long gone sentence" somewhere')]) as tree:
@@ -708,6 +709,16 @@ class DoubleQuotedExceptionTests(unittest.TestCase):
         self.assertIn('S-002 another\n    double-quoted phrase "another gone sentence" no '
                       'longer resolves', report)
 
+    def test_an_exception_excuses_only_its_own_phrase_not_a_second_one_in_its_row(self):
+        # F3 (round 5 fixes): an entry keyed on the row alone excused a new stale quote in
+        # an excepted row too.
+        with _Tree([row('says "a long gone sentence" and "a second gone sentence"')]) as tree:
+            code, report = run_with(tree, self.EXCEPTED)
+        self.assertEqual(1, code, report)
+        self.assertIn('S-001 a thing\n    double-quoted phrase "a second gone sentence" no '
+                      'longer resolves', report)
+        self.assertIn("1 unresolved, 1 on the double-quoted exception list", report)
+
     def test_an_exception_does_not_excuse_another_citation_form(self):
         with _Tree([row('`assemble()` / `a stale backticked phrase`')]) as tree:
             code, report = run_with(tree, self.EXCEPTED)
@@ -718,11 +729,13 @@ class DoubleQuotedExceptionTests(unittest.TestCase):
         with _Tree([row('`assemble()` returns "A fixture subject" as its docstring')]) as tree:
             code, report = run_with(tree, self.EXCEPTED)
         self.assertEqual(1, code, report)
-        self.assertIn("STALE EXCEPTION  thing.conformance.md / S-001 a thing", report)
+        self.assertIn('STALE EXCEPTION  thing.conformance.md / S-001 a thing / '
+                      '"a long gone sentence"', report)
         self.assertIn("1 stale exception(s)", report)
 
     def test_an_exception_naming_a_matrix_the_tree_lacks_is_not_applied(self):
-        entry = (("other.conformance.md", "S-001 a thing", "elsewhere"),)
+        entry = (("other.conformance.md", "S-001 a thing", "a long gone sentence",
+                  "elsewhere"),)
         with _Tree([row('says "a long gone sentence" here')]) as tree:
             code, report = run_with(tree, entry)
         self.assertEqual(1, code, report)
@@ -743,10 +756,11 @@ class DoubleQuotedExceptionTests(unittest.TestCase):
     def test_every_shipped_entry_names_a_real_matrix_and_row_with_a_reason(self):
         matrices = {m.name: m.read_text(encoding="utf-8")
                     for m in cc.matrices_under(REPO_ROOT)}
-        for name, item, reason in cc.DOUBLE_QUOTED_EXCEPTIONS:
+        for name, item, phrase, reason in cc.DOUBLE_QUOTED_EXCEPTIONS:
             with self.subTest(matrix=name, item=item):
                 self.assertIn(name, matrices, "the entry names a matrix that is gone")
                 self.assertIn(f"| {item} |", matrices[name], "the entry names a row that is gone")
+                self.assertIn(f'"{phrase}"', matrices[name], "the entry names a gone phrase")
                 self.assertTrue(reason.strip())
 
 

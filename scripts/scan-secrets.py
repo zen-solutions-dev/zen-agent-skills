@@ -34,10 +34,12 @@ whitespace is dropped. A term matches whatever its case. It reads the same files
 credential scan, which includes untracked files git would add, so a new file is checked
 before the commit that would publish it.
 
-A finding names the file, the line, and the term's line number in the list, never the term,
-the matching line, or the list's path (a home directory names its owner). With no list, or a
-list holding no terms, it says `not checked: ...` and passes, so adopters and CI are
-unaffected. A `ZEN_PRIVATE_TERMS` naming a file that does not exist could not run (exit 2):
+It scans each file's repository-relative path as well as its contents. A finding names the
+file, the line, and the term's line number in the list, never the term, the matching line, or
+the list's path (a home directory names its owner). A file whose path holds a term is named
+by a placeholder instead, since its path would echo the term. The list may be saved with a
+byte order mark. With no list, or a list holding no terms, it says `not checked: ...` and
+passes, so adopters and CI are unaffected. A `ZEN_PRIVATE_TERMS` naming a file that does not exist could not run (exit 2):
 a person who set it meant a list to be read. There is no allow marker here: a private term
 has no legitimate place in a tracked file.
 
@@ -59,6 +61,7 @@ ALLOW_MARKER = "secret-scan: allow"
 PRIVATE_TERMS_FLAG = "--private-terms"
 PRIVATE_TERMS_ENV = "ZEN_PRIVATE_TERMS"
 DEFAULT_TERMS = (".config", "zen", "private-terms")
+PATH_PLACEHOLDER = "a file whose path holds a private term"
 SKIP_DIRS = {".git", "__pycache__", ".tmp", "node_modules", ".venv", "venv"}
 
 # Each pattern is a credential with a fixed, documented prefix. Built from parts so this
@@ -162,7 +165,8 @@ def term_list(env, home):
         if not path.is_file():
             return None, source
     try:
-        text = path.read_text(encoding="utf-8")
+        # utf-8-sig: a list saved with a byte order mark keeps its first term.
+        text = path.read_text(encoding="utf-8-sig")
     except (OSError, UnicodeDecodeError) as exc:
         raise CannotRun(f"the term list from {source} could not be read "
                         f"({type(exc).__name__})") from None
@@ -172,15 +176,23 @@ def term_list(env, home):
 
 
 def scan_terms(root, runner, terms):
-    """`(findings, scanned, skipped)` where findings is `[(path, line, list_line)]`."""
+    """`(findings, scanned, skipped)` where findings is `[(path, line, list_line)]`.
+
+    The relative path is scanned as well as the contents; a term in the path is a finding
+    whose line is None. A file whose path holds any term is reported as `PATH_PLACEHOLDER`,
+    never by its path, since the path would echo the term.
+    """
     folded = [(number, term.casefold()) for number, term in terms]
     findings, scanned = [], 0
     texts, stats = _texts(root, runner)
     for rel, text in texts:
         scanned += 1
+        in_path = [number for number, term in folded if term in rel.casefold()]
+        shown = PATH_PLACEHOLDER if in_path else rel
+        findings.extend((shown, None, number) for number in in_path)
         for line_number, line in enumerate(text.splitlines(), start=1):
             haystack = line.casefold()
-            findings.extend((rel, line_number, number) for number, term in folded
+            findings.extend((shown, line_number, number) for number, term in folded
                             if term in haystack)
     return findings, scanned, stats["skipped"]
 
@@ -204,7 +216,8 @@ def private_terms_main(root, runner, out, env, home) -> int:
         out.write(f"could not run: {type(exc).__name__}: {exc}\n")
         return 2
     for rel, line, number in findings:
-        out.write(f"{rel}:{line}: holds the private term on line {number} of the term "
+        where = f"{rel}: its path" if line is None else f"{rel}:{line}:"
+        out.write(f"{where} holds the private term on line {number} of the term "
                   f"list. Remove it before this reaches a public branch.\n")
     out.write(f"Checked {scanned} file(s) against {len(terms)} private term(s) from "
               f"{source}, skipped {skipped} binary or oversized; {len(findings)} "

@@ -912,11 +912,12 @@ def zen_config_findings(repo_root):
 # R-103: a closed quest whose id is named on no line of the changelog ledger. The ledger is
 # CHANGELOG.md plus the archives AGENTS.md section 3 moves older lines into. Measured on
 # 2026-11-30 at 7256244 over 261 closed quests: 202 named on no line of CHANGELOG.md alone,
-# 1 once the archives are read (chore-0118). chore-0125, closed at 01ed760 while this was
-# built, was the second when it merged in.
+# 1 once the archives are read (chore-0118), and chore-0125, closed at 01ed760 while this
+# was built, made 2 when it merged in. Both were excused here until the round 5 integration
+# wrote their changelog lines on 2026-11-30 and emptied the list; no quest is excused now.
 CHANGELOG_PATH = "CHANGELOG.md"
 CHANGELOG_ARCHIVE_GLOB = "docs/history/changelog-*.md"
-CHANGELOG_LINE_EXCEPTIONS = ()  # emptied 2026-11-30 when the round 5 integration wrote the lines for chore-0118 and chore-0125
+CHANGELOG_LINE_EXCEPTIONS = ()
 
 # R-105: an open quest whose `parent` resolves nowhere. Measured on 2026-11-30 at 7256244
 # over 30 open quests: 1 resolves nowhere, this entry. (Over the 261 closed quests, which
@@ -945,8 +946,9 @@ def parent_resolves(parent, campaigns, repo_root):
 
     It resolves when it names `Campaign <letter>` and ROADMAP.md has a heading for that
     Campaign, or when it holds a repository-relative path with at least one `/` that exists
-    and stays inside the repository. Nothing else resolves: not a chain number
-    (`ROADMAP#9`), not the old name `Epic`, not prose that happens to match a heading.
+    and lies strictly inside the repository. Nothing else resolves: not a chain number
+    (`ROADMAP#9`), not the old name `Epic`, not prose that happens to match a heading, not
+    a path that resolves to the repository root itself (`nowhere/..`).
     """
     if not isinstance(parent, str):
         return False
@@ -955,7 +957,7 @@ def parent_resolves(parent, campaigns, repo_root):
     root = Path(repo_root).resolve()
     for token in PARENT_PATH_RE.findall(parent):
         target = (root / token).resolve()
-        if (target == root or root in target.parents) and target.exists():
+        if root in target.parents and target.exists():
             return True
     return False
 
