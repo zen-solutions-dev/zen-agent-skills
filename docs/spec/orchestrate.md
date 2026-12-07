@@ -20,7 +20,18 @@ re-run of the lens over this revision is again its own, not a fresh agent's. A f
 implements it yet. By decision 10 of that record, the maintainer approves it before anything is
 built.
 
+**Note 2026-12-07:** built by `feat-0127` on 2026-12-07. The sentence above saying nothing
+implements this spec records it as drafted, and is left as written.
+
 **Approved by Hans Havlik on 2026-12-07** in the round 6 decision round, as drafted, with every Open Question's recommendation and the orchestrator's decision on item 16; item 11's amendment to the `zen-config` Readers table rides with `feat-0127`. The `approved_digest` is the maintainer's to record with `spec-author`'s `scripts/spec_digest.py`.
+
+**Amended 2026-12-07 by the round 6 close round's fixes (branch `zen/r6-fixes`), pending the
+author's re-approval.** Each change is a dated note beside the text it changes, which is left as
+approved: how S-024 tells a lost race from another refusal (the note under S-024); S-032's
+PowerShell quoting of the curly single quotes (the note under S-032); and a new scenario, S-034,
+a checkout whose `origin` pushes to another repository than it reads from, with its place in the
+exit codes (S-034 itself). The maintainer approved the direction of the S-024 and S-032 changes;
+the wording is the fixing agent's.
 
 ## Problem
 
@@ -342,6 +353,14 @@ session by itself rather than depend on that session reading a note first.
 - **And** a re-read that finds another session's well-formed claim is S-002, exit 1, and one that
   finds a malformed claim is S-020, exit 2
 
+**Amendment 2026-12-07, pending the author's re-approval.** A winner that released in between and
+a protection rule both leave no claim branch behind, so the re-read cannot tell them apart. The
+second **And** above reads instead: when git's refusal text shows that the branch already existed
+when the push arrived (such as `[rejected]`, `fetch first`, `already exists`, or a failed ref
+update or lock), the script says `claim` may be run again; otherwise, and whenever the text does
+not settle it, it says that a retry helps only when git's text shows a transient refusal, that a
+protection rule or a missing permission refuses again, and to ask the person.
+
 ### Scenario S-025: orchestrate does not start when the claim cannot be shown
 
 - **Given** an `orchestrate` run whose `claim` exits 2, for any reason the exit-code table gives
@@ -417,6 +436,11 @@ session by itself rather than depend on that session reading a note first.
 - **And** a path holding `'` is written with that quote as `'\''` in the `release:` line and as `''`
   in the PowerShell line
 
+**Amendment 2026-12-07, pending the author's re-approval.** PowerShell reads U+2018, U+2019,
+U+201A and U+201B as single quotes as well, so a path holding any of them is written with that
+character doubled in the PowerShell line (`’` as `’’`), and as it is in the `release:` line. The
+same quoting holds for the `release with git (PowerShell):` line of S-030.
+
 ### Scenario S-033: the claim commit is never signed
 
 - **Given** a checkout with `commit.gpgsign` set to `true` and a working signing key, and no
@@ -425,6 +449,24 @@ session by itself rather than depend on that session reading a note first.
 - **Then** the pushed claim commit carries no signature, and `claim` exits 0
 - **And** where `origin` requires signed commits on every branch and refuses that push, `claim`
   answers as S-024, exit 2
+
+### Scenario S-034: origin pushes to another repository than it reads from
+
+**Added 2026-12-07 as an amendment, pending the author's re-approval.** Every read asks `origin`'s
+fetch URL, but `git push origin` sends to its push URL, `remote.origin.pushurl` or a
+`pushInsteadOf` rewrite where one is set. Without this scenario, `claim` could write a claim that
+`status` then reports as `no orchestrator claim`.
+
+- **Given** a checkout whose `origin` has a push URL that, once cleaned, does not match its cleaned
+  fetch URL as Claim file below defines a match, and an orchestrator claim in the repository the
+  push URL names
+- **When** `status`, `claim` or `release` runs
+- **Then** each reads and pushes nothing, prints `cannot tell whether an orchestrator claim is held`,
+  a `reason:` line, then `fetch URL:` and `push URL:` with the two cleaned URLs, then the branch
+  line, and exits 2; none prints `no orchestrator claim`
+- **And** where `origin` has several push URLs, the first that does not match is the one named
+- **And** in the Exit codes table below, this is a further case of exit 2 for every command,
+  beside git cannot answer (S-018)
 
 ## Proposed Surface
 

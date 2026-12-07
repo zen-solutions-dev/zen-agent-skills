@@ -282,11 +282,11 @@ When the cause implicates code, `implicated_files` names the files, `reproductio
 for an acceptance command (the red command), and `regression_observable` names the observable a
 regression test must pin: what a quest file needs from `new-quest` and cannot otherwise obtain.
 
-**Once a cause is confirmed, ask what else it breaks.** Name the other inputs the same cause would
-mis-handle, siblings of the one reported, and list them in `regression_observable` as candidate
-symptoms, each marked as observed with the red command or only predicted. List them; do not fix
-them, and do not count them toward the bound. A regression observable scoped to the reported input
-alone sends the quest after one hole of several.
+**Once a cause is confirmed, ask what else it breaks.** When the cause implicates code, name the
+other inputs the same cause would mis-handle, siblings of the one reported, and list them in
+`regression_observable` as candidate symptoms, each marked as observed with the red command or only
+predicted. List them; do not fix them. A regression observable scoped to the reported input alone
+sends the quest after one hole of several.
 
 **With no destination supplied, return the record inline and create no file.** When a destination is
 supplied, write the same record there and nowhere else. A persisted report nobody asked for is a

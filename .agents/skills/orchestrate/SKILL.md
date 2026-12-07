@@ -54,9 +54,11 @@ because the excess is steps and gates every run needs; the memory's layout and l
 2. **The repository's setup file**, where it has one: the `zen-config` block in `docs/agents/zen.md`
    (keys `base_branch`, `integration_prefix`, `acceptance`, `tracker`, `default_mode`,
    `merge_policy`, `memory`). Absent file or key: discover the value and say once which you used.
-   Two are never discovered: `merge_policy`'s `self-merge-sampled` opt-in, and the `base_branch`
-   it targets. Absent or unreadable means off, as the Readers rule of `zen-config` and `A8` in
-   [`autonomy.md`](../../rules/autonomy.md) say; nothing is asked or inferred.
+   Three are never discovered. `merge_policy`'s `self-merge-sampled` opt-in, and the
+   `base_branch` it targets: absent or unreadable means off, as the Readers rule of `zen-config`
+   and `A8` in [`autonomy.md`](../../rules/autonomy.md) say. And `integration_prefix` for the
+   claim branch: absent or unusable means plain `orchestrator-claim`, as `claim.py` reads it.
+   Nothing is asked or inferred for any of the three.
 3. **The memory index**: the file the `memory` key names, with its entries beside it (in the Zen
    Agent Skills repository, `docs/agents/memory/README.md`), or wherever the repository keeps dated
    notes.
@@ -75,8 +77,9 @@ calling only `git` 2.24 or later, and its `status` command shows the claim at an
   exposes one; with none, leave `--session` out and use the token the script prints. `--who` names
   the person, and git's `user.name` is the default.
 - **Exit 0** (`claimed`, or `resumed`): record the printed `session:` and `commit:` values in the
-  plan, and proceed. After a restart, run `claim` again with the recorded session value; `resumed`
-  means the claim is still this run's, and the run proceeds from the plan and the remote.
+  plan, and proceed. After a restart, run `claim` again with the recorded session value; only
+  `resumed`, meaning the claim is still this run's, lets the run proceed from the plan and the
+  remote. `claimed` after a restart stops the run, as Step 5 item 6 says.
 - **Exit 1 or 2: stop.** Tell the person what `claim` printed, as printed (who holds it, the
   session, the round, the age, and the two release commands). Cut no integration branch, push
   nothing, and never run `release` yourself: whether another session's claim is stale is the
@@ -275,9 +278,10 @@ named owner.
    **Push after every landing.** After any restart of this session, check the remote state
    (`git fetch`, `git status -sb`, `git log origin/<integration>..<integration>`) and **re-read the
    plan** before anything else: the plan and the remote, not memory, say what has landed. Then run
-   `claim` with the session value the plan records: `resumed` proceeds; `claimed` means the claim
-   was released meanwhile, so record its new commit and tell the person; exit 1 or 2 stops the
-   run, as at Step 1.
+   `claim` with the session value the plan records: `resumed` proceeds. `claimed` means the claim
+   was released meanwhile, which ended it, and going on under the fresh claim would override the
+   person who released it: stop, tell the person what `claim` printed, its release commands
+   included, and wait for their answer. Exit 1 or 2 stops the run, as at Step 1.
 7. **A `fail` or `blocked`** goes back to a fresh child with the verdict's reasons. **Cap: two
    re-dispatches per child**, then it goes to the person with both verdicts. Re-check a fix round
    with a focused verification of what it changed, because a fix tends to bring one small blocker
