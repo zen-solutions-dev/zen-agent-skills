@@ -70,15 +70,19 @@ holds them moved, in the key, Readers and Publishing text below. The same note a
 (a draft) to the Readers table, for the `merge_policy` and `base_branch` it already read through
 rule `A8` (review S11). **For re-approval with the amendments above.**
 
-**Amended 2026-12-06 by round 5's fix round, pending the maintainer's re-approval in round 5's pull
-request.** `sitrep` (a draft) became a reader of `base_branch` with `feat-0111` on 2026-11-30, and
+**Amended 2026-12-06 by round 5's fix round, re-approved by Hans Havlik on 2026-12-07 in the round 6
+decision round** (the Readers row for `sitrep`, and S-022 as below). `sitrep` (a draft) became a reader of `base_branch` with `feat-0111` on 2026-11-30, and
 this contract did not list it; the Readers table gains its row. `base_branch: none` means the
 repository has no integration branch. A value that names no branch is reported and the integration
 branch is then discovered: that is `sitrep`'s own reading, not this contract's "treated as absent",
 which covers a value outside a closed set or a missing path, neither of which `base_branch` has.
 `sitrep` keeps its own copy of the block parser, because an installed skill cannot import a
 repository's `validate.py`; since this amendment a test in this repository holds the two copies to
-the same verdicts. The validator does not change.
+the same verdicts. The validator does not change. The same decision round ruled that a reader's "use
+none of it" meets S-022's "discovers the facts it needs": with the block unreadable, every fact is
+one the file does not set, so each reader's discovery clause covers it. `status` is left as it is;
+the digest is the maintainer's to record. On 2026-12-07 (`chore-0126`) `sitrep` renamed the figure
+it shows for this key to "base branch"; the Readers row below says so.
 
 The path and the block format become a one-way door once an adopter
 configures a repository against them, which is why this contract exists before anyone outside this
@@ -708,7 +712,7 @@ amendment.
 | `triage` (a draft), from `feat-0106` | every `role.*` key, `publish_repo`; and, through its `scripts/publish.py` (moved from `new-quest` at the round 2 close), `publish`, `publish_repo`, `spec_dir`, `base_branch` |
 | `orchestrate` (a draft), noted at the round 2 close | `merge_policy` (the `self-merge-sampled` opt-in only), `base_branch`, as rule `A8` reads them: absent means off, never discovered |
 | The autonomy lens (`.agents/rules/autonomy.md`, rule `A8`), from `feat-0102` | `merge_policy` (the `self-merge-sampled` opt-in only), `base_branch` |
-| `sitrep` (a draft), from `feat-0111`, listed by the amendment of 2026-12-06 (pending re-approval) | `base_branch`, for the integration branch when `.sitrep.json` names none. `none` means the repository has no integration branch. A value naming neither a remote-tracking branch of `origin` nor a local branch is reported, and the integration branch is then discovered (`sitrep`'s own reading, not "treated as absent"). It keeps its own copy of the block parser; `tests/test_sitrep_zen_config_agreement.py` in the Zen Agent Skills repository holds it to `validate.py`'s, and asserts the one difference by design: an unknown key, which `sitrep` ignores and the validator reports |
+| `sitrep` (a draft), from `feat-0111`, listed by the amendment of 2026-12-06 (re-approved 2026-12-07) | `base_branch`, for the base branch its board compares against when `.sitrep.json` names none. `none` means the repository has no base branch. A value naming neither a remote-tracking branch of `origin` nor a local branch is reported, and the base branch is then discovered (`sitrep`'s own reading, not "treated as absent"). It keeps its own copy of the block parser; `tests/test_sitrep_zen_config_agreement.py` in the Zen Agent Skills repository holds it to `validate.py`'s, and asserts the one difference by design: an unknown key, which `sitrep` ignores and the validator reports |
 
 **Publishing**, from `feat-0106`: `scripts/publish.py` mirrors the tracker one way. Since the
 round 2 close it lives in the `triage` draft, which `new-quest` loads, guarded, when `publish` is

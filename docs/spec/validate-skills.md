@@ -78,16 +78,17 @@ is left reading `approved` per the convention in [`README.md`](README.md): `veri
 `blocked` on a spec that is not approved, so flipping the field would make the verification run for
 this very amendment unanswerable.
 
-**Amended 2026-12-06 (round 5's fix round), pending the maintainer's re-approval in round 5's pull
-request.** It writes down what `chore-0116` (retro `R-102` and `R-306`) gave the validator on
-2026-11-30, which this contract still stated as warnings: three checks are errors, each beside an
+**Amended 2026-12-06 (round 5's fix round), re-approved by Hans Havlik on 2026-12-07 in the round 6
+decision round** (Goal 2, S-006, S-028, S-031, S-032 and S-033). It writes down what
+`chore-0116` (retro `R-102` and `R-306`) gave the validator on 2026-11-30, which this contract still stated as warnings: three checks are errors, each beside an
 exception list that only shrinks. S-028's step with no "Done when" line now fails, beside
 `DONE_WHEN_EXCEPTIONS`; S-032 adds a draft with no `metadata.drafted`, beside `DRAFTED_EXCEPTIONS`;
 S-033 adds a body past 250 lines that gives no one-line reason, beside `LONG_BODY_EXCEPTIONS`. In
 each, an entry that excuses nothing fails the run, so the change that fixes a skill deletes its
 entry. Goal 2 names the three as the exceptions to warning only, S-006 is narrowed to the 500-line
 guideline it always measured, and S-031's git fallback is now reached only by a draft S-032 reports
-or excuses. `status` is left reading `approved` for the reason given below.
+or excuses. `status` is left reading `approved` for the reason given below, and the digest is the
+maintainer's to record.
 
 **Amended 2026-11-25 (`feat-0103`) under the round 2 plan the maintainer approved that day.
 Pending the maintainer's re-approval of this amendment.** Three scenarios over the skills together:
@@ -105,7 +106,7 @@ step that ends on no "Done when" line, the convention `writing-for-agents.md`'s 
 `chore-0096` measured by hand without wiring into any gate (retro proposal `R-005`). A warning and not
 an error, so a step written without a criterion is flagged at the commit that adds it without
 refusing the rest of the tree. `status` is left reading `approved` for the reason given above.
-(Superseded in part by the amendment of 2026-12-06, pending re-approval: since `chore-0116` the
+(Superseded in part by the amendment of 2026-12-06, re-approved 2026-12-07: since `chore-0116` the
 step is an error, beside `DONE_WHEN_EXCEPTIONS`.)
 
 **Amended 2026-11-23 (`feat-0079`) under the 2026-11 overhaul plan the maintainer approved that day.
@@ -152,7 +153,7 @@ validator is the kit-level lint that enforces that bar.
 2. Warn without failing when a skill is well-formed but below a soft quality bar, except for three
    bars that fail, each beside an exception list that only shrinks: a workflow step with no "Done
    when" line (S-028), a draft with no `metadata.drafted` (S-032), and a body past 250 lines with
-   no reason (S-033). (Amended 2026-12-06, pending re-approval.)
+   no reason (S-033). (Amended 2026-12-06, re-approved 2026-12-07.)
 3. Report a summary of how many skills were checked and the error and warning counts.
 4. Fail when a skill's cross-references are broken, or when they would break once the skill is
    distributed away from this repository.
@@ -233,7 +234,7 @@ validator is the kit-level lint that enforces that bar.
 - **When** the validator runs
 - **Then** it records a warning and (absent other errors) exits zero.
 - **And** a body past 250 lines that gives no reason is S-033's error as well, whatever its length.
-  (Amended 2026-12-06, pending re-approval: the scenario read "oversized body warns but does not
+  (Amended 2026-12-06, re-approved 2026-12-07: the scenario read "oversized body warns but does not
   fail", which a body past 250 lines with no reason no longer does.)
 
 ### Scenario S-007: all skills valid
@@ -605,7 +606,7 @@ validator is the kit-level lint that enforces that bar.
   the check, records no error for this rule; an entry naming a skill in the tree that the rule does
   not find records an error saying the entry excuses nothing and must be deleted, so the list only
   shrinks; and an entry naming a skill the tree does not hold is neither applied nor reported.
-  (Amended 2026-12-06, pending re-approval: the scenario warned, and the exit code was unaffected,
+  (Amended 2026-12-06, re-approved 2026-12-07: the scenario warned, and the exit code was unaffected,
   until `chore-0116`.)
 
 ### Scenario S-029: a "Composed by" claim names composers that link the skill
@@ -645,7 +646,7 @@ Added 2026-11-25 by `feat-0103`.
   restarts the 90 days), else `metadata.drafted` (YYYY-MM-DD), else the date of the first git commit
   adding its `SKILL.md`. A draft reaches that last fallback only when it has no `metadata.drafted`,
   which since `chore-0116` is itself S-032's error unless the draft is on `DRAFTED_EXCEPTIONS`
-  (amended 2026-12-06, pending re-approval)
+  (amended 2026-12-06, re-approved 2026-12-07)
 - **When** the drafted date is more than 90 days before today, and no file under the repository's
   `docs/reviews/` whose path there contains `dogfood` names the skill (by its name as a
   whole word, or as `<name>/SKILL.md`, the wording of section 7 of `AGENTS.md`)
@@ -659,7 +660,7 @@ Added 2026-11-25 by `feat-0103`.
 ### Scenario S-032: a draft with no `metadata.drafted` fails unless excepted
 
 Added 2026-12-06 by round 5's fix round, writing down what `chore-0116` (retro `R-306`) built;
-pending the maintainer's re-approval in round 5's pull request.
+re-approved by Hans Havlik on 2026-12-07 in the round 6 decision round.
 
 - **Given** a skill whose `metadata.status` is `draft` and whose `metadata` block carries no
   `drafted` value; a `metadata.extended` does not stand in for it, since it records when the clock
@@ -677,7 +678,7 @@ pending the maintainer's re-approval in round 5's pull request.
 ### Scenario S-033: a body past 250 lines with no reason fails unless excepted
 
 Added 2026-12-06 by round 5's fix round, writing down what `chore-0116` (retro `R-102`) built;
-pending the maintainer's re-approval in round 5's pull request.
+re-approved by Hans Havlik on 2026-12-07 in the round 6 decision round.
 
 - **Given** a `SKILL.md` whose body runs past 250 lines, and which holds, outside a code fence, no
   sentence with "runs past", then the number 250, then "because", in that order and in one sentence
