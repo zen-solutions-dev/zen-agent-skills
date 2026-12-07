@@ -29,6 +29,7 @@ markdown new-quest/references/why-these-rules.md
 markdown orchestrate/references/claude-code.md
 markdown orchestrate/references/first-run.md
 markdown orchestrate/references/memory.md
+other orchestrate/scripts/claim.py
 markdown pr-describe/references/visuals.md
 other project-bootstrap/templates/editorconfig
 other project-bootstrap/templates/eslint.config.mjs
