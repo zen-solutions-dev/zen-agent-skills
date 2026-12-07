@@ -1226,26 +1226,39 @@ class GitCannotAnswerTests(unittest.TestCase):
     def test_s018_ssh_runs_in_batch_mode_unless_the_person_chose_a_command(self):
         """S-018: with no ssh command of the person's, git's ssh runs with BatchMode=yes, so a
         passphrase or host-key question fails instead of waiting."""
+        # The ssh command git runs is read from git's own trace, not only from a stand-in `ssh`
+        # on PATH: on a Windows runner, Git for Windows can resolve `ssh` to its bundled
+        # client ahead of PATH, so the stand-in is never run there. The stand-in still goes
+        # first on PATH, so no real ssh is reached where the PATH lookup is honoured.
         box = Sandbox(self)
         fake_bin = box.dir / "bin"
-        record = box.dir / "ssh-args.txt"
-        write_text(fake_bin / "ssh", f"#!/bin/sh\necho \"$@\" >> '{record.as_posix()}'\n"
+        write_text(fake_bin / "ssh", "#!/bin/sh\n"
                                      "echo 'Permission denied (publickey).' >&2\nexit 255\n")
         os.chmod(fake_bin / "ssh", 0o755)
+        trace = box.dir / "git-trace.txt"
         work = box.checkout(origin="ssh://git@claim-test.invalid/acme/kit.git")
-        env = dict(box.env, PATH=str(fake_bin) + os.pathsep + box.env.get("PATH", ""))
+        env = dict(box.env, PATH=str(fake_bin) + os.pathsep + box.env.get("PATH", ""),
+                   GIT_TRACE=str(trace))
+
+        def ssh_commands():
+            return [line for line in trace.read_text(errors="replace").splitlines()
+                    if "run_command" in line and "claim-test.invalid" in line]
+
         code, out, err = box.run(work, "status", env=env, timeout=30)
         self.assertEqual(code, 2, out + err)
         self.assertEqual(lines(out)[0], "cannot tell whether an orchestrator claim is held")
-        self.assertIn("BatchMode=yes", record.read_text())
+        ran = ssh_commands()
+        self.assertTrue(ran, "git never ran ssh")
+        self.assertTrue(all("BatchMode=yes" in line for line in ran), ran)
         # The person's own choice is left alone.
         box.git(work, "config", "core.sshCommand", "ssh -o PersonsOwn=yes")
-        record.unlink()
+        trace.unlink()
         code, out, err = box.run(work, "status", env=env, timeout=30)
         self.assertEqual(code, 2, out + err)
-        recorded = record.read_text()
-        self.assertIn("PersonsOwn=yes", recorded)
-        self.assertNotIn("BatchMode", recorded)
+        ran = ssh_commands()
+        self.assertTrue(ran, "git never ran ssh")
+        self.assertTrue(all("PersonsOwn=yes" in line for line in ran), ran)
+        self.assertFalse(any("BatchMode" in line for line in ran), ran)
 
     def test_s018_git_is_not_on_the_path(self):
         """S-018: no git: `cannot tell`, naming the version needed, exit 2."""
