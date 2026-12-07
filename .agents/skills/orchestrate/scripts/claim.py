@@ -325,8 +325,14 @@ def quote_posix(text):
     return "'" + text.replace("'", "'\\''") + "'"
 
 
+# PowerShell reads each of these as a single quote, and a doubled one as the literal character.
+POWERSHELL_QUOTES = ("'", "‘", "’", "‚", "‛")
+
+
 def quote_powershell(text):
-    return "'" + text.replace("'", "''") + "'"
+    for char in POWERSHELL_QUOTES:
+        text = text.replace(char, char * 2)
+    return "'" + text + "'"
 
 
 def release_commands(interpreter, script, top, commit):
@@ -402,6 +408,31 @@ def emit(lines):
 
 
 # ---------------------------------------------------------------- reading origin
+
+
+def read_origin(git):
+    """`origin`'s configured URL, once every read and every push go to the same repository.
+
+    Every read asks the fetch URL; `git push origin` sends to the push URLs, `pushurl` or
+    `pushInsteadOf` when set. When one of those does not match the fetch URL, a read cannot see
+    what a push writes, so the answer is "cannot tell" (S-034), never "no orchestrator claim".
+    """
+    if "origin" not in git.check("remote").stdout.split():
+        raise CannotTell(["reason: no origin remote"])
+    configured = git.run("config", "--get", "remote.origin.url")
+    if configured.returncode != 0 or not configured.stdout.strip():
+        raise CannotTell(["reason: origin has no url"])
+    fetch_url = git.check("remote", "get-url", "--end-of-options", "origin").stdout.strip()
+    pushes = git.check("remote", "get-url", "--push", "--all", "--end-of-options",
+                       "origin").stdout.splitlines()
+    for push_url in (url.strip() for url in pushes):
+        if push_url and not urls_match(push_url, fetch_url):
+            raise CannotTell([
+                "reason: origin pushes to another repository than it reads from, so a read "
+                "cannot see what a push writes",
+                f"fetch URL: {printable(clean_url(fetch_url))}",
+                f"push URL: {printable(clean_url(push_url))}"])
+    return configured.stdout.strip()
 
 
 def read_tip(ctx):
@@ -647,7 +678,7 @@ def cmd_claim(ctx, args):
     else:
         advice = ("advice: a retry helps only when git's text shows a transient refusal; a "
                   "protection rule or a missing permission refuses again, so ask the person")
-    emit(["could not claim", "reason: origin refused the push, and no orchestrator claim "
+    emit(["could not claim", "reason: the push was refused, and no orchestrator claim "
           "stands behind the refusal"] + said + [advice, ctx.branch_line()])
     return EXIT_CANNOT
 
@@ -724,6 +755,7 @@ def main(argv=None):
         sys.stdout.reconfigure(encoding="utf-8", errors="replace")
     args = parse_args(sys.argv[1:] if argv is None else argv)
     cwd = os.path.abspath(args.path) if args.path else os.getcwd()
+    branch_line = None
     try:
         program = check_git_version(cwd)
         top = Git(cwd, program).check("rev-parse", "--show-toplevel").stdout.rstrip("\r\n")
@@ -736,12 +768,14 @@ def main(argv=None):
             emit(["cannot use branch", f"branch: {printable(branch)} ({source})",
                   f"reason: {unusable}"])
             return EXIT_CANNOT
-        origin = git.check("config", "--get", "remote.origin.url").stdout.strip()
+        branch_line = Context(git, top, branch, source, None).branch_line()
+        origin = read_origin(git)
         ctx = Context(git, top, branch, source, origin)
         command = {"status": cmd_status, "claim": cmd_claim, "release": cmd_release}[args.command]
         return command(ctx, args)
     except CannotTell as exc:
-        emit(["cannot tell whether an orchestrator claim is held"] + exc.detail)
+        emit(["cannot tell whether an orchestrator claim is held"] + exc.detail
+             + ([branch_line] if branch_line else []))
         return EXIT_CANNOT
 
 
