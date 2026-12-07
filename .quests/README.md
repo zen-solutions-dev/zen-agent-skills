@@ -41,7 +41,7 @@ The re-anchoring step is in that list because its absence was invisible for mont
 | `type` | `bug` \| `feat` \| `chore` \| `epic`. |
 | `status` | `open` \| `in_progress` \| `blocked` \| `done`. |
 | `priority` | `P0` (blocks a shipped output) \| `P1` \| `P2`. |
-| `parent` | The roadmap Quest chain or Campaign this quest serves (up-link, 100ft -> 30k ft). |
+| `parent` | The roadmap Quest chain or Campaign this quest serves (up-link, 100ft -> 30k ft), written so it names its Campaign, as in `"ROADMAP Campaign X #N chain-slug"`, or holds a repository path that exists. `validate.py` fails an open quest whose `parent` does neither (R-105); a chain number alone (`ROADMAP#N`) resolves nowhere. |
 | `depends_on` | Quest ids that must reach `done/` before this one starts; `[]` if none. |
 | `spec` | Optional. Path to the approved spec this quest implements. |
 | `scenarios` | Optional. The `S-NNN` scenario ids from that spec this quest covers. |

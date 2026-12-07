@@ -127,6 +127,10 @@ Step 3. Each brief carries:
   unless asked", so the verified commit stays the head;
 - "leave your quest file where it is, and in any shared document name another child's quest by
   id in backticks": the orchestrator closes each quest file when that child lands (Step 5);
+- for a child that adds a skill but is barred from the roadmap or a skill listing: that it may
+  edit the exception lists excusing the missing entry (in the Zen Agent Skills repository,
+  `UNLISTED_DRAFT_EXCEPTIONS` and `ROADMAP_STATUS_EXCEPTIONS` in `scripts/run-checks.py`), which
+  the owner of that ledger empties;
 - "acknowledge every relay in one line before acting on it";
 - "after a restart of your worker, fetch, check your branch against the remote, and re-read this
   brief and the plan before anything else";
@@ -141,9 +145,16 @@ not reach, and never to reconstruct it from memory.
 build half then goes out as an `afk` child with that decision in the brief, or is done here and
 listed in the pull request as your own unverified work.
 
+**Read a one-way door's shape adversarially before its child builds.** A fresh leaf, at high
+effort, reads and follows the security axis of [`house-review`](../house-review/SKILL.md) over the
+proposed shape and lists its adversarial cases: forged input, limits, deleted or private sources, edits made
+outside the tool. The person approves the shape with those cases answered, and the brief carries
+the answers.
+
 Done when every child in the next wave has a brief that runs without this conversation, every pair
-of briefs has disjoint owned paths and identical wording for every shared term, and every research
-source has been probed.
+of briefs has disjoint owned paths and identical wording for every shared term, every one-way
+door's shape was approved with its adversarial cases answered, and every research source has been
+probed.
 
 ### Step 3: dispatch the frontier
 
@@ -183,6 +194,10 @@ the child's report, not its transcript, is the evidence.
   meant) is sent again once, shorter: one paragraph, plain words, the repository's glossary terms,
   the one action wanted. A second miss goes to the person with both versions.
   If `wait-what` is installed, read and follow it now; otherwise write the re-pitch to that shape.
+- **A relay beyond a child's owned paths names every path it adds.** A path that ships (in the Zen
+  Agent Skills repository, anything under `.agents/`) or an approved spec goes only to a child that
+  owns it or to the close round's fix child (Step 6), never to a child that does not own it, and
+  the verifier's brief lists the added paths.
 
 Done when every child has reported or been found stopped, every relay has its acknowledgement or has
 gone to the person after one re-pitch, and every question the person raised has an answer or a
@@ -221,7 +236,8 @@ named owner.
 7. **A `fail` or `blocked`** goes back to a fresh child with the verdict's reasons. **Cap: two
    re-dispatches per child**, then it goes to the person with both verdicts. Re-check a fix round
    with a focused verification of what it changed, because a fix tends to bring one small blocker
-   of its own.
+   of its own: it covers the fixed findings and every change the round disclosed beyond them, and
+   an undisclosed change the diff shows is itself a finding.
 8. Recompute the frontier and return to Step 3 for any child it newly admits.
 
 Done when every child is landed and pushed with its quest file closed in the same push, or is with
@@ -235,9 +251,10 @@ with no side branch merged; and the frontier is empty.
    that wrote none of it, reads and follows [`house-review`](../house-review/SKILL.md) on both axes
    (the plan, then the written standards), and its security axis when the door is one-way.
 2. Dispatch **one** fix child, fresh and a leaf, for the findings you accept. Its branch is verified
-   and landed like any child's (Step 5), and the re-check covers **only the fixed findings**, as
-   [`house-review`](../house-review/SKILL.md) Step 8 and rule 8 of the
-   [`review-quality`](../../rules/review-quality.md) protocol define it. A second broad review does
+   and landed like any child's (Step 5), and the re-check covers **the fixed findings and every
+   change the round disclosed beyond them**, with an undisclosed change the diff shows as itself a
+   finding (as in Step 5 item 7), as [`house-review`](../house-review/SKILL.md) Step 8 and rule 8
+   of the [`review-quality`](../../rules/review-quality.md) protocol define it. A second broad review does
    not converge; do not run one.
 3. **Check that every landed child's quest file was closed at its landing** (Step 5 item 6), and
    add the ledger lines (changelog, roadmap) in one commit of your own, listed like the plan

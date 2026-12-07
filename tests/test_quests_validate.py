@@ -32,12 +32,14 @@ import contextlib
 import importlib.util
 import io
 import json
+import os
 import re
 import subprocess
 import sys
 import tempfile
 import unittest
 from pathlib import Path
+from unittest import mock
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
 MODULE_PATH = REPO_ROOT / ".quests" / "validate.py"
@@ -901,8 +903,113 @@ class ValidatorCopiesAgreeTests(unittest.TestCase):
     LINK_NAMES = ("LINK_RE", "LINK_SKIP_PREFIXES", "LINK_TEXT_RE", "TEXT_PATH_RE",
                   "LINE_SUFFIX_RE", "BACKTICK_RUN_RE", "FENCE_RE")
 
+    # The one deliberate divergence, named rather than hidden (chore-0117): the two ledger
+    # ratchets, R-103 and R-105, live in this repository's copy only, because the brief that
+    # built them kept the template unedited and asked the maintainer whether they belong
+    # there. Every top-level name below is dropped from both copies before the comparison,
+    # with the one statement that mentions one (the single call in `main()`, and
+    # `_drop_kit_only` fails if it would drop any other). The test after
+    # this one holds the list exact: each name is defined here and absent from the template,
+    # so the list cannot hide a rule the template also has, and shrinks when it gains them.
+    KIT_ONLY_NAMES = frozenset({
+        "CHANGELOG_PATH", "CHANGELOG_ARCHIVE_GLOB", "CHANGELOG_LINE_EXCEPTIONS",
+        "ROADMAP_PATH", "PARENT_EXCEPTIONS", "CAMPAIGN_HEADING_RE", "PARENT_CAMPAIGN_RE",
+        "PARENT_PATH_RE", "names_quest_id", "parent_resolves", "ledger_findings",
+    })
+
     @staticmethod
-    def _executable_code(path):
+    def _top_level_names(path):
+        names = set()
+        for node in ast.parse(path.read_text(encoding="utf-8")).body:
+            if isinstance(node, (ast.FunctionDef, ast.ClassDef)):
+                names.add(node.name)
+            elif isinstance(node, ast.Assign):
+                names.update(t.id for t in node.targets if isinstance(t, ast.Name))
+        return names
+
+    @classmethod
+    def _drop_kit_only(cls, tree):
+        """`tree` without the KIT_ONLY_NAMES definitions and the one statement that uses one.
+
+        That statement is the single call in `main()`. A copy that defines no kit-only name
+        (the template) drops nothing; one that defines them must drop exactly that one
+        statement, and anything else fails here rather than leaving the comparison unseen.
+        """
+        def mentions(stmt):
+            return any(isinstance(n, ast.Name) and n.id in cls.KIT_ONLY_NAMES
+                       for n in ast.walk(stmt))
+
+        def defines(stmt):
+            if isinstance(stmt, (ast.FunctionDef, ast.ClassDef)):
+                return stmt.name in cls.KIT_ONLY_NAMES
+            return isinstance(stmt, ast.Assign) and any(
+                isinstance(t, ast.Name) and t.id in cls.KIT_ONLY_NAMES for t in stmt.targets)
+
+        defined = any(defines(s) for s in tree.body)
+        tree.body = [s for s in tree.body if not defines(s)]
+        dropped = []
+        for top in tree.body:
+            for node in ast.walk(top):
+                for field in ("body", "orelse", "finalbody"):
+                    stmts = getattr(node, field, None)
+                    if not isinstance(stmts, list):
+                        continue
+                    kept = []
+                    for s in stmts:
+                        if isinstance(s, ast.stmt) and mentions(s):
+                            dropped.append((getattr(top, "name", None), s.lineno))
+                        else:
+                            kept.append(s)
+                    setattr(node, field, kept)
+        expected = 1 if defined else 0
+        if len(dropped) != expected or any(where != "main" for where, _ in dropped):
+            raise AssertionError(
+                f"_drop_kit_only expected to drop {expected} statement(s), the call in "
+                f"main(), and would drop {dropped} as (function, line): a kit-only name is "
+                f"used somewhere new, so carry it into the template or name it here")
+        return tree
+
+    # F5 (round 5 fixes): the drop is held to the one statement it exists for. Before,
+    # any statement mentioning a kit-only name vanished from the comparison silently, so a
+    # second use of a ledger ratchet anywhere in this copy would have passed unseen.
+    KIT_ONLY_SOURCE = (
+        "def ledger_findings(parsed, root):\n"
+        "    return []\n"
+        "\n"
+        "def main():\n"
+        "    for path, msg in ledger_findings(1, 2):\n"
+        "        print(path, msg)\n"
+        "{extra}"
+        "    return 0\n")
+
+    def _drop_source(self, extra):
+        tree = ast.parse(self.KIT_ONLY_SOURCE.format(extra=extra))
+        return self._drop_kit_only(tree)
+
+    def test_the_one_call_in_main_is_dropped(self):
+        tree = self._drop_source("")
+        self.assertEqual(["main"], [n.name for n in tree.body])
+        self.assertEqual(1, len(tree.body[0].body), ast.dump(tree, indent=1))
+
+    def test_a_second_statement_using_a_kit_only_name_is_not_dropped_silently(self):
+        with self.assertRaises(AssertionError):
+            self._drop_source("    if ledger_findings(3, 4):\n        return 1\n")
+
+    def test_a_statement_outside_main_using_a_kit_only_name_is_not_dropped_silently(self):
+        source = self.KIT_ONLY_SOURCE.format(extra="") + (
+            "\ndef helper():\n    x = ledger_findings(5, 6)\n    return 0\n")
+        with self.assertRaises(AssertionError):
+            self._drop_kit_only(ast.parse(source))
+
+    def test_the_kit_only_names_are_exactly_the_divergence(self):
+        here, there = self._top_level_names(MODULE_PATH), self._top_level_names(TEMPLATE_PATH)
+        for name in sorted(self.KIT_ONLY_NAMES):
+            with self.subTest(name=name):
+                self.assertIn(name, here, "a kit-only name this copy no longer defines")
+                self.assertNotIn(name, there, "the template has it now; drop it from the list")
+
+    @classmethod
+    def _executable_code(cls, path):
         """Every executable statement in `path`, as comparable lines, minus docstrings.
 
         Compared as a dumped AST rather than as text so a comment, a line wrap, or a
@@ -923,7 +1030,7 @@ class ValidatorCopiesAgreeTests(unittest.TestCase):
                         and isinstance(body[0].value, ast.Constant)
                         and isinstance(body[0].value.value, str)):
                     node.body = body[1:]
-        return ast.dump(tree, indent=1).splitlines()
+        return ast.dump(cls._drop_kit_only(tree), indent=1).splitlines()
 
     def test_the_executable_code_is_identical_in_both_copies(self):
         """The durable half of `bug-0026`: a guarantee that needs no list.
@@ -938,7 +1045,8 @@ class ValidatorCopiesAgreeTests(unittest.TestCase):
         near duplicates by design and their executable code is currently exact. If a
         divergence is ever introduced deliberately, narrow this to an allow-list of
         known-different nodes and say why, rather than deleting the test: the narrower
-        checks below are what this replaced.
+        checks below are what this replaced. `chore-0117` did exactly that, with
+        KIT_ONLY_NAMES above: everything outside that list is still compared whole.
         """
         self.assertEqual(
             self._executable_code(MODULE_PATH),
@@ -1745,6 +1853,240 @@ class HelperCopiesAgreeTests(unittest.TestCase):
         self.assertIn("not valid UTF-8", only)
         self.assertIn("0xff", only)
         self.assertIn("re-save it as UTF-8", only)
+
+
+
+LEDGER_QUEST = """---
+id: {tid}
+title: A quest used only by the ledger ratchet tests
+type: chore
+status: {status}
+priority: P2
+parent: "{parent}"
+depends_on: []
+touched_files:
+  - README.md
+created: 2026-11-30
+---
+
+Body content is not what these tests exercise.
+"""
+
+
+class LedgerRatchetCase(TasksRootTestCase):
+    """Shared fixture for `chore-0117`'s two ratchets, this repository's copy only.
+
+    The template does not carry them (the brief kept it unedited, and an adopter's tree at
+    lite has no ROADMAP.md), so there is no template subclass.
+    """
+
+    def _quest(self, tid, done=False, parent="ROADMAP Campaign A: x"):
+        directory = self.tasks / "done" if done else self.tasks
+        directory.mkdir(exist_ok=True)
+        (directory / f"{tid}-fixture.md").write_text(
+            LEDGER_QUEST.format(tid=tid, status="done" if done else "open", parent=parent),
+            encoding="utf-8")
+
+    def _file(self, relpath, text):
+        path = self.root / relpath
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(text, encoding="utf-8")
+
+    @staticmethod
+    def _errors(out):
+        return [line for line in out.splitlines() if line.startswith("ERROR ")]
+
+
+class ClosedQuestChangelogLineTests(LedgerRatchetCase):
+    """R-103: a quest in done/ whose id no changelog line names fails.
+
+    The `changelog lines` gate `feat-0103` added in `run-checks.py` measures each task-log
+    line's length and nothing else, so a quest closed with no line at all passed every gate,
+    though AGENTS.md section 3 step 5 requires the line.
+    """
+
+    def setUp(self):
+        super().setUp()
+        self._file("ROADMAP.md", "# Roadmap\n\n### Campaign A: x\n")
+
+    def test_a_closed_quest_with_no_changelog_line_fails(self):
+        self._file("CHANGELOG.md", "# Changelog\n\n## Task log\n\n- 2026-11-29 feat-0001.\n")
+        self._quest("chore-0500", done=True)
+        code, out = self._run()
+        self.assertEqual(code, 1, out)
+        self.assertTrue(any("chore-0500-fixture.md: closed quest chore-0500 is named on no "
+                            "line of CHANGELOG.md" in e for e in self._errors(out)), out)
+
+    def test_a_closed_quest_with_its_line_passes(self):
+        self._file("CHANGELOG.md", "# Changelog\n\n## Task log\n\n"
+                                   "- 2026-11-30 `chore-0500`: closed.\n")
+        self._quest("chore-0500", done=True)
+        code, out = self._run()
+        self.assertEqual(code, 0, out)
+
+    def test_a_line_archived_under_docs_history_counts(self):
+        self._file("CHANGELOG.md", "# Changelog\n")
+        self._file("docs/history/changelog-2026-07.md", "- 2026-07-01 chore-0500 closed.\n")
+        self._quest("chore-0500", done=True)
+        code, out = self._run()
+        self.assertEqual(code, 0, out)
+
+    def test_a_longer_id_does_not_name_it(self):
+        self._file("CHANGELOG.md", "- 2026-11-30 chore-05001 and xchore-0500 closed.\n")
+        self._quest("chore-0500", done=True)
+        code, out = self._run()
+        self.assertEqual(code, 1, out)
+
+    def test_a_link_to_the_quest_file_names_it(self):
+        self._file("CHANGELOG.md",
+                   "- 2026-11-30 [closed](.quests/done/chore-0500-fixture.md).\n")
+        self._quest("chore-0500", done=True)
+        code, out = self._run()
+        self.assertEqual(code, 0, out)
+
+    def test_an_open_quest_needs_no_line(self):
+        self._file("CHANGELOG.md", "# Changelog\n")
+        self._quest("chore-0500")
+        code, out = self._run()
+        self.assertEqual(code, 0, out)
+
+    def test_without_a_changelog_the_rule_does_not_run(self):
+        self._quest("chore-0500", done=True)
+        code, out = self._run()
+        self.assertEqual(code, 0, out)
+
+    def test_an_exception_listed_quest_passes(self):
+        self._file("CHANGELOG.md", "# Changelog\n")
+        self._quest("chore-0500", done=True)
+        with mock.patch.object(tv, "CHANGELOG_LINE_EXCEPTIONS", (("chore-0500", "fixture"),)):
+            code, out = self._run()
+        self.assertEqual(code, 0, out)
+
+    def test_an_entry_that_excuses_nothing_fails_as_stale(self):
+        self._file("CHANGELOG.md", "- 2026-11-30 chore-0500 closed.\n")
+        self._quest("chore-0500", done=True)
+        with mock.patch.object(tv, "CHANGELOG_LINE_EXCEPTIONS", (("chore-0500", "fixture"),)):
+            code, out = self._run()
+        self.assertEqual(code, 1, out)
+        self.assertTrue(any("on CHANGELOG_LINE_EXCEPTIONS, which excuses a closed quest with "
+                            "no changelog line, and it has none; delete its entry" in e
+                            for e in self._errors(out)), out)
+
+    def test_the_shipped_list_only_shrinks(self):
+        # Seeded with chore-0118, and chore-0125 when it merged in closed with no line.
+        self.assertLessEqual({tid for tid, _ in tv.CHANGELOG_LINE_EXCEPTIONS},
+                             {"chore-0118", "chore-0125"})
+
+
+class ParentResolvesTests(LedgerRatchetCase):
+    """R-105: an open quest whose `parent` resolves nowhere fails.
+
+    "Resolves" is narrow, and `parent_resolves()` states it: the text names `Campaign X` and
+    ROADMAP.md has a heading for Campaign X, or it holds a repository path that exists.
+    """
+
+    ROADMAP = "# Roadmap\n\n## Forward plan\n\n### Campaign A: broadly shareable\n"
+
+    def setUp(self):
+        super().setUp()
+        self._file("ROADMAP.md", self.ROADMAP)
+
+    def test_a_parent_that_resolves_nowhere_fails(self):
+        self._quest("chore-0500", parent="ROADMAP#9 tracker-links")
+        code, out = self._run()
+        self.assertEqual(code, 1, out)
+        self.assertTrue(any("chore-0500-fixture.md: parent 'ROADMAP#9 tracker-links' "
+                            "resolves nowhere" in e for e in self._errors(out)), out)
+
+    def test_this_rounds_parent_form_passes(self):
+        self._file("docs/reviews/2026-11-30-kit-r5-plan.md", "plan\n")
+        self._quest("chore-0500", parent="ROADMAP Campaign A: broadly shareable "
+                                         "(docs/reviews/2026-11-30-kit-r5-plan.md)")
+        code, out = self._run()
+        self.assertEqual(code, 0, out)
+
+    def test_a_campaign_with_no_heading_fails(self):
+        self._quest("chore-0500", parent="ROADMAP Campaign Q: nowhere")
+        code, out = self._run()
+        self.assertEqual(code, 1, out)
+
+    def test_the_old_name_epic_does_not_resolve(self):
+        self._quest("chore-0500", parent="ROADMAP Epic A: broadly shareable")
+        code, out = self._run()
+        self.assertEqual(code, 1, out)
+
+    def test_a_path_that_exists_resolves(self):
+        self._file("docs/reviews/retro.md", "r\n")
+        self._quest("chore-0500", parent="docs/reviews/retro.md R-008")
+        code, out = self._run()
+        self.assertEqual(code, 0, out)
+
+    def test_a_path_that_does_not_exist_or_escapes_does_not_resolve(self):
+        for parent in ("docs/reviews/missing.md", "../outside/anything.md"):
+            with self.subTest(parent=parent):
+                self._quest("chore-0500", parent=parent)
+                code, out = self._run()
+                self.assertEqual(code, 1, out)
+
+    def test_a_path_that_resolves_to_the_repository_root_does_not_resolve(self):
+        # F4 (round 5 fixes): `nowhere/..` is the root itself, which always exists.
+        for parent in ("nowhere/..", "docs/reviews/../.."):
+            with self.subTest(parent=parent):
+                self._quest("chore-0500", parent=parent)
+                code, out = self._run()
+                self.assertEqual(code, 1, out)
+                self.assertTrue(any(f"parent {parent!r} resolves nowhere" in e
+                                    for e in self._errors(out)), out)
+
+    def test_a_path_that_exists_outside_the_repository_does_not_resolve(self):
+        # F4: the containment guard, held by a path that really exists outside the root.
+        # Without the guard this parent resolves, because the file is there.
+        with tempfile.TemporaryDirectory() as outside:
+            Path(outside, "elsewhere.md").write_text("e\n", encoding="utf-8")
+            parent = Path(os.path.relpath(Path(outside, "elsewhere.md"),
+                                          self.root)).as_posix()
+            self.assertTrue(parent.startswith("../"), parent)
+            self.assertTrue((self.root / parent).resolve().is_file(), parent)
+            self._quest("chore-0500", parent=parent)
+            code, out = self._run()
+        self.assertEqual(code, 1, out)
+        self.assertTrue(any("resolves nowhere" in e for e in self._errors(out)), out)
+
+    def test_a_closed_quest_is_not_read(self):
+        self._file("CHANGELOG.md", "- 2026-11-30 chore-0500 closed.\n")
+        self._quest("chore-0500", done=True, parent="ROADMAP Epic A: an old name")
+        code, out = self._run()
+        self.assertEqual(code, 0, out)
+
+    def test_without_a_roadmap_the_rule_does_not_run(self):
+        (self.root / "ROADMAP.md").unlink()
+        self._quest("chore-0500", parent="offline-first sync")
+        code, out = self._run()
+        self.assertEqual(code, 0, out)
+
+    def test_an_exception_listed_quest_passes(self):
+        self._quest("chore-0500", parent="nowhere at all")
+        with mock.patch.object(tv, "PARENT_EXCEPTIONS", (("chore-0500", "fixture"),)):
+            code, out = self._run()
+        self.assertEqual(code, 0, out)
+
+    def test_an_entry_that_excuses_nothing_fails_as_stale(self):
+        self._quest("chore-0500")
+        with mock.patch.object(tv, "PARENT_EXCEPTIONS", (("chore-0500", "fixture"),)):
+            code, out = self._run()
+        self.assertEqual(code, 1, out)
+        self.assertTrue(any("on PARENT_EXCEPTIONS, which excuses a parent that resolves "
+                            "nowhere, and it has none; delete its entry" in e
+                            for e in self._errors(out)), out)
+
+    def test_an_entry_for_a_quest_not_in_the_tree_is_neither_applied_nor_stale(self):
+        self._quest("chore-0500")
+        with mock.patch.object(tv, "PARENT_EXCEPTIONS", (("chore-9999", "fixture"),)):
+            code, out = self._run()
+        self.assertEqual(code, 0, out)
+
+    def test_the_shipped_list_only_shrinks(self):
+        self.assertLessEqual({tid for tid, _ in tv.PARENT_EXCEPTIONS}, {"chore-0073"})
 
 
 if __name__ == "__main__":

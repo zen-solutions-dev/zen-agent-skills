@@ -8,6 +8,7 @@ description: >-
 license: MIT
 metadata:
   status: draft
+  drafted: "2026-08-29"
 ---
 
 # systematic-debugging

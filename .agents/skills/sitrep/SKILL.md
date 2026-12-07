@@ -15,7 +15,7 @@ Report the state of one repository from what the repository itself records, so t
 status report written from memory goes wrong in both directions and nothing marks which way; this
 reads the tracked quest files and says what they say.
 
-It was built in stages. This body describes what the board does as of 2026-11-27: what waits on
+It was built in stages. This body describes what the board does as of 2026-11-30: what waits on
 you, what is in flight, what is blocked, what changed since you last caught up, and the figures a
 repository declares, each with its tier.
 
@@ -60,12 +60,22 @@ repository declares, each with its tier.
 
 In flight is read from git, never from a quest's `status`: a worktree with uncommitted changes,
 untracked files included, and a local branch holding commits the integration branch lacks. The
-integration branch is the `integration_branch` a repository names in `.sitrep.json`, else
-`origin`'s default branch, else `main`; with none of these, the board lists no branches and says
-`no integration branch`. When `.sitrep.json` names a ref that does not resolve, the board lists no
-branches and says `integration branch not found: <ref>`, rather than falling back to the default.
-Name it as a remote-tracking ref (for example `origin/developer`) when it should resolve in a fresh
-clone too: a local branch name does not exist there until someone checks it out.
+integration branch is, in this order:
+
+1. the `integration_branch` a repository names in `.sitrep.json`;
+2. else the `base_branch` in the `zen-config` block of `docs/agents/zen.md`, looked for as
+   `origin`'s copy (`origin/<name>`) and then as a local branch;
+3. else `origin`'s default branch;
+4. else `main`.
+
+With none of these, the board lists no branches and says `no integration branch`, and
+`base_branch: none` says the same on purpose. When `.sitrep.json` names a ref that does not
+resolve, the board lists no branches and says `integration branch not found: <ref>`, rather than
+falling back to the default. Name it as a remote-tracking ref (for example `origin/developer`) when
+it should resolve in a fresh clone too: a local branch name does not exist there until someone
+checks it out. A `base_branch` that names no branch is reported as `base_branch not found` and the
+board goes on to steps 3 and 4; a `docs/agents/zen.md` that does not parse is reported and not
+used. The board shows which branch it chose as the figure `integration branch`, with its tier.
 
 A quest under `.quests/done/` never waits on you. Only files git tracks are read, so a quest file that
 exists on one machine and was never committed is not part of the board.
@@ -106,10 +116,10 @@ The board gives each tier to:
 
 | Tier | Given to |
 |---|---|
-| White | a figure over a file git does not hold at the current revision, and a hand-entered value |
+| White | a figure over a file git does not hold at the current revision, and a hand-entered value; so the integration branch, when the file that names it is not tracked |
 | Green | a quest entry, and a count of quest entries: a quest file reports on the work, it is not the work |
-| Blue | a figure of kind `value` read from a tracked file at the current revision |
-| Purple | a figure of kind `count` computed over a tracked file, and anything read from git's current state |
+| Blue | a figure of kind `value` read from a tracked file at the current revision; so the integration branch, when a tracked `.sitrep.json` or `docs/agents/zen.md` names it |
+| Purple | a figure of kind `count` computed over a tracked file, and anything read from git's current state, the integration branch discovered from git among them |
 | Gold | a Blue or Purple figure pinned to a test name a tracked test file contains: the test is the independent check |
 
 A repository declares its own figures in a committed `.sitrep.json` at its top level:

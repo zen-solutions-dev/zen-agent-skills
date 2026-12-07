@@ -63,6 +63,13 @@ that. A forward spec can specify something unbuildable, and nothing finds that u
 `spec-plan-readiness` over this spec plus its task decomposition is the gate for that, and it runs
 before any implementation begins rather than after.
 
+**Amended 2026-12-06 (round 5's fix round), pending the maintainer's re-approval in round 5's
+pull request.** `S-021`'s **Then** names membership in `DOCS_GATES` rather than "the documentation
+gates and the secret scan", because `chore-0123` added `private terms` and `release metadata` to
+that set on 2026-11-30: a private name leaks through prose first, and an edit to `CHANGELOG.md`
+alone can remove the section `VERSION` needs. No other scenario changes. `status` is left reading
+`approved` per the convention in [`README.md`](README.md).
+
 **Noted 2026-11-25: rename-only edit, `feat-0101`, no behaviour change.** The rename from tasks to quests changed words and paths here; no scenario, surface element or guard changed.
 
 ## Problem
@@ -336,9 +343,14 @@ have caught, and then has no command to catch it with either.
   plugin tree, the specs, the task files, the tests, the scripts and the evals, and is not a
   document the test suite reads from the repository
 - **When** the acceptance command runs, on a person's machine or in any CI cell
-- **Then** only the documentation gates and the secret scan run; every other gate is named in the
-  output as skipped, with the reason, on its own line; a scope line says which scope the run took
-  and why; and the exit code is decided by the gates that ran.
+- **Then** only the gates named in `DOCS_GATES` in `run-checks.py` run (the documentation gates,
+  the secret scan, and the other gates a documentation-only change can still break, such as
+  `private terms` and `release metadata`); every other gate is named in the output as skipped, with
+  the reason, on its own line; a scope line says which scope the run took and why; and the exit
+  code is decided by the gates that ran.
+  (Amended 2026-12-06, pending the maintainer's re-approval in round 5's pull request: this clause
+  read "only the documentation gates and the secret scan run", which `chore-0123` outgrew when it
+  put `private terms` and `release metadata` in `DOCS_GATES`.)
 
 ### Scenario S-022: an unknown or mixed change runs every gate
 
