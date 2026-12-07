@@ -997,8 +997,11 @@ class TestTheSecondRunAmendment(SkillTestCase):
             ("list them in `regression_observable` as candidate symptoms, each marked as observed "
              "with the red command or only predicted",
              "the siblings have no place in the record, or an untried one reads as observed"),
-            ("List them; do not fix them, and do not count them toward the bound.",
-             "listing a sibling could become fixing it, or exhaust the bound"),
+            ("When the cause implicates code, name the other inputs the same cause would "
+             "mis-handle",
+             "the sibling question reads as asked of a cause that implicates no code"),
+            ("List them; do not fix them. A regression observable",
+             "listing a sibling could become fixing it"),
             ("`regression_observable` lists its candidate sibling symptoms or says none was found",
              "step 8's completion condition does not require the list"),
         ):
