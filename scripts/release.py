@@ -4,6 +4,7 @@
     python scripts/release.py --bump {major,minor,patch} [--date YYYY-MM-DD] [--dry-run]
     python scripts/release.py --version X.Y.Z [--date YYYY-MM-DD] [--dry-run]
     python scripts/release.py --check
+    python scripts/release.py --tag-command [--ref origin/main]
 
 Decision D5, "add tagged releases". Until this script, the kit had one tag (`v0.1.0`,
 2026-07-29) and a release after it recorded in `CHANGELOG.md` as "Not tagged."
@@ -44,9 +45,21 @@ What it never does
 ------------------
 It never tags, pushes, commits, or runs any git command that writes. Tagging is the
 person's step: the script prints the `git tag -a` and `git push` commands and says it ran
-neither. It reads git at most twice (`git status --porcelain` to warn about uncommitted
-changes, `git tag --list vX.Y.Z` to refuse a tag that already exists), and when git is
-missing or the root is not a repository it says so and carries on. `--no-git` skips both.
+neither. The tag command always names a commit (`chore-0123`), because a bare
+`git tag -a vX.Y.Z -m ...` tags whatever `HEAD` is when it is run. A release run prints
+it with a `<sha>` slot, since the release commit does not exist yet; `--tag-command`,
+run once the release has merged, prints it with the commit on `--ref` that last changed
+`VERSION` (the squash commit, on a squash-merged `main`), after checking that commit's
+`VERSION` has its changelog section and no such tag exists.
+
+It only ever reads git, and how much depends on the mode. A release run (`--bump` or
+`--version`) reads it at most twice (`git tag --list vX.Y.Z` to refuse a tag that already
+exists, `git status --porcelain` to warn about uncommitted changes); when git is missing or
+the root is not a repository it says so and carries on, and `--no-git` skips both reads.
+`--tag-command` reads it up to four times (`git log` for the last commit on `--ref` that
+changed `VERSION`, `git show` of `VERSION` and of `CHANGELOG.md` at that commit, and
+`git tag --list`); it cannot answer without git, so a missing git, a root that is not a
+repository, or an unknown `--ref` could not run (exit 2). `--check` reads no git.
 
 `--dry-run` computes and prints everything, the changelog change as a unified diff, and
 writes nothing. `--check` writes nothing either: it validates that `VERSION`, if present,
@@ -58,7 +71,8 @@ Exit codes
     1   refused: a malformed version or date, a version not greater than the current one,
         a version the changelog or git already records, a changelog with no
         `## Releases` heading
-    2   could not run: a file missing, unreadable, not UTF-8, or not writable
+    2   could not run: a file missing, unreadable, not UTF-8, or not writable; or, with
+        --tag-command, git unreadable or the release commit's files missing
 
 The same precedence as `run-checks.py` and `install.py --check`: a run that could not read
 its input produced no answer, which is a different fact from an answer of "no".
@@ -243,13 +257,33 @@ def git_notes(root: Path, tag: str) -> list[str]:
     return []
 
 
+def tag_lines(tag: str, commit: str) -> list[str]:
+    """The tag and push commands. The commit is always named (chore-0123): a bare
+    `git tag -a vX.Y.Z -m ...` tags whatever HEAD is when the person runs it."""
+    return [f'  git tag -a {tag} {commit} -m "Zen Agent Skills {tag}"',
+            f"  git push origin {tag}"]
+
+
 def next_steps(tag: str) -> str:
     return "\n".join([
         "Tagging is your step. This script did not tag, push, or commit, and ran no git "
         "command that writes. Once VERSION and CHANGELOG.md are committed and merged:",
-        f'  git tag -a {tag} -m "Zen Agent Skills {tag}"',
-        f"  git push origin {tag}",
+        *tag_lines(tag, "<sha>"),
+        "<sha> is the commit that landed the release on main: the squash commit when main "
+        "takes squash merges, not the head of the release branch. Once merged and fetched, "
+        "this prints the command with it filled in:",
+        "  python scripts/release.py --tag-command --ref origin/main",
     ])
+
+
+def require_section(version: tuple[int, int, int], text: str, changelog: Path,
+                    how: str) -> None:
+    """`Refused` unless the changelog text has a `### vX.Y.Z` section for `version`."""
+    lines = text.splitlines(keepends=True)
+    start, end = releases_span(lines, changelog)
+    if version not in released_versions(lines, start, end):
+        raise Refused(f"{how}, but {changelog} has no '### v{fmt(version)}' section under "
+                      f"'## Releases'.")
 
 
 def run_check(root: Path) -> int:
@@ -259,12 +293,43 @@ def run_check(root: Path) -> int:
     if raw is None:
         print(f"{how}. Nothing to check against the changelog.")
         return OK
-    lines = text.splitlines(keepends=True)
-    start, end = releases_span(lines, changelog)
-    if version not in released_versions(lines, start, end):
-        raise Refused(f"{how}, but {changelog} has no '### v{fmt(version)}' section under "
-                      f"'## Releases'.")
+    require_section(version, text, changelog, how)
     print(f"{how}, and {changelog.name} has a section for v{fmt(version)}.")
+    return OK
+
+
+def run_tag_command(root: Path, ref: str) -> int:
+    """Print the tag and push commands naming the commit on `ref` that last changed VERSION.
+
+    That commit is the release commit: `--bump` and `--version` write VERSION and nothing
+    else does, and on a squash-merged `main` it is the squash commit. VERSION and the
+    changelog are read at that commit, not at `ref` or in the working tree, so the check
+    is of exactly what the tag will name. Reads git only; never tags.
+    """
+    found = git_read(root, "log", "-1", "--format=%H", ref, "--", "VERSION")
+    if found is None:
+        raise CannotRun(f"git could not be read here (not installed, not a repository, or "
+                        f"no ref {ref!r}), so the release commit could not be found.")
+    commit = found.strip()
+    if not commit:
+        raise Refused(f"no commit on {ref} changed VERSION, so there is no release commit "
+                      f"to tag. Run --bump or --version, then commit and merge it.")
+    raw = git_read(root, "show", f"{commit}:VERSION")
+    text = git_read(root, "show", f"{commit}:CHANGELOG.md")
+    if raw is None or text is None:
+        raise CannotRun(f"git could not be read at {commit}: VERSION or CHANGELOG.md is "
+                        f"missing there.")
+    version = parse_version(raw, f"VERSION at {commit}")
+    how = f"VERSION at {commit} says {fmt(version)}"
+    require_section(version, text, Path(f"CHANGELOG.md at {commit}"), how)
+    tag = f"v{fmt(version)}"
+    existing = git_read(root, "tag", "--list", tag)
+    if existing and existing.strip():
+        raise Refused(f"git already has a tag {tag}.")
+    print(f"The release commit on {ref} is {commit}, the last commit that changed VERSION "
+          f"({fmt(version)}), and its changelog has a section for {tag}.")
+    print("Tagging is your step. This script did not tag or push. Run:")
+    print("\n".join(tag_lines(tag, commit)))
     return OK
 
 
@@ -334,6 +399,12 @@ def main(argv: list[str] | None = None) -> int:
     action.add_argument("--version", metavar="X.Y.Z", help="release this exact version")
     action.add_argument("--check", action="store_true",
                         help="validate VERSION and its changelog section; write nothing")
+    action.add_argument("--tag-command", action="store_true",
+                        help="print the git tag command naming the commit on --ref that "
+                             "last changed VERSION; read-only")
+    parser.add_argument("--ref", default="HEAD",
+                        help="with --tag-command, the branch the release landed on "
+                             "(default HEAD; origin/main after a merge)")
     parser.add_argument("--date", metavar="YYYY-MM-DD", help="release date (default today)")
     parser.add_argument("--dry-run", action="store_true",
                         help="print what would change and write nothing")
@@ -344,6 +415,8 @@ def main(argv: list[str] | None = None) -> int:
     args = parser.parse_args(argv)
     root = args.root.resolve()
     try:
+        if args.tag_command:
+            return run_tag_command(root, args.ref)
         return run_check(root) if args.check else run_release(args, root)
     except Refused as exc:
         print(f"Refused: {exc}", file=sys.stderr)

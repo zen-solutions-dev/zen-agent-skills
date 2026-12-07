@@ -140,6 +140,14 @@ class GateSetTests(unittest.TestCase):
         ("secret scan",
          [["scripts/scan-secrets.py"]],
          None),
+        # Added by chore-0123 (retro R-304): a term list kept outside the repository.
+        ("private terms",
+         [["scripts/scan-secrets.py", "--private-terms"]],
+         None),
+        # Added by chore-0123 (retro R-305): VERSION has its changelog section.
+        ("release metadata",
+         [["scripts/release.py", "--check"]],
+         None),
     ]
 
     @staticmethod
@@ -491,6 +499,35 @@ class RealSubprocessTests(unittest.TestCase):
                                         f"{g.name} names a script that does not exist")
 
 
+class ReleaseMetadataGateTests(unittest.TestCase):
+    """chore-0123 (retro R-305): the gate fails when VERSION has no changelog section.
+
+    The real gate's own command, run as a real subprocess, pointed at a fixture tree with
+    `--root` so the real repository's VERSION and CHANGELOG.md are never the subject.
+    """
+
+    CHANGELOG = ("# Changelog\n\n## Releases\n\n### Unreleased\n\n"
+                 "### v0.1.0 (2026-07-29)\n\nFirst release.\n\n## Task log\n")
+
+    def _run_against(self, version):
+        real = next(g for g in rc.gates() if g.name == "release metadata")
+        with tempfile.TemporaryDirectory() as tmp:
+            Path(tmp, "VERSION").write_bytes(f"{version}\n".encode("utf-8"))
+            Path(tmp, "CHANGELOG.md").write_bytes(self.CHANGELOG.encode("utf-8"))
+            probe = rc.Gate(real.name, [real.commands[0] + ["--root", tmp]])
+            return rc.run_gate(probe)
+
+    def test_a_version_with_no_changelog_section_fails_the_gate(self):
+        status, output, _ = self._run_against("0.2.0")
+        self.assertEqual("failed", status, output)
+        self.assertIn("no '### v0.2.0' section", output)
+
+    def test_a_version_with_its_section_passes_the_gate(self):
+        status, output, _ = self._run_against("0.1.0")
+        self.assertEqual("ok", status, output)
+        self.assertIn("has a section for v0.1.0", output)
+
+
 class HermeticHomeTests(unittest.TestCase):
     """R-001 (feat-0094): the test gate runs with a home that is not anyone's real home.
 
@@ -549,6 +586,28 @@ class HermeticHomeTests(unittest.TestCase):
             "import os; print(os.environ['HOME'])"))
         self.assertEqual(status, "ok", output)
         self.assertFalse(Path(output.strip().splitlines()[-1]).exists())
+
+    def test_the_hermetic_environment_drops_the_private_term_list(self):
+        # chore-0123: the test suite must never read the developer's real term list, so
+        # the variable naming it is not passed on, just as the home is replaced.
+        code = "import os; print(os.environ.get('ZEN_PRIVATE_TERMS', 'unset'))"
+        before = os.environ.get("ZEN_PRIVATE_TERMS")
+        os.environ["ZEN_PRIVATE_TERMS"] = "invented-list-path"
+        try:
+            status, output, _ = rc.run_gate(self._hermetic(code))
+        finally:
+            if before is None:
+                os.environ.pop("ZEN_PRIVATE_TERMS", None)
+            else:
+                os.environ["ZEN_PRIVATE_TERMS"] = before
+        self.assertEqual(status, "ok", output)
+        self.assertEqual("unset", output.strip().splitlines()[-1])
+
+    def test_the_private_terms_gate_is_not_hermetic(self):
+        # The opposite choice, on purpose: the gate's whole subject is the list in the
+        # person's real home.
+        terms = next(g for g in rc.gates() if g.name == "private terms")
+        self.assertFalse(terms.hermetic_home)
 
     def test_a_gate_that_does_not_ask_inherits_the_environment(self):
         status, output, _ = rc.run_gate(rc.Gate("probe", [[rc.PY, "-c", self.PROBE]]))
@@ -709,6 +768,12 @@ class DocsScopeTests(unittest.TestCase):
 
     def test_the_secret_scan_runs_in_both_scopes(self):
         self.assertIn("secret scan", rc.DOCS_GATES)
+
+    def test_the_private_terms_and_release_metadata_gates_run_in_both_scopes(self):
+        # chore-0123: a private name leaks through prose first, and a CHANGELOG.md edit,
+        # which is documentation, can remove the section VERSION needs.
+        self.assertIn("private terms", rc.DOCS_GATES)
+        self.assertIn("release metadata", rc.DOCS_GATES)
 
     def test_an_injected_gate_set_is_never_scoped(self):
         # main() decides a scope only for the real gate set, so a test of the aggregator

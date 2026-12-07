@@ -21,6 +21,29 @@ A finding names the file, the line and the kind of credential, never the matched
 the report cannot itself leak what it found. A line that must carry a credential-shaped
 example says `secret-scan: allow` on the same line.
 
+The second mode: private terms
+------------------------------
+    python scripts/scan-secrets.py --private-terms
+
+Runs as the `private terms` gate (`chore-0123`, from `retro` proposal `R-304`). Private
+repository names and account details reached a public branch three times in one round while
+a written rule forbade them; the shapes above cannot see a name. This mode reads a term list
+from a file that is never committed: the path in `ZEN_PRIVATE_TERMS`, else
+`~/.config/zen/private-terms`. One literal per line; blank lines are skipped and surrounding
+whitespace is dropped. A term matches whatever its case. It reads the same files as the
+credential scan, which includes untracked files git would add, so a new file is checked
+before the commit that would publish it.
+
+It scans each file's repository-relative path as well as its contents, the path of a skipped
+binary or oversized file included. A finding names the file, the line, and the term's line
+number in the list, never the term, the matching line, or the list's path (a home directory
+names its owner). A file whose path holds a term is named by a placeholder instead, since its
+path would echo the term. The list may be saved with a byte order mark. With no list, or a
+list holding no terms, it says `not checked: ...` and passes, so adopters and CI are
+unaffected. A `ZEN_PRIVATE_TERMS` naming a file that does not exist could not run (exit 2):
+a person who set it meant a list to be read. There is no allow marker here: a private term
+has no legitimate place in a tracked file.
+
 Exit codes: 0 nothing found, 1 at least one finding, 2 the scan could not run.
 
 Standard library only.
@@ -36,6 +59,10 @@ from pathlib import Path
 REPO_ROOT = Path(__file__).resolve().parent.parent
 MAX_BYTES = 1_000_000
 ALLOW_MARKER = "secret-scan: allow"
+PRIVATE_TERMS_FLAG = "--private-terms"
+PRIVATE_TERMS_ENV = "ZEN_PRIVATE_TERMS"
+DEFAULT_TERMS = (".config", "zen", "private-terms")
+PATH_PLACEHOLDER = "a file whose path holds a private term"
 SKIP_DIRS = {".git", "__pycache__", ".tmp", "node_modules", ".venv", "venv"}
 
 # Each pattern is a credential with a fixed, documented prefix. Built from parts so this
@@ -85,30 +112,144 @@ def scan_text(text):
     return findings
 
 
+def _texts(root, runner):
+    """`(texts, stats)`: an iterator of `(rel, text)` over every candidate text file, and
+    a dict whose `skipped` counts the binary, oversized or unreadable ones once the
+    iterator is spent, and whose `skipped_paths` names them, since a skipped file's path
+    can still hold a private term. One reader for both modes, so they skip the same files."""
+    stats = {"skipped": 0, "skipped_paths": []}
+
+    def generate():
+        for rel in candidate_files(root, runner):
+            path = Path(root, rel)
+            try:
+                if not path.is_file() or path.stat().st_size > MAX_BYTES:
+                    stats["skipped"] += 1
+                    stats["skipped_paths"].append(rel)
+                    continue
+                data = path.read_bytes()
+            except OSError:
+                stats["skipped"] += 1
+                stats["skipped_paths"].append(rel)
+                continue
+            if b"\0" in data:
+                stats["skipped"] += 1
+                stats["skipped_paths"].append(rel)
+                continue
+            yield rel, data.decode("utf-8", "replace")
+    return generate(), stats
+
+
 def scan(root=REPO_ROOT, runner=None):
     """`(findings, scanned, skipped)` where findings is `[(path, line, kind)]`."""
-    findings, scanned, skipped = [], 0, 0
-    for rel in candidate_files(root, runner):
-        path = Path(root, rel)
-        try:
-            if not path.is_file() or path.stat().st_size > MAX_BYTES:
-                skipped += 1
-                continue
-            data = path.read_bytes()
-        except OSError:
-            skipped += 1
-            continue
-        if b"\0" in data:
-            skipped += 1
-            continue
+    findings, scanned = [], 0
+    texts, stats = _texts(root, runner)
+    for rel, text in texts:
         scanned += 1
-        text = data.decode("utf-8", "replace")
         findings.extend((rel, line, kind) for line, kind in scan_text(text))
-    return findings, scanned, skipped
+    return findings, scanned, stats["skipped"]
 
 
-def main(argv=None, root=REPO_ROOT, runner=None, out=None) -> int:
+class CannotRun(Exception):
+    """The private-terms check could not answer (exit 2)."""
+
+
+def term_list(env, home):
+    """`(terms, source)`: terms is `[(list_line, term)]`, or None when no list exists.
+
+    `source` names where the list came from without naming the path, since a home
+    directory carries its owner's name and this text lands in reports.
+    """
+    named = (env.get(PRIVATE_TERMS_ENV) or "").strip()
+    if named:
+        path, source = Path(named).expanduser(), PRIVATE_TERMS_ENV
+        if not path.is_file():
+            raise CannotRun(f"{PRIVATE_TERMS_ENV} names a file that does not exist")
+    else:
+        path, source = Path(home, *DEFAULT_TERMS), "~/" + "/".join(DEFAULT_TERMS)
+        if not path.is_file():
+            return None, source
+    try:
+        # utf-8-sig: a list saved with a byte order mark keeps its first term.
+        text = path.read_text(encoding="utf-8-sig")
+    except (OSError, UnicodeDecodeError) as exc:
+        raise CannotRun(f"the term list from {source} could not be read "
+                        f"({type(exc).__name__})") from None
+    terms = [(number, line.strip()) for number, line in enumerate(text.splitlines(), 1)
+             if line.strip()]
+    return terms, source
+
+
+def scan_terms(root, runner, terms):
+    """`(findings, scanned, skipped)` where findings is `[(path, line, list_line)]`.
+
+    The relative path is scanned as well as the contents, a skipped binary or oversized
+    file's path included; a term in the path is a finding whose line is None. A file whose
+    path holds any term is reported as `PATH_PLACEHOLDER`, never by its path, since the
+    path would echo the term.
+    """
+    folded = [(number, term.casefold()) for number, term in terms]
+    findings, scanned = [], 0
+    texts, stats = _texts(root, runner)
+
+    def path_findings(rel):
+        in_path = [number for number, term in folded if term in rel.casefold()]
+        findings.extend((PATH_PLACEHOLDER, None, number) for number in in_path)
+        return PATH_PLACEHOLDER if in_path else rel
+
+    for rel, text in texts:
+        scanned += 1
+        shown = path_findings(rel)
+        for line_number, line in enumerate(text.splitlines(), start=1):
+            haystack = line.casefold()
+            findings.extend((shown, line_number, number) for number, term in folded
+                            if term in haystack)
+    for rel in stats["skipped_paths"]:
+        path_findings(rel)
+    return findings, scanned, stats["skipped"]
+
+
+def private_terms_main(root, runner, out, env, home) -> int:
+    try:
+        terms, source = term_list(env, home)
+    except CannotRun as exc:
+        out.write(f"could not run: {exc}.\n")
+        return 2
+    if terms is None:
+        out.write(f"not checked: no term list (set {PRIVATE_TERMS_ENV}, or keep one at "
+                  f"{source}).\n")
+        return 0
+    if not terms:
+        out.write(f"not checked: the term list holds no terms (from {source}).\n")
+        return 0
+    try:
+        findings, scanned, skipped = scan_terms(root, runner, terms)
+    except Exception as exc:  # report, never crash silently
+        out.write(f"could not run: {type(exc).__name__}: {exc}\n")
+        return 2
+    for rel, line, number in findings:
+        where = f"{rel}: its path" if line is None else f"{rel}:{line}:"
+        out.write(f"{where} holds the private term on line {number} of the term "
+                  f"list. Remove it before this reaches a public branch.\n")
+    out.write(f"Checked {scanned} file(s) against {len(terms)} private term(s) from "
+              f"{source}, skipped {skipped} binary or oversized; {len(findings)} "
+              f"finding(s).\n")
+    return 1 if findings else 0
+
+
+def main(argv=None, root=REPO_ROOT, runner=None, out=None, env=None, home=None) -> int:
+    """`argv` None means no arguments, so a test calling this under unittest never reads
+    unittest's own command line."""
     out = sys.stdout if out is None else out
+    argv = [] if argv is None else list(argv)
+    if argv == [PRIVATE_TERMS_FLAG]:
+        return private_terms_main(root, runner, out,
+                                  os.environ if env is None else env,
+                                  Path.home() if home is None else home)
+    if argv:
+        out.write(f"could not run: unknown arguments {argv}; the only option is "
+                  f"{PRIVATE_TERMS_FLAG}.\n")
+        return 2
     try:
         findings, scanned, skipped = scan(root, runner)
     except Exception as exc:  # report, never crash silently
@@ -124,4 +265,4 @@ def main(argv=None, root=REPO_ROOT, runner=None, out=None) -> int:
 
 
 if __name__ == "__main__":
-    raise SystemExit(main())
+    raise SystemExit(main(sys.argv[1:]))

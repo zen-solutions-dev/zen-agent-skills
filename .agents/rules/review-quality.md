@@ -264,10 +264,11 @@ inspected list is not a clean result, because it is indistinguishable from a pas
    `fix-batch`.
 7. **Say when it is clean.** If nothing substantive survives validation, say so plainly rather
    than manufacturing findings to look thorough.
-8. **Review once, fix once, then stop.** After the author's one fix round, re-check only the
-   findings the review raised, plus any blocker the fix introduced. A second broad review of the
-   same change finds new things to say every time and never converges; what is still open goes to
-   a person.
+8. **Review once, fix once, then stop.** After the author's one fix round, re-check the findings
+   the review raised, any blocker the fix introduced, and every change the round disclosed beyond
+   those findings; a change the diff shows that the round did not disclose is itself a finding. A
+   second broad review of the same change finds new things to say every time and never converges;
+   what is still open goes to a person.
 
 ## Scope
 

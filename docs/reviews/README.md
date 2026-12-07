@@ -29,6 +29,7 @@ Dated reports about this kit, one per pass. None is loaded into a session unaske
 | [Plan F5: sandboxed runs](2026-11-25-plan-f5-sandboxed-runs.md) | 2026-11-25 | live | Plan only (`chore-0114`): running untrusted code and skills with no secrets, network or write path |
 | [Rollout campaign map](2026-11-25-plan-rollout-campaign.md) | 2026-11-25 | live | Plan only (`chore-0115`): installing and proving the kit in each of the maintainer's repositories, the Zen product app first |
 | [Draft promotions, 2026-11-27: plan](2026-11-27-promotions-plan.md) | 2026-11-27 | live | The promotion review of twelve drafts, the maintainer's answers, and the children |
+| [Kit round 5: plan](2026-11-30-kit-r5-plan.md) | 2026-11-30 | live | The maintainer's answers, children, doors and record for the gates-and-seams round |
 
 Dogfood records for the Marjana workstreams are under [`2026-11-24-dogfood/`](2026-11-24-dogfood/).
 

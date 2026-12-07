@@ -78,6 +78,17 @@ is left reading `approved` per the convention in [`README.md`](README.md): `veri
 `blocked` on a spec that is not approved, so flipping the field would make the verification run for
 this very amendment unanswerable.
 
+**Amended 2026-12-06 (round 5's fix round), pending the maintainer's re-approval in round 5's pull
+request.** It writes down what `chore-0116` (retro `R-102` and `R-306`) gave the validator on
+2026-11-30, which this contract still stated as warnings: three checks are errors, each beside an
+exception list that only shrinks. S-028's step with no "Done when" line now fails, beside
+`DONE_WHEN_EXCEPTIONS`; S-032 adds a draft with no `metadata.drafted`, beside `DRAFTED_EXCEPTIONS`;
+S-033 adds a body past 250 lines that gives no one-line reason, beside `LONG_BODY_EXCEPTIONS`. In
+each, an entry that excuses nothing fails the run, so the change that fixes a skill deletes its
+entry. Goal 2 names the three as the exceptions to warning only, S-006 is narrowed to the 500-line
+guideline it always measured, and S-031's git fallback is now reached only by a draft S-032 reports
+or excuses. `status` is left reading `approved` for the reason given below.
+
 **Amended 2026-11-25 (`feat-0103`) under the round 2 plan the maintainer approved that day.
 Pending the maintainer's re-approval of this amendment.** Three scenarios over the skills together:
 S-029, a "Composed by" claim in a description fails unless each named composer links the skill
@@ -94,6 +105,8 @@ step that ends on no "Done when" line, the convention `writing-for-agents.md`'s 
 `chore-0096` measured by hand without wiring into any gate (retro proposal `R-005`). A warning and not
 an error, so a step written without a criterion is flagged at the commit that adds it without
 refusing the rest of the tree. `status` is left reading `approved` for the reason given above.
+(Superseded in part by the amendment of 2026-12-06, pending re-approval: since `chore-0116` the
+step is an error, beside `DONE_WHEN_EXCEPTIONS`.)
 
 **Amended 2026-11-23 (`feat-0079`) under the 2026-11 overhaul plan the maintainer approved that day.
 Pending the maintainer's approval of this amendment itself.** S-027 adds the `invocation` field under
@@ -136,7 +149,10 @@ validator is the kit-level lint that enforces that bar.
 ## Goals
 
 1. Fail (non-zero exit) when any skill is structurally invalid.
-2. Warn without failing when a skill is well-formed but below a soft quality bar.
+2. Warn without failing when a skill is well-formed but below a soft quality bar, except for three
+   bars that fail, each beside an exception list that only shrinks: a workflow step with no "Done
+   when" line (S-028), a draft with no `metadata.drafted` (S-032), and a body past 250 lines with
+   no reason (S-033). (Amended 2026-12-06, pending re-approval.)
 3. Report a summary of how many skills were checked and the error and warning counts.
 4. Fail when a skill's cross-references are broken, or when they would break once the skill is
    distributed away from this repository.
@@ -211,11 +227,14 @@ validator is the kit-level lint that enforces that bar.
 - **Then** it records a warning, records no error for that description, and (absent other errors)
   exits zero.
 
-### Scenario S-006: oversized body warns but does not fail
+### Scenario S-006: a body past the 500-line guideline warns
 
-- **Given** a `SKILL.md` whose body exceeds the progressive-disclosure line guideline
+- **Given** a `SKILL.md` whose body exceeds the progressive-disclosure line guideline, 500 lines
 - **When** the validator runs
 - **Then** it records a warning and (absent other errors) exits zero.
+- **And** a body past 250 lines that gives no reason is S-033's error as well, whatever its length.
+  (Amended 2026-12-06, pending re-approval: the scenario read "oversized body warns but does not
+  fail", which a body past 250 lines with no reason no longer does.)
 
 ### Scenario S-007: all skills valid
 
@@ -571,18 +590,23 @@ validator is the kit-level lint that enforces that bar.
   rendered for Claude Code and claude.ai rejects it. An `invocation:` line in the body is prose and is
   not read.
 
-### Scenario S-028: a workflow step with no "Done when" line warns but does not fail
+### Scenario S-028: a workflow step with no "Done when" line fails unless excepted
 
 - **Given** a `SKILL.md` that does not declare itself a lens, with a step whose span holds no line
   starting "Done when" outside a code fence. A step is a `###` heading inside the `## Procedure`
   section, or a `## Step N` or `### Step N` heading anywhere; its span runs to the next heading of the
   same or a higher level, so a `####` subsection belongs to it. Headings inside a fence are not steps.
 - **When** the validator runs
-- **Then** it records one warning for that skill naming every such step, and the exit code is
-  unaffected.
+- **Then** it records one error for that skill naming every such step, and exits non-zero.
 - **And** a skill that declares itself a lens is not checked, because its headings are a rubric
   composed into another skill rather than steps an agent executes; and a "Done when" mid-paragraph,
   or inside a fence, does not count as a criterion.
+- **And** a skill named on `DONE_WHEN_EXCEPTIONS`, a list of `(skill name, reason)` entries beside
+  the check, records no error for this rule; an entry naming a skill in the tree that the rule does
+  not find records an error saying the entry excuses nothing and must be deleted, so the list only
+  shrinks; and an entry naming a skill the tree does not hold is neither applied nor reported.
+  (Amended 2026-12-06, pending re-approval: the scenario warned, and the exit code was unaffected,
+  until `chore-0116`.)
 
 ### Scenario S-029: a "Composed by" claim names composers that link the skill
 
@@ -619,7 +643,9 @@ Added 2026-11-25 by `feat-0103`.
 - **Given** a draft skill, in a skills directory laid out as `<repository>/.agents/skills/`
 - **And** its drafted date, quoted or not, is the date opening `metadata.extended` (`"YYYY-MM-DD: <reason>"`, which
   restarts the 90 days), else `metadata.drafted` (YYYY-MM-DD), else the date of the first git commit
-  adding its `SKILL.md`
+  adding its `SKILL.md`. A draft reaches that last fallback only when it has no `metadata.drafted`,
+  which since `chore-0116` is itself S-032's error unless the draft is on `DRAFTED_EXCEPTIONS`
+  (amended 2026-12-06, pending re-approval)
 - **When** the drafted date is more than 90 days before today, and no file under the repository's
   `docs/reviews/` whose path there contains `dogfood` names the skill (by its name as a
   whole word, or as `<name>/SKILL.md`, the wording of section 7 of `AGENTS.md`)
@@ -629,6 +655,43 @@ Added 2026-11-25 by `feat-0103`.
   commit) and no record names it, the warning says the date is unknown and the expiry cannot be
   checked
 - **And** a skills directory outside that layout is not checked for expiry
+
+### Scenario S-032: a draft with no `metadata.drafted` fails unless excepted
+
+Added 2026-12-06 by round 5's fix round, writing down what `chore-0116` (retro `R-306`) built;
+pending the maintainer's re-approval in round 5's pull request.
+
+- **Given** a skill whose `metadata.status` is `draft` and whose `metadata` block carries no
+  `drafted` value; a `metadata.extended` does not stand in for it, since it records when the clock
+  restarted, not when the draft began
+- **When** the validator runs
+- **Then** it records one error naming the skill and asking for `drafted: "YYYY-MM-DD"` under
+  `metadata`, the date of the first commit adding its `SKILL.md`, and exits non-zero
+- **And** a skill that is not a draft is not checked
+- **And** a draft named on `DRAFTED_EXCEPTIONS`, a list of `(skill name, reason)` entries beside the
+  check, records no error for this rule
+- **And** an entry on that list naming a skill in the tree that the rule does not find records an
+  error saying the entry excuses nothing and must be deleted, so the list only shrinks; an entry
+  naming a skill the tree does not hold is neither applied nor reported
+
+### Scenario S-033: a body past 250 lines with no reason fails unless excepted
+
+Added 2026-12-06 by round 5's fix round, writing down what `chore-0116` (retro `R-102`) built;
+pending the maintainer's re-approval in round 5's pull request.
+
+- **Given** a `SKILL.md` whose body runs past 250 lines, and which holds, outside a code fence, no
+  sentence with "runs past", then the number 250, then "because", in that order and in one sentence
+  that may wrap across lines
+- **When** the validator runs
+- **Then** it records one error giving the body's line count and the 250-line guide and asking for
+  that one-line reason, or for detail to move into a `references/` file, and exits non-zero
+- **And** a body of exactly 250 lines is not past the guide, and a reason shown only inside a fence
+  does not count
+- **And** a skill named on `LONG_BODY_EXCEPTIONS`, a list of `(skill name, reason)` entries beside
+  the check, records no error for this rule
+- **And** an entry on that list naming a skill in the tree that the rule does not find records an
+  error saying the entry excuses nothing and must be deleted, so the list only shrinks; an entry
+  naming a skill the tree does not hold is neither applied nor reported
 
 ## Proposed Surface
 

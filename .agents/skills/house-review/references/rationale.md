@@ -89,9 +89,12 @@ Added 2026-11-24 (`feat-0093`), from the sources delta of that date (`docs/revie
 Skills repository). Matt Pocock's notes on his `implement-spec` and `code-review` skills record a
 review-and-fix loop that ran for four hours without converging: each fresh review read the last fix
 as new work and found something new to say. Nothing in this skill said when to stop, so the same
-loop was open here. Step 8 closes it: the re-check is scoped to the first review's signatures,
-which is what makes it finite, and the only new finding it may raise is a blocker the fix itself
-introduced. An open finding after that is a decision for a person, not a reason for another round.
+loop was open here. Step 8 closes it: the re-check is scoped to the first review's signatures and
+to what the fix round itself changed, which is what makes it finite. Its new findings are a blocker
+the fix introduced, found in the fix range or in a change the round disclosed beyond the findings,
+and a change the diff shows that the round did not disclose (widened in round 5, `chore-0125`,
+retro `R-310`, because a fix round's extra changes had gone unread). An open finding after that is
+a decision for a person, not a reason for another round.
 
 The signature, which carries no line number, is what makes the re-check cheap: a finding keeps its
 identity across the fix even when the code it cites has moved.

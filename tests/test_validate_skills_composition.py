@@ -34,6 +34,9 @@ _spec.loader.exec_module(vs)
 DESC = ("Use this skill when you need a thorough action whose description states both what "
         "it does and when to use it.")
 DRAFT_META = "metadata:\n  status: draft\n"
+# A draft as chore-0116 requires one (R-306), with its drafted date. The suites that are not
+# about the date use it, so the missing-date error is not what they measure.
+DATED_DRAFT_META = DRAFT_META + '  drafted: "2026-11-01"\n'
 TODAY = datetime.date(2026, 11, 25)
 
 
@@ -125,7 +128,7 @@ GUARDED = ("If `drafty` is installed, read and follow it; otherwise continue wit
 class GuardedLoadTests(Fixture):
     def setUp(self):
         super().setUp()
-        self.write("drafty", skill("drafty", meta=DRAFT_META))
+        self.write("drafty", skill("drafty", meta=DATED_DRAFT_META))
         (self.repo / "docs" / "reviews").mkdir(parents=True)
         # Named by a dogfood record, so the expiry check stays silent in these cases.
         (self.repo / "docs" / "reviews" / "x-dogfood.md").write_text("`drafty`\n",
@@ -152,7 +155,7 @@ class GuardedLoadTests(Fixture):
         self.assertEqual(code, 1, out)
 
     def test_a_draft_linking_a_draft_is_not_this_rule(self):
-        self.write("other", skill("other", meta=DRAFT_META,
+        self.write("other", skill("other", meta=DATED_DRAFT_META,
                                   body="Use [drafty](../drafty/SKILL.md).\n"))
         (self.repo / "docs" / "reviews" / "x-dogfood.md").write_text(
             "`drafty` `other`\n", encoding="utf-8")
@@ -263,14 +266,14 @@ class GuardedLoadTests(Fixture):
 
     def test_a_guarded_load_satisfies_a_drafts_composed_by_claim(self):
         # Review F4: the link the claim used to demand is the one S-030 forbids.
-        self.write("drafty", skill("drafty", DESC + " Composed by shipped.", meta=DRAFT_META))
+        self.write("drafty", skill("drafty", DESC + " Composed by shipped.", meta=DATED_DRAFT_META))
         self.write("shipped", skill("shipped", body=GUARDED))
         code, out = self.run_main()
         self.assertEqual(code, 0, out)
         self.assertIn("0 error(s), 0 warning(s)", out)
 
     def test_a_guard_without_otherwise_does_not_satisfy_the_claim(self):
-        self.write("drafty", skill("drafty", DESC + " Composed by shipped.", meta=DRAFT_META))
+        self.write("drafty", skill("drafty", DESC + " Composed by shipped.", meta=DATED_DRAFT_META))
         self.write("shipped", skill("shipped",
                                     body="If `drafty` is installed, read and follow it.\n"))
         code, out = self.run_main()
@@ -431,8 +434,11 @@ class DraftExpiryTests(Fixture):
                       "is not in the future; the 90-day expiry cannot be checked", out)
 
     def test_without_drafted_and_without_git_the_date_is_unknown(self):
+        # Excused from chore-0116's missing-drafted error, so the exit code still shows
+        # what it showed before: the expiry itself only ever warns.
         self.write("drafty", skill("drafty", meta=DRAFT_META))
-        with mock.patch.object(vs.subprocess, "run", side_effect=FileNotFoundError("git")):
+        with mock.patch.object(vs.subprocess, "run", side_effect=FileNotFoundError("git")), \
+                mock.patch.object(vs, "DRAFTED_EXCEPTIONS", (("drafty", "a fixture"),)):
             code, out = self.run_main()
         self.assertEqual(code, 0, out)
         self.assertIn("drafted unknown (no metadata.drafted, and git is unavailable)", out)
@@ -455,6 +461,71 @@ class DraftExpiryTests(Fixture):
         with contextlib.redirect_stdout(buf):
             vs.main(flat, today=TODAY)
         self.assertIn("0 warning(s)", buf.getvalue())
+
+
+class DraftedDateRequiredTests(Fixture):
+    """R-306 (chore-0116): a draft with no `metadata.drafted` is an error.
+
+    The expiry above falls back to the first git commit of a draft's `SKILL.md`, and in a
+    shallow clone (every cloud session) that fallback reads "unknown", so the expiry could not
+    fire where rounds run. The date is written down instead. Drafts that lacked it on
+    2026-11-30 were given it from a full clone, so `DRAFTED_EXCEPTIONS` starts empty and only
+    shrinks.
+    """
+
+    @staticmethod
+    def _errors(out):
+        return [line for line in out.splitlines() if line.startswith("ERROR ")]
+
+    def test_a_draft_without_drafted_fails(self):
+        self.write("drafty", skill("drafty", meta=DRAFT_META))
+        code, out = self.run_main()
+        self.assertEqual(code, 1, out)
+        self.assertTrue(any("drafty/SKILL.md: a draft with no metadata.drafted" in e
+                            for e in self._errors(out)), out)
+
+    def test_a_draft_with_drafted_passes(self):
+        self.write("drafty", skill("drafty", meta=DRAFT_META + '  drafted: "2026-11-01"\n'))
+        code, out = self.run_main()
+        self.assertEqual(code, 0, out)
+
+    def test_an_extension_alone_does_not_stand_in_for_drafted(self):
+        self.write("drafty", skill("drafty", meta=DRAFT_META
+                                   + '  extended: "2026-11-01: still in use"\n'))
+        code, out = self.run_main()
+        self.assertEqual(code, 1, out)
+
+    def test_a_shipped_skill_needs_no_drafted(self):
+        self.write("shipped", skill("shipped"))
+        code, out = self.run_main()
+        self.assertEqual(code, 0, out)
+
+    def test_an_exception_listed_draft_passes(self):
+        self.write("drafty", skill("drafty", meta=DRAFT_META + '  drafted: "2026-11-01"\n'))
+        self.write("older", skill("older", meta=DRAFT_META))
+        with mock.patch.object(vs, "DRAFTED_EXCEPTIONS", (("older", "a fixture"),)):
+            code, out = self.run_main()
+        self.assertEqual(code, 0, out)
+
+    def test_an_entry_that_excuses_nothing_fails_as_stale(self):
+        self.write("drafty", skill("drafty", meta=DRAFT_META + '  drafted: "2026-11-01"\n'))
+        with mock.patch.object(vs, "DRAFTED_EXCEPTIONS", (("drafty", "a fixture"),)):
+            code, out = self.run_main()
+        self.assertEqual(code, 1, out)
+        self.assertTrue(any("drafty/SKILL.md: on DRAFTED_EXCEPTIONS, which excuses a draft "
+                            "with no metadata.drafted, and it has none; delete its entry" in e
+                            for e in self._errors(out)), out)
+
+    def test_every_draft_in_this_repository_has_drafted_and_the_list_is_empty(self):
+        # Seeded with agent-observatory, quest-tracker and systematic-debugging, all three
+        # dated from a full clone in the same change, so the ceiling is the empty list.
+        self.assertEqual(tuple(vs.DRAFTED_EXCEPTIONS), ())
+        for md in sorted((REPO_ROOT / ".agents" / "skills").glob("*/SKILL.md")):
+            text = md.read_text(encoding="utf-8")
+            if vs.is_draft_text(text):
+                with self.subTest(skill=md.parent.name):
+                    self.assertRegex(vs.metadata_fields(text).get("drafted", ""),
+                                     r"^\d{4}-\d{2}-\d{2}$")
 
 
 if __name__ == "__main__":

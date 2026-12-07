@@ -76,6 +76,17 @@ still speaks of two axes, and S-027 states the third axis's independence itself.
 stays at `approved` per the `feat-0040` precedent; **S-026 and S-027 are not approved until the
 maintainer says so, and this amendment is flagged for that re-approval.**
 
+**Amended 2026-12-06 (round 5's fix round), pending the maintainer's re-approval in round 5's pull
+request.** S-025 is brought to the re-check the skill's Step 8 has carried since `chore-0125`
+(retro `R-310`): besides the first review's findings and a blocker the fix introduced, the re-check
+reads every change the fix round disclosed beyond those findings, at the same depth, and a change
+the diff shows that the round did not disclose is itself a finding. The scenario's title, its Then
+clause and the Re-check output row are amended with it. It stays finite for the same reason as
+before: the fix round's own changes bound it, and it still stops and hands what is open to a person.
+No other scenario's obligation changes. The frontmatter stays at `approved` per the `feat-0040`
+precedent; **the amended S-025 is not approved until the maintainer says so, and this amendment is
+flagged for that re-approval.**
+
 Adding S-013 forced one further edit, recorded here rather than left to be noticed: S-002, S-003, and
 S-004 each opened on "a request naming no scope", which a bare range satisfies, so on its own S-013
 would have fired at the same time as S-002 with a different outcome. Their preconditions now read
@@ -337,14 +348,17 @@ only the diff it was given, or hardcode a severity scheme, and nothing would obj
 - **Then** it selects `standard`, names the signal that failed, and does not fall through to
   `quick`.
 
-### Scenario S-025: a re-check reads only the first review's findings, then stops
+### Scenario S-025: a re-check reads the first review's findings and the fix round's changes, then stops
 
 - **Given** a change that was reviewed, and one fix round the author made in answer to that review
 - **When** the skill is asked whether the findings were fixed
-- **Then** it re-reads only the first review's findings, by signature, against the fix's revision,
-  marks each one fixed, open or disputed, reads the fix range only for a blocker the fix itself
-  introduced, and stops: it does not run a new full review, and it hands every finding still open to
-  a person rather than starting another round.
+- **Then** it re-reads the first review's findings, by signature, against the fix's revision, marks
+  each one fixed, open or disputed, reads the fix range for a blocker the fix itself introduced,
+  reads every change the fix round disclosed beyond those findings the same way, reports a change
+  the diff shows that the round did not disclose as a finding, and stops: it does not run a new full
+  review, and it hands every finding still open to a person rather than starting another round.
+  (Amended 2026-12-06, pending re-approval: it read the fix range only for a blocker the fix
+  introduced.)
 
 ### Scenario S-026: the spec axis quotes and checks every guard of the contract
 
@@ -383,13 +397,13 @@ only the diff it was given, or hardcode a severity scheme, and nothing would obj
 | Guards | A numbered list of the contract's guards, each quoted with its file and section and marked `held`, `broken` or `not reached` with the quote or reason behind it (S-026) |
 | Depth | `quick`, `standard` or `deep`, from an explicit request or rules R1 to R7 over five signals; risk-flagged files are anchors at `deep` with a re-measured remainder capped at `standard`; unmeasurable selects `standard` |
 | Output | A header block (depth and rule, changeset and whether supplied or resolved, coverage, exclusions, sources per axis, the door and whether the security axis ran, gate drop count when anything was dropped), then a Spec section with its guard list, a Standards section, and a Security section when that axis ran, each with its own verdict and inspected files and findings ordered by severity, each finding with `file:line`, its evidence, its signature, the issue, why, and fix |
-| Re-check output | One line per first-review signature marked `fixed`, `open` or `disputed`, the count of each mark, any blocker the fix introduced, and whether the review is closed or what a person must decide (S-025) |
+| Re-check output | One line per first-review signature marked `fixed`, `open` or `disputed`, the count of each mark, any blocker the fix introduced, any change the fix round made without disclosing it, and whether the review is closed or what a person must decide (S-025) |
 | Side effects | None. No file is written, no commit is made |
 
 ## Open Questions
 
 One, opened by the `feat-0040` amendment and stated at the end of this section. The `feat-0078`,
-`feat-0093` and `feat-0108` amendments open none.
+`feat-0093` and `feat-0108` amendments open none, and neither does the amendment of 2026-12-06.
 
 Both questions this spec originally opened were resolved by `chore-0012` on 2026-07-27: a range supplied
 alongside a path scope narrows a change review to those paths (now `S-012`), and the name collision

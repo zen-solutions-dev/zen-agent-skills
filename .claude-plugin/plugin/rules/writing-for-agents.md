@@ -157,6 +157,9 @@ Pick model-invoked only when the agent must reach the skill on its own, or anoth
 - The body stays under about 250 lines; detail, history and harness-specific mechanics live in
   `references/`. A body may run past that only when the excess is procedure every run needs (a
   step, a gate, the output contract) or the provenance footer, and the skill says so in one line.
+  `validate-skills.py` in the Zen Agent Skills repository detects that line only in one form,
+  "runs past", the number 250, and "because" in one sentence ("This body runs past the kit's
+  250-line guide because ..."), and fails a longer body whose reason is worded any other way.
   Moving a step or a gate behind a link to meet the number hides it from the run that needs it.
 - A relative link to a sibling `SKILL.md` appears only where this skill genuinely composes that
   skill, because the link is also an install dependency. A neighbour is named in backticks.

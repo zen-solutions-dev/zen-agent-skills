@@ -82,5 +82,169 @@ class ScanTests(unittest.TestCase):
         self.assertEqual([], findings)
 
 
+# Invented terms only (chore-0123): no real private name appears in this file. They are
+# assembled from parts so that a term list holding them would not match this file either.
+TERM_A = "Quill" + "feather Labs"
+TERM_B = "zx-" + "orchard-internal"
+
+
+class PrivateTermsTests(unittest.TestCase):
+    """`--private-terms`, the `private terms` gate (chore-0123, retro R-304).
+
+    Every test passes its own environment and home, so the developer's real term list,
+    in `ZEN_PRIVATE_TERMS` or `~/.config/zen/private-terms`, is never read here.
+    """
+
+    def setUp(self):
+        self._tmp = tempfile.TemporaryDirectory()
+        base = Path(self._tmp.name)
+        self.root = base / "repo"
+        self.home = base / "home"
+        self.root.mkdir()
+        self.home.mkdir()
+
+    def tearDown(self):
+        self._tmp.cleanup()
+
+    def default_list(self, text):
+        path = self.home / ".config" / "zen" / "private-terms"
+        path.parent.mkdir(parents=True)
+        path.write_text(text, encoding="utf-8")
+        return path
+
+    def run_terms(self, env=None, argv=("--private-terms",)):
+        buf = io.StringIO()
+        code = ss.main(list(argv), root=self.root, runner=no_git, out=buf,
+                       env={} if env is None else env, home=self.home)
+        return code, buf.getvalue()
+
+    def test_no_term_list_passes_and_says_not_checked(self):
+        Path(self.root, "a.md").write_text(f"{TERM_A}\n", encoding="utf-8")
+        code, out = self.run_terms()
+        self.assertEqual(0, code)
+        self.assertIn("not checked: no term list", out)
+
+    def test_a_clean_tree_passes_and_says_what_it_checked(self):
+        self.default_list(f"{TERM_A}\n{TERM_B}\n")
+        Path(self.root, "a.md").write_text("nothing private here\n", encoding="utf-8")
+        Path(self.root, "b.bin").write_bytes(b"\0" + TERM_A.encode())
+        code, out = self.run_terms()
+        self.assertEqual(0, code, out)
+        self.assertIn("Checked 1 file(s) against 2 private term(s)", out)
+        self.assertIn("0 finding(s)", out)
+
+    def test_a_planted_term_fails_naming_file_line_and_list_line_but_never_the_term(self):
+        self.default_list(f"{TERM_A}\n\n{TERM_B}\n")
+        Path(self.root, "docs").mkdir()
+        Path(self.root, "docs", "plan.md").write_text(
+            f"# Plan\n\nok\nAsk the {TERM_B} team first.\n", encoding="utf-8")
+        code, out = self.run_terms()
+        self.assertEqual(1, code)
+        self.assertIn("docs/plan.md:4:", out)
+        self.assertIn("line 3 of the term list", out)
+        self.assertIn("1 finding(s)", out)
+        for leaked in (TERM_A, TERM_B, TERM_B.lower(), "Ask the"):
+            with self.subTest(leaked=leaked):
+                self.assertNotIn(leaked, out)
+
+    def test_a_term_matches_whatever_its_case(self):
+        self.default_list(f"{TERM_A}\n")
+        Path(self.root, "a.py").write_text(f"x = '{TERM_A.upper()}'\n", encoding="utf-8")
+        code, out = self.run_terms()
+        self.assertEqual(1, code)
+        self.assertIn("a.py:1:", out)
+        self.assertNotIn(TERM_A.upper(), out)
+
+    def test_the_environment_variable_names_the_list_and_wins_over_the_default(self):
+        self.default_list("nothing-in-the-tree\n")
+        named = Path(self._tmp.name, "elsewhere.txt")
+        named.write_text(f"{TERM_A}\n", encoding="utf-8")
+        Path(self.root, "a.md").write_text(f"by {TERM_A}\n", encoding="utf-8")
+        code, out = self.run_terms(env={ss.PRIVATE_TERMS_ENV: str(named)})
+        self.assertEqual(1, code)
+        self.assertIn(f"from {ss.PRIVATE_TERMS_ENV}", out)
+        self.assertNotIn(str(named), out)
+
+    def test_a_named_list_that_does_not_exist_could_not_run(self):
+        code, out = self.run_terms(
+            env={ss.PRIVATE_TERMS_ENV: str(Path(self._tmp.name, "gone.txt"))})
+        self.assertEqual(2, code)
+        self.assertIn("could not run", out)
+        self.assertIn("does not exist", out)
+
+    def test_an_empty_list_passes_and_says_not_checked(self):
+        self.default_list("\n   \n")
+        Path(self.root, "a.md").write_text("text\n", encoding="utf-8")
+        code, out = self.run_terms()
+        self.assertEqual(0, code)
+        self.assertIn("not checked: the term list holds no terms", out)
+
+    def test_the_report_never_prints_the_home_path(self):
+        self.default_list(f"{TERM_A}\n")
+        Path(self.root, "a.md").write_text("text\n", encoding="utf-8")
+        _, out = self.run_terms()
+        self.assertNotIn(str(self.home), out)
+        self.assertIn("from ~/.config/zen/private-terms", out)
+
+    def test_an_unknown_argument_could_not_run(self):
+        code, out = self.run_terms(argv=("--nope",))
+        self.assertEqual(2, code)
+        self.assertIn("--private-terms", out)
+
+    def test_a_list_saved_with_a_byte_order_mark_still_reads_its_first_term(self):
+        # F1 (round 5 fixes): a list saved by an editor that writes a BOM must not lose
+        # term 1 silently. Only term 1 is planted, so a lost term is a pass here.
+        path = self.home / ".config" / "zen" / "private-terms"
+        path.parent.mkdir(parents=True)
+        path.write_bytes(b"\xef\xbb\xbf" + f"{TERM_A}\n{TERM_B}\n".encode("utf-8"))
+        Path(self.root, "a.md").write_text(f"by {TERM_A}\n", encoding="utf-8")
+        code, out = self.run_terms()
+        self.assertEqual(1, code, out)
+        self.assertIn("a.md:1:", out)
+        self.assertIn("line 1 of the term list", out)
+
+    def test_a_term_in_a_file_path_is_a_finding_and_the_path_is_never_printed(self):
+        # F2 (round 5 fixes): a term in a tracked file's path is found, and the finding
+        # prints a placeholder, because the path would echo the term.
+        self.default_list(f"{TERM_A}\n{TERM_B}\n")
+        Path(self.root, "docs", TERM_B).mkdir(parents=True)
+        Path(self.root, "docs", TERM_B, "notes.md").write_text("clean text\n",
+                                                                 encoding="utf-8")
+        code, out = self.run_terms()
+        self.assertEqual(1, code, out)
+        self.assertIn(f"{ss.PATH_PLACEHOLDER}: its path holds the private term on line 2 "
+                      f"of the term list", out)
+        self.assertIn("1 finding(s)", out)
+        self.assertNotIn(TERM_B, out)
+        self.assertNotIn("notes.md", out)
+
+    def test_a_term_in_the_path_of_a_skipped_binary_file_is_still_found(self):
+        # F2: the contents of a binary are skipped, its path is not.
+        self.default_list(f"{TERM_B}\n")
+        Path(self.root, f"{TERM_B}-logo.png").write_bytes(b"\0\x89PNG")
+        code, out = self.run_terms()
+        self.assertEqual(1, code, out)
+        self.assertIn(f"{ss.PATH_PLACEHOLDER}: its path holds the private term on line 1", out)
+        self.assertNotIn(TERM_B, out)
+
+    def test_a_content_finding_in_a_file_whose_path_holds_a_term_prints_no_path(self):
+        self.default_list(f"{TERM_A}\n{TERM_B}\n")
+        Path(self.root, f"{TERM_B}.md").write_text(f"ok\nby {TERM_A}\n", encoding="utf-8")
+        code, out = self.run_terms()
+        self.assertEqual(1, code, out)
+        self.assertIn(f"{ss.PATH_PLACEHOLDER}:2: holds the private term on line 1", out)
+        self.assertIn("2 finding(s)", out)
+        for leaked in (TERM_A, TERM_B):
+            with self.subTest(leaked=leaked):
+                self.assertNotIn(leaked, out)
+
+    def test_the_default_mode_still_scans_for_credentials(self):
+        self.default_list(f"{TERM_A}\n")
+        Path(self.root, "a.md").write_text(f"{TERM_A}\n", encoding="utf-8")
+        code, out = self.run_terms(argv=())
+        self.assertEqual(0, code)
+        self.assertIn("credential shape(s)", out)
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -44,8 +44,9 @@ Lifecycle `open -> in_progress -> done`. On completion:
 
 ## 4. Skill structure
 
-- `.agents/skills/<name>/SKILL.md`: frontmatter `name` and `description`, then a harness-agnostic body. The description says what the skill does and when to use it, third person, key use case first (`validate-skills.py` warns over 700 characters). Aim under about 500 lines; supporting files (`templates/`, `references/`) one level deep. Lint with `python scripts/validate-skills.py`.
+- `.agents/skills/<name>/SKILL.md`: frontmatter `name` and `description`, then a harness-agnostic body. The description says what the skill does and when to use it, third person, key use case first (`validate-skills.py` warns over 700 characters). Aim under about 500 lines; a body past 250 lines says why in one sentence ("This body runs past the kit's 250-line guide because ...") or the validator fails it; supporting files (`templates/`, `references/`) one level deep. Lint with `python scripts/validate-skills.py`.
 - **Model-invoked by default.** A skill a person starts by name (orchestrator, scaffold, router) declares `invocation: user` under `metadata`, never as a top-level key: claude.ai and the Skills API accept only six frontmatter keys.
+- **Adding a skill** means the companion edits in [`CONTRIBUTING.md`](CONTRIBUTING.md#adding-a-skill)'s checklist, in the same change.
 - **A new skill is a draft**, `status: draft` and `drafted: YYYY-MM-DD` under `metadata`, placed only with `--include-drafts`. Drafting is free; promotion is gated (section 7), and a draft expires. A shipped skill names a draft sibling in backticks, never as a relative link; to compose one, it loads it by name with the guarded form in section 5.
 - **Two body shapes, both valid.** A workflow carries ordered steps; a lens, composed into another skill, carries `Intent`, `Workflow` and `Output`, and says "This skill is a lens" in its body. Neither is retrofitted onto the other. The skill declares its shape; the validator enforces it.
 - **Every skill points at every universal lens**, each lens that says `**Scope: universal.**` in its opening (today [`house-style.md`](.agents/rules/house-style.md) and [`autonomy.md`](.agents/rules/autonomy.md)). A topical lens such as [`review-quality.md`](.agents/rules/review-quality.md) is composed only by skills that use it.
@@ -72,7 +73,7 @@ Lifecycle `open -> in_progress -> done`. On completion:
 python scripts/run-checks.py
 ```
 
-[`run-checks.py`](scripts/run-checks.py) runs every gate, all of them even after one fails. Exit 0 all passed, 1 one failed, 2 one could not run (2 outranks 1). A documentation-only change, as [`_change_scope.py`](scripts/_change_scope.py) decides, runs only the documentation gates and the secret scan; `ZEN_CHECKS_SCOPE=full` runs every gate. CI calls the same script.
+[`run-checks.py`](scripts/run-checks.py) runs every gate, all of them even after one fails. Exit 0 all passed, 1 one failed, 2 one could not run (2 outranks 1). A documentation-only change, as [`_change_scope.py`](scripts/_change_scope.py) decides, runs only the gates in `DOCS_GATES` (the documentation gates, the secret scan, `private terms` and `release metadata`); `ZEN_CHECKS_SCOPE=full` runs every gate. CI calls the same script.
 
 **Passing it is necessary but not sufficient.** CI runs six cells (three operating systems, two Pythons), and every gate decides a mechanical property only. Buy the rest by hand: **construct the empty or degenerate input and see what the tool actually says**. A check that cannot fail is unchecked.
 
@@ -92,7 +93,7 @@ Material adapted from elsewhere carries a provenance block. The convention (fiel
 
 **The bar gates promotion, not drafting.** A draft may be written freely: it reaches no adopter without `--include-drafts`. Promotion to shipped needs real use on real work and iteration from what that use exposed, recorded as a **dogfood record**: a file under `docs/reviews/` whose path contains `dogfood` and that names the skill as `` `<name>` ``, `[<name>]` or `<name>/SKILL.md` (a bare word does not count). No speculative skill is promoted.
 
-**A draft expires.** Its age counts from `metadata.drafted` (YYYY-MM-DD), or, when that is absent, from the first commit of its `SKILL.md`. A draft over **90 days** old with no dogfood record is promoted, extended, or removed. An extension is `extended: "YYYY-MM-DD: <reason>"` under `metadata`, quoted because the value holds a colon, and the 90 days then count from that date.
+**A draft expires.** Its age counts from `metadata.drafted` (YYYY-MM-DD), which every draft carries (`validate-skills.py` fails one without it unless `DRAFTED_EXCEPTIONS` excuses it); when it is absent, the validator dates the draft from the first commit of its `SKILL.md`. A draft over **90 days** old with no dogfood record is promoted, extended, or removed. An extension is `extended: "YYYY-MM-DD: <reason>"` under `metadata`, quoted because the value holds a colon, and the 90 days then count from that date.
 
 **Shareability is the only scope filter.** A skill belongs in the kit when someone other than its author could use it on their own work. A general skill is not excluded for having started as one person's habit; a hyper-specific personal pipeline (one person's content workflow, one client's process) stays out.
 
