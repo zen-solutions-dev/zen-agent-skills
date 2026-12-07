@@ -57,8 +57,9 @@ because the excess is steps and gates every run needs; the memory's layout and l
    Three are never discovered. `merge_policy`'s `self-merge-sampled` opt-in, and the
    `base_branch` it targets: absent or unreadable means off, as the Readers rule of `zen-config`
    and `A8` in [`autonomy.md`](../../rules/autonomy.md) say. And `integration_prefix` for the
-   claim branch: absent or unusable means plain `orchestrator-claim`, as `claim.py` reads it.
-   Nothing is asked or inferred for any of the three.
+   claim branch: absent or unusable means plain `orchestrator-claim`, as `claim.py` reads it, and
+   a prefix that makes no valid branch name stops it with exit 2. Nothing is asked or inferred for
+   any of the three.
 3. **The memory index**: the file the `memory` key names, with its entries beside it (in the Zen
    Agent Skills repository, `docs/agents/memory/README.md`), or wherever the repository keeps dated
    notes.
