@@ -70,6 +70,7 @@ Contents, derived from the task log (2026-07-23 to 2026-07-29, now in [`docs/his
 
 ## Task log
 
+- [x] (2026-12-07) Closed [`feat-0063`](.quests/done/feat-0063-a-second-independent-run-of-systematic-debugging-before-it-ships.md): a second, independent `systematic-debugging` run on a defect it did not choose, confirmed by a separate checker; promotion follows two wording fixes (`feat-0128`), the defect is `bug-0066`.
 - [x] (2026-12-07) Closed [`chore-0126`](.quests/done/chore-0126-record-round-5-approvals-and-rename-sitreps-base-branch.md): round 5's five spec amendments recorded as re-approved; `zen-config` S-014, S-022 and S-039 re-audited and the double-quoted exception list emptied; `sitrep`'s figure renamed "base branch", the `.sitrep.json` key unchanged.
 - [x] (2026-12-07) Closed [`feat-0111`](.quests/done/feat-0111-sitrep-reads-the-base-branch-from-zen-config.md): `sitrep` falls back to `zen-config`'s `base_branch` after `.sitrep.json`; the maintainer re-approved S-043 to S-049 and its three behaviour choices in round 6.
 - [x] (2026-11-30) Closed [`chore-0117`](.quests/done/chore-0117-closed-quest-changelog-line-and-parent-resolution-ratchets.md): `.quests/validate.py` fails a closed quest no changelog line names and an open quest whose `parent` resolves nowhere, each with a shrinking exception list.

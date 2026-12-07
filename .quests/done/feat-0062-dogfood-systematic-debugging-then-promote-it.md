@@ -353,7 +353,7 @@ refutation and three from the run, and all five are asserted so they cannot be s
 A skill whose first real use refuted its own output is not one to put in front of adopters on the
 strength of that use. What would change it: **one run by a session that did not write it, on a defect
 it did not choose, whose diagnosis survives an independent check.** That is
-[`feat-0063`](../feat-0063-a-second-independent-run-of-systematic-debugging-before-it-ships.md), filed
+[`feat-0063`](feat-0063-a-second-independent-run-of-systematic-debugging-before-it-ships.md), filed
 rather than left as an intention.
 
 **The contribution bar is doing its job here rather than being satisfied by a formality.** The skill
@@ -390,7 +390,7 @@ set was re-run in one pass rather than added up: **25 defined, 25 killed, 0 surv
 Two tasks filed rather than folded in:
 [`chore-0080`](../chore-0080-the-diagnosis-record-has-nowhere-to-put-a-defect-found-on-the-way.md),
 because the record has no field for a defect found on the way and this run found one; and
-[`feat-0063`](../feat-0063-a-second-independent-run-of-systematic-debugging-before-it-ships.md), the
+[`feat-0063`](feat-0063-a-second-independent-run-of-systematic-debugging-before-it-ships.md), the
 promotion gate.
 
 **The observatory defect is diagnosed and not fixed.** `S-005` refuses repair and this task inherits

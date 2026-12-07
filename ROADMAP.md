@@ -52,7 +52,7 @@ The decisions the maintainer took on 2026-11-25, built in three waves and planne
 **Owed after this round**:
 
 - A live `--apply` of tracker publishing on a throwaway repository, run by the maintainer, before any adopter turns publishing on. Publishing and `triage` stay drafts until then.
-- `systematic-debugging`'s second independent run ([`feat-0063`](.quests/feat-0063-a-second-independent-run-of-systematic-debugging-before-it-ships.md)) before it ships.
+- `systematic-debugging`'s second independent run ([`feat-0063`](.quests/done/feat-0063-a-second-independent-run-of-systematic-debugging-before-it-ships.md)) before it ships.
 - `research`'s promotion, after one run outside this repository.
 - The maintainer's re-approval of the amended specs: `zen-config`, `sitrep`, `install`, `validate-skills`, `build-adapters`, `systematic-debugging`, `spec-author` and `house-review`; and recording, as an approval digest, the round 1 approvals the decision sheet gave on 2026-11-25 (A1 `zen-config`, A3 `verifier-agent`, A7 `cloud-executable`), which the spec files still mark as pending. Six further specs carry rename-only edits from the quest rename: `tracker-links`, `cloud-executable`, `agent-observatory`, `verifier-agent`, `test-author`, `doc-sync`.
 - F7, the people the maintainer named to learn from: recorded in the [decision record](docs/reviews/2026-11-25-marjana-decisions.md) as the source list for later research rounds; nothing was built from it this round.

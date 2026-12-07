@@ -2,7 +2,7 @@
 id: feat-0063
 title: One independent run of systematic-debugging that survives a check, before it leaves draft
 type: feat
-status: open
+status: done
 priority: P2
 parent: "ROADMAP Campaign C #5 systematic-debugging"
 depends_on: [feat-0062]
@@ -18,7 +18,7 @@ created: 2026-08-29
 
 ## Problem
 
-`feat-0062` ran [`systematic-debugging`](../.agents/skills/systematic-debugging/SKILL.md) on a real
+`feat-0062` ran [`systematic-debugging`](../../.agents/skills/systematic-debugging/SKILL.md) on a real
 defect and the run was worth having: it named a cause, and the procedure demonstrably changed the
 answer, killing a wrong cause that reading the code alone had produced.
 
@@ -51,7 +51,7 @@ reporting that the procedure worked is the weakest possible evidence.
   have never been exercised. Say which fired, which did not come up, and which got in the way. A
   correction that never fires on a second run is a correction written for a single incident.
 - **Then the draft decision.** Promote means removing `metadata: status: draft`, choosing the
-  profiles, and giving `docs/CATALOG.md` a row, which is [`chore-0079`](done/chore-0079-the-catalog-has-no-slot-for-a-skill-that-is-built-but-not-blessed.md)'s
+  profiles, and giving `docs/CATALOG.md` a row, which is [`chore-0079`](chore-0079-the-catalog-has-no-slot-for-a-skill-that-is-built-but-not-blessed.md)'s
   question. Keeping it a draft again means naming what the second run showed and filing the next
   task, and at that point the skill's design rather than its wording is the thing to look at.
 
@@ -59,7 +59,7 @@ reporting that the procedure worked is the weakest possible evidence.
 
 - **Fixing whatever the run diagnoses.** The contract refuses repair and this inherits it, for the
   same reason `feat-0062` did: a run that ends in a diff has measured the diff and not the procedure.
-- Widening the contract. [`chore-0080`](chore-0080-the-diagnosis-record-has-nowhere-to-put-a-defect-found-on-the-way.md)
+- Widening the contract. [`chore-0080`](../chore-0080-the-diagnosis-record-has-nowhere-to-put-a-defect-found-on-the-way.md)
   holds the one contract question this run raised, and it is a separate decision.
 - The observatory defect `feat-0062` diagnosed. It is a real bug with a named cause and a corrected
   record, and it wants its own task rather than being folded in here.
@@ -78,6 +78,11 @@ running session is not given, so the recorded cause becomes an answer key the ch
 that did not write the skill, over a defect that session did not choose, which survives a check by an
 agent that produced neither. Anything less leaves the skill where it is now, which is one
 self-observed run.
+
+## Decisions
+
+- 2026-12-07, round 6: the run cleared the bar. The defect was chosen by the round 6 orchestrator; a worktree child that did not write the skill ran it ([record](../../docs/reviews/2026-12-07-dogfood/systematic-debugging-run-2.md), `root_cause_found`), and a separate checker confirmed it with its own reproduction ([check](../../docs/reviews/2026-12-07-dogfood/systematic-debugging-run-2-check.md)). Corrections: four fired, one not applicable (knob before rate), one minor obstacle. The maintainer decided to promote after two wording fixes, which is `feat-0128`; the guard defect itself is `bug-0066`.
+- **A premise that turned out partly false**: the strongest target was "a defect nobody has diagnosed"; this one's symptom and trigger were already recorded in `ROADMAP.md` and the round 2 retro, so the run tested the skill's discipline more than its search.
 
 ## Risks and rollback
 
