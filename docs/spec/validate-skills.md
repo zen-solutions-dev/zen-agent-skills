@@ -106,8 +106,8 @@ step that ends on no "Done when" line, the convention `writing-for-agents.md`'s 
 `chore-0096` measured by hand without wiring into any gate (retro proposal `R-005`). A warning and not
 an error, so a step written without a criterion is flagged at the commit that adds it without
 refusing the rest of the tree. `status` is left reading `approved` for the reason given above.
-(Superseded in part by the amendment of 2026-12-06, re-approved 2026-12-07: since `chore-0116` the
-step is an error, beside `DONE_WHEN_EXCEPTIONS`.)
+(Superseded in part by the amendment of 2026-12-06, re-approved by Hans Havlik on 2026-12-07 in the round 6 decision round:
+since `chore-0116` the step is an error, beside `DONE_WHEN_EXCEPTIONS`.)
 
 **Amended 2026-11-23 (`feat-0079`) under the 2026-11 overhaul plan the maintainer approved that day.
 Pending the maintainer's approval of this amendment itself.** S-027 adds the `invocation` field under
@@ -153,7 +153,7 @@ validator is the kit-level lint that enforces that bar.
 2. Warn without failing when a skill is well-formed but below a soft quality bar, except for three
    bars that fail, each beside an exception list that only shrinks: a workflow step with no "Done
    when" line (S-028), a draft with no `metadata.drafted` (S-032), and a body past 250 lines with
-   no reason (S-033). (Amended 2026-12-06, re-approved 2026-12-07.)
+   no reason (S-033). (Amended 2026-12-06, re-approved by Hans Havlik on 2026-12-07 in the round 6 decision round.)
 3. Report a summary of how many skills were checked and the error and warning counts.
 4. Fail when a skill's cross-references are broken, or when they would break once the skill is
    distributed away from this repository.
@@ -234,8 +234,9 @@ validator is the kit-level lint that enforces that bar.
 - **When** the validator runs
 - **Then** it records a warning and (absent other errors) exits zero.
 - **And** a body past 250 lines that gives no reason is S-033's error as well, whatever its length.
-  (Amended 2026-12-06, re-approved 2026-12-07: the scenario read "oversized body warns but does not
-  fail", which a body past 250 lines with no reason no longer does.)
+  (Amended 2026-12-06, re-approved by Hans Havlik on 2026-12-07 in the round 6 decision round: the scenario
+  read "oversized body warns but does not fail", which a body past 250 lines with no reason no
+  longer does.)
 
 ### Scenario S-007: all skills valid
 
@@ -606,8 +607,8 @@ validator is the kit-level lint that enforces that bar.
   the check, records no error for this rule; an entry naming a skill in the tree that the rule does
   not find records an error saying the entry excuses nothing and must be deleted, so the list only
   shrinks; and an entry naming a skill the tree does not hold is neither applied nor reported.
-  (Amended 2026-12-06, re-approved 2026-12-07: the scenario warned, and the exit code was unaffected,
-  until `chore-0116`.)
+  (Amended 2026-12-06, re-approved by Hans Havlik on 2026-12-07 in the round 6 decision round: the scenario
+  warned, and the exit code was unaffected, until `chore-0116`.)
 
 ### Scenario S-029: a "Composed by" claim names composers that link the skill
 
@@ -646,7 +647,7 @@ Added 2026-11-25 by `feat-0103`.
   restarts the 90 days), else `metadata.drafted` (YYYY-MM-DD), else the date of the first git commit
   adding its `SKILL.md`. A draft reaches that last fallback only when it has no `metadata.drafted`,
   which since `chore-0116` is itself S-032's error unless the draft is on `DRAFTED_EXCEPTIONS`
-  (amended 2026-12-06, re-approved 2026-12-07)
+  (amended 2026-12-06, re-approved by Hans Havlik on 2026-12-07 in the round 6 decision round)
 - **When** the drafted date is more than 90 days before today, and no file under the repository's
   `docs/reviews/` whose path there contains `dogfood` names the skill (by its name as a
   whole word, or as `<name>/SKILL.md`, the wording of section 7 of `AGENTS.md`)

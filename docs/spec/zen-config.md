@@ -73,8 +73,8 @@ rule `A8` (review S11). **For re-approval with the amendments above.**
 **Amended 2026-12-06 by round 5's fix round, re-approved by Hans Havlik on 2026-12-07 in the round 6
 decision round** (the Readers row for `sitrep`, and S-022 as below). `sitrep` (a draft) became a reader of `base_branch` with `feat-0111` on 2026-11-30, and
 this contract did not list it; the Readers table gains its row. `base_branch: none` means the
-repository has no integration branch. A value that names no branch is reported and the integration
-branch is then discovered: that is `sitrep`'s own reading, not this contract's "treated as absent",
+repository has no base branch. A value that names no branch is reported and the base branch is then
+discovered: that is `sitrep`'s own reading, not this contract's "treated as absent",
 which covers a value outside a closed set or a missing path, neither of which `base_branch` has.
 `sitrep` keeps its own copy of the block parser, because an installed skill cannot import a
 repository's `validate.py`; since this amendment a test in this repository holds the two copies to

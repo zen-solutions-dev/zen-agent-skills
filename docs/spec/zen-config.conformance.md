@@ -221,8 +221,10 @@ wrote none of the readers or step 6 (`A7`), and taken off `DOUBLE_QUOTED_EXCEPTI
 `scripts/check-citations.py`, where they had waited since `chore-0118`. S-039 is now Conformed (D5
 closed it). S-022 stays Conformed, on the maintainer's ruling of 2026-12-07 that "use none of it"
 meets "discovers the facts it needs". S-014 stays Diverged for a new cause: D4 closed the discovery
-half, but `domain-language` no longer says when a fact came from discovery. The coverage proof's
-count as audited on 2026-11-24 therefore reads 60 Conformed, 8 Diverged, 2 Not-built; no other row
+half, but `domain-language` no longer says when a fact came from discovery. Counted over the
+Matrix's Status column at this audit, its 70 rows read 61 Conformed, 7 Diverged, 2 Not-built: the
+coverage proof's 59, 9 and 2 as audited on 2026-11-24, less S-006 (re-derived Conformed by the
+implementer in `feat-0091`) and S-039 (here). The coverage proof is left as audited; no other row
 was re-derived.
 
 ## Amended by feat-0101, 2026-11-25, by the implementer, not re-audited

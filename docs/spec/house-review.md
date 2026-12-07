@@ -357,7 +357,8 @@ only the diff it was given, or hardcode a severity scheme, and nothing would obj
   reads every change the fix round disclosed beyond those findings the same way, reports a change
   the diff shows that the round did not disclose as a finding, and stops: it does not run a new full
   review, and it hands every finding still open to a person rather than starting another round.
-  (Amended 2026-12-06, pending re-approval: it read the fix range only for a blocker the fix
+  (Amended 2026-12-06, re-approved by Hans Havlik on 2026-12-07 in the round 6 decision round;
+  the digest is the maintainer's to record: it read the fix range only for a blocker the fix
   introduced.)
 
 ### Scenario S-026: the spec axis quotes and checks every guard of the contract
