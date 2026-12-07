@@ -69,9 +69,10 @@ is neither. Reporting it and discovering the integration branch is this contract
 the `zen-config` contract's Readers table now lists `sitrep` with it. No scenario's obligation
 changes. The digest is the maintainer's to record.
 
-**Amended 2026-12-07 by `chore-0126`**, on the maintainer's decision in the round 6 decision round,
-re-approved with the amendments above: the branch the board compares against is named the **base
-branch**, in the figure, the notices `no base branch`, `no base branch: docs/agents/zen.md sets
+**Amended 2026-12-07 by `chore-0126`**, on the maintainer's decision, in the round 6 decision
+round on 2026-12-07, to rename the branch the board compares against; this text carrying the
+rename is pending the author's re-approval. That branch is named the **base branch**, in the
+figure, the notices `no base branch`, `no base branch: docs/agents/zen.md sets
 base_branch: none` and `base branch not found: <ref>`, the scenarios and the surface below. The
 glossary keeps "integration branch" for the branch an orchestrator lands children on, which is a
 different thing. The `.sitrep.json` key `integration_branch` and `build_board()`'s `integration`

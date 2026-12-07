@@ -79,7 +79,7 @@ The 2026-11 overhaul before it, compared against Matt Pocock's skills and writte
 - **A router.** `zen` says which skill fits where you are.
 - **Lighter to carry.** Skills are slimmed, orchestrators a person starts by name no longer spend the agent's description budget, and any skill installs alone with `--skills`.
 
-Six of the new skills, `grill`, `domain-language`, `tdd`, `retro`, `improve-architecture` and `zen`, were promoted from drafts once each had been used on real work and refined from it; `systematic-debugging` stays a draft until its second run, and this round's `orchestrate` and `research` were promoted on 2026-11-27, once each had been refined from real use. See [no skill ships cold](#no-skill-ships-cold). The full list, with status, is in [`docs/CATALOG.md`](docs/CATALOG.md).
+Six of the new skills, `grill`, `domain-language`, `tdd`, `retro`, `improve-architecture` and `zen`, were promoted from drafts once each had been used on real work and refined from it; `systematic-debugging` was promoted on 2026-12-07 after its second, checked run (`feat-0128`), and this round's `orchestrate` and `research` were promoted on 2026-11-27, once each had been refined from real use. See [no skill ships cold](#no-skill-ships-cold). The full list, with status, is in [`docs/CATALOG.md`](docs/CATALOG.md).
 
 ## Why it exists
 
