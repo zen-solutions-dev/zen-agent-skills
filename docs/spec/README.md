@@ -165,7 +165,7 @@ something else today.
 | [`house-review`](house-review.md) | approved | 24 | [conformance](house-review.conformance.md), [verification](house-review.verification.md) |
 | [`install`](install.md) | approved | 29 | [conformance](install.conformance.md), [characterization](install.characterization.md) |
 | [`orchestrate`](orchestrate.md) | approved | 34 | [conformance](orchestrate.conformance.md) (34 of 34 built; two clauses of S-018 not built) |
-| [`sitrep`](sitrep.md) | approved | 40 | [conformance](sitrep.conformance.md) (28 of 40 built), [readiness](sitrep.readiness.md) (implementable) |
+| [`sitrep`](sitrep.md) | approved | 40 | [conformance](sitrep.conformance.md) (37 of 49 conformed), [readiness](sitrep.readiness.md) (implementable) |
 | [`spec-author`](spec-author.md) | approved | 11, one retired | [conformance](spec-author.conformance.md) |
 | [`systematic-debugging`](systematic-debugging.md) | approved | 22 | [conformance](systematic-debugging.conformance.md) (22 of 22), [verification](systematic-debugging.verification.md) |
 | [`test-author`](test-author.md) | approved | 5 | [conformance](test-author.conformance.md) |
