@@ -2,7 +2,7 @@
 id: feat-0128
 title: Tighten systematic-debugging's trial-versus-repair wording and add a sibling-symptoms check, then promote it
 type: feat
-status: open
+status: done
 priority: P2
 parent: "ROADMAP Campaign C #5 systematic-debugging"
 depends_on: [feat-0063]
@@ -25,7 +25,7 @@ created: 2026-12-07
 
 ## Problem
 
-`systematic-debugging` has now run twice, the second time (`feat-0063`, 2026-12-07) by a session that did not write it, on a defect it did not choose, with the diagnosis confirmed by a third agent ([run](../docs/reviews/2026-12-07-dogfood/systematic-debugging-run-2.md), [check](../docs/reviews/2026-12-07-dogfood/systematic-debugging-run-2-check.md)). The check judged two things worth changing before it ships: step 5's sufficient-condition trial is, in a copy, the fix itself, and the skill does not say where a trial ends and the repair step 8 forbids begins; and nothing in the procedure asks whether the confirmed cause produces other symptoms, which is how the check found four more leaks the run's regression observable missed. The maintainer decided on 2026-12-07: fix the wording first, then promote.
+`systematic-debugging` has now run twice, the second time (`feat-0063`, 2026-12-07) by a session that did not write it, on a defect it did not choose, with the diagnosis confirmed by a third agent ([run](../../docs/reviews/2026-12-07-dogfood/systematic-debugging-run-2.md), [check](../../docs/reviews/2026-12-07-dogfood/systematic-debugging-run-2-check.md)). The check judged two things worth changing before it ships: step 5's sufficient-condition trial is, in a copy, the fix itself, and the skill does not say where a trial ends and the repair step 8 forbids begins; and nothing in the procedure asks whether the confirmed cause produces other symptoms, which is how the check found four more leaks the run's regression observable missed. The maintainer decided on 2026-12-07: fix the wording first, then promote.
 
 ## Scope
 
@@ -40,6 +40,11 @@ created: 2026-12-07
 ## Implementation notes
 
 Test seam: the existing validators and `install.py --dry-run`, as `feat-0116` used them; the skill change is prose, conformed by citation in the matrix. Write files with `newline='\n'`.
+
+## Decisions
+
+- Profiles: `spine` and `all`, not `core`: the router's bug chain is this skill then `tdd`, and its record feeds `new-quest`, the intake of the delivery loop.
+- **A premise that turned out false**: `README.md` needed no change; no gate checks a skill list there.
 
 ## Risks and rollback
 
