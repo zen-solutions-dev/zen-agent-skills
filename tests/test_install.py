@@ -541,8 +541,8 @@ EXPECTED_PROFILE_MEMBERSHIP = {
     "spine": {"doc-author", "doc-revise", "doc-sync", "domain-language", "fix-batch",
               "grill", "house-review", "init-worktracking", "new-quest", "pr-describe",
               "project-bootstrap", "reconcile-worktrees", "spec-author",
-              "spec-conformance", "spec-plan-readiness", "spec-quality", "tdd",
-              "test-author", "test-quality", "verifier-agent"},
+              "spec-conformance", "spec-plan-readiness", "spec-quality",
+              "systematic-debugging", "tdd", "test-author", "test-quality", "verifier-agent"},
 }
 
 

@@ -1,10 +1,11 @@
 #!/usr/bin/env python3
 """Tests for the `systematic-debugging` skill (`feat-0061`).
 
-One test per scenario in `docs/spec/systematic-debugging.md`, S-001 through S-016, each named
+One test per scenario in `docs/spec/systematic-debugging.md`, S-001 through S-022, each named
 so the scenario it proves is identifiable. S-014 and S-015 arrived from `chore-0078`, which
 settled the contract's first Open Question on 2026-08-29; S-016, the red command required
-before any hypothesis, arrived from `feat-0077` on 2026-11-23.
+before any hypothesis, arrived from `feat-0077` on 2026-11-23; S-017 to S-020 from `feat-0107`
+on 2026-11-25; and S-021 and S-022 from `feat-0128` on 2026-12-07.
 
 **These are structural assertions over the skill's prose, and that is a real bound rather than
 an oversight.** A skill body is instructions to a model, so a test can assert an instruction is
@@ -775,46 +776,53 @@ class TestWhatTheDogfoodAdded(SkillTestCase):
             "the rule names no criterion, so it restates the problem rather than answering it")
 
 
-class TestTheSkillIsADraftAndNoProfilePlacesIt(SkillTestCase):
-    """The consequential risk `feat-0061` names. A skill that is not excluded is placed into
-    user-scope discovery and starts triggering in unrelated sessions before it has been used
-    once. Proven against the real installer rather than by reading the frontmatter."""
+class TestTheSkillIsShippedAndPlacedInItsProfiles(SkillTestCase):
+    """Promoted by `feat-0128` on 2026-12-07, after its second run and an independent check
+    (`docs/reviews/2026-12-07-dogfood/`). This class replaces the draft exclusion `feat-0061`
+    asserted: the consequential risk is now the opposite one, a skill the maintainer promoted
+    that no profile places. Proven against the real installer rather than by reading the
+    frontmatter."""
 
-    def test_the_draft_marker_is_in_the_block_form_the_installer_parses(self):
-        self.assertRegex(self.body, r"(?m)^metadata:\n\s+status\s*:\s*draft\s*$",
-                         "the draft marker is absent or not in the block form install.py "
-                         "parses, so the skill would ship")
-
-    def test_no_profile_places_it_including_all(self):
+    def run_dry(self, profile: str) -> str:
         with tempfile.TemporaryDirectory() as tmp:
             home = Path(tmp) / "install-home"
             # Captured rather than left to print: a dry run over every skill times two tools
             # buries the suite's own output, and the summary is what this asserts on anyway.
             stdout, sys.stdout = sys.stdout, io.StringIO()
             try:
-                placed = install.main(["--dry-run", "--profile", "all", "--home", str(home)])
+                placed = install.main(["--dry-run", "--profile", profile, "--home", str(home)])
                 output = sys.stdout.getvalue()
             finally:
                 sys.stdout.close()
                 sys.stdout = stdout
-
         self.assertEqual(placed, 0)
-        self.assertIn("systematic-debugging", [d.name for d in install.discover_skills()],
-                      "the skill is not discoverable at all, so its exclusion proves nothing")
-        self.assertRegex(
-            output, r"excluded from every profile, including 'all':[^\n]*systematic-debugging",
-            "the installer did not exclude the draft skill")
-        self.assertNotIn("copied    claude   systematic-debugging", output,
-                         "the draft skill was placed into a discovery location")
+        return output
 
-    def test_the_draft_is_absent_from_the_shipped_set_the_budget_is_measured_over(self):
+    def test_the_draft_marker_is_gone_from_the_frontmatter(self):
+        frontmatter = self.body.split("\n---", 1)[0]
+        self.assertNotRegex(frontmatter, r"(?m)^\s+status\s*:\s*draft\s*$",
+                            "the skill still carries the draft marker, so no profile places it")
+        self.assertNotRegex(frontmatter, r"(?m)^\s+(drafted|extended)\s*:",
+                            "a draft's dating survived the promotion")
+
+    def test_spine_and_all_place_it_and_core_does_not(self):
+        for profile, expected in (("spine", True), ("all", True), ("core", False)):
+            with self.subTest(profile=profile):
+                output = self.run_dry(profile)
+                self.assertNotRegex(
+                    output, r"excluded from every profile, including 'all':[^\n]*systematic-debugging",
+                    "the installer still holds the skill back as a draft")
+                placed = re.search(r"(?m)^\[dry-run\] \S+\s+claude\s+systematic-debugging\s", output)
+                self.assertEqual(bool(placed), expected,
+                                 f"profile {profile!r} does not place the skill as decided")
+
+    def test_it_is_in_the_shipped_set_the_budget_is_measured_over(self):
         """`feat-0060` recorded that the description budget is printed over the shipped set
-        rather than the discovered set. A draft must therefore contribute nothing to it."""
+        rather than the discovered set. A shipped skill must therefore count in it."""
         shipped, drafts = install.partition_drafts(install.discover_skills())
-        self.assertIn("systematic-debugging", {d.name for d in drafts})
-        self.assertNotIn("systematic-debugging", {d.name for d in shipped},
-                         "the draft is in the shipped set, so it is inside every profile's "
-                         "description budget and in front of adopters")
+        self.assertIn("systematic-debugging", {d.name for d in shipped})
+        self.assertNotIn("systematic-debugging", {d.name for d in drafts},
+                         "the skill is still in the draft set, so no adopter receives it")
 
 
 class TestTheFoldInIsAttributed(SkillTestCase):
@@ -966,6 +974,36 @@ class TestTheE6Amendment(SkillTestCase):
         step = section(self.body, "### 2. Build a red command before you explain")
         self.assertContains(step, "run by `git bisect run` **in a separate clone or worktree**",
                             "bisect would check other commits out in the tracked tree")
+
+
+class TestTheSecondRunAmendment(SkillTestCase):
+    """S-021 and S-022, added by `feat-0128` on 2026-12-07 from the second run's independent
+    check (pending the author's re-approval). Structural, with the same bound as every scenario
+    test above."""
+
+    def test_s021_a_trial_whose_change_is_the_fix_is_recorded_as_a_trial(self):
+        step = section(self.body, "### 8. Return the record, and do not repair")
+        self.assertContains(step, "**A trial is not a repair, even when its change is the fix**",
+                            "nothing draws the line between step 5's trial and step 8's repair")
+        self.assertContains(step, "a step 5 trial is recorded as the one thing varied and what was "
+                                  "observed, and the record carries no patch",
+                            "a trial's change may be handed over as the fix")
+
+    def test_s022_a_confirmed_cause_lists_its_candidate_sibling_symptoms(self):
+        step = section(self.body, "### 8. Return the record, and do not repair")
+        for phrase, why in (
+            ("**Once a cause is confirmed, ask what else it breaks.**",
+             "nothing asks whether the cause produces other symptoms"),
+            ("list them in `regression_observable` as candidate symptoms, each marked as observed "
+             "with the red command or only predicted",
+             "the siblings have no place in the record, or an untried one reads as observed"),
+            ("List them; do not fix them, and do not count them toward the bound.",
+             "listing a sibling could become fixing it, or exhaust the bound"),
+            ("`regression_observable` lists its candidate sibling symptoms or says none was found",
+             "step 8's completion condition does not require the list"),
+        ):
+            with self.subTest(phrase=phrase[:40]):
+                self.assertContains(step, phrase, why)
 
 
 HITL = REPO_ROOT / ".agents" / "skills" / "systematic-debugging" / "scripts" / "hitl_loop.py"

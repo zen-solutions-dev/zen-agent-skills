@@ -156,7 +156,7 @@ PROFILE_SEEDS = {
     "spine": ["spec-author", "spec-plan-readiness", "new-quest", "fix-batch", "test-author",
               "spec-conformance", "verifier-agent", "reconcile-worktrees", "doc-sync",
               "pr-describe", "project-bootstrap", "init-worktracking", "house-review",
-              "doc-author"],
+              "doc-author", "systematic-debugging"],
     "all": None,  # everything discovered
 }
 DEFAULT_PROFILE = "spine"
