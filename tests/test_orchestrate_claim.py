@@ -1,6 +1,7 @@
 """Acceptance tests for the orchestrator claim script (feat-0127).
 
-Derived from `docs/spec/orchestrate.md`, scenarios S-001 to S-033. Each test names the scenario it
+Derived from `docs/spec/orchestrate.md`, scenarios S-001 to S-034, with S-024, S-032 and S-034 as
+the 2026-12-07 amendment notes there state them. Each test names the scenario it
 proves in its name and docstring; a scenario no local stand-in can reach is listed as not built in
 `docs/spec/orchestrate.conformance.md`, with the reason, never here.
 
@@ -179,6 +180,40 @@ class Sandbox:
 
     def claim_json(self, branch=BRANCH):
         return json.loads(self.git(self.bare, "cat-file", "blob", f"refs/heads/{branch}:claim.json"))
+
+    def ssh_server(self, actions):
+        """A stand-in server for `SSH_ORIGIN`, reached through an ssh command the person set.
+
+        It serves the bare origin and moves refs between connections, which no hook on either
+        side can time: `actions` maps a connection's number, counted from 1, to the ref moves
+        made once that connection has closed, each `["set", ref, sha]` or `["delete", ref]`.
+        Returns the environment that reaches it and the file that counts its connections.
+        """
+        state = self.dir / "server-state.json"
+        write_text(state, json.dumps({"count": 0, "actions": actions}))
+        server = self.dir / "server.py"
+        write_text(server, (
+            "import json, subprocess, sys\n"
+            "state_path, bare = sys.argv[1:3]\n"
+            "service = sys.argv[-1].split(' ', 1)[0]\n"
+            "state = json.load(open(state_path))\n"
+            "state['count'] += 1\n"
+            "json.dump(state, open(state_path, 'w'))\n"
+            "code = subprocess.call(['git', service[len('git-'):], bare])\n"
+            "for action in state['actions'].get(str(state['count']), []):\n"
+            "    if action[0] == 'set':\n"
+            "        subprocess.call(['git', '--git-dir', bare, 'update-ref', action[1], action[2]])\n"
+            "    elif action[0] == 'delete':\n"
+            "        subprocess.call(['git', '--git-dir', bare, 'update-ref', '-d', action[1]])\n"
+            "sys.exit(code)\n"))
+        quoted = " ".join(f"'{part}'" for part in (
+            Path(sys.executable).as_posix(), server.as_posix(), state.as_posix(),
+            self.bare.as_posix()))
+        return dict(self.env, GIT_SSH_COMMAND=quoted, GIT_SSH_VARIANT="simple"), state
+
+
+SSH_ORIGIN = "ssh://claim-test.invalid/origin.git"
+REF = f"refs/heads/{BRANCH}"
 
 
 def iso(delta_seconds=0):
@@ -370,6 +405,27 @@ class ReleaseTests(unittest.TestCase):
         c2 = box.tip()
         self.assertTrue(c2 and c2 != c1, rival_out)
         self.assertEqual(box.claim_json()["session"], "s-3")
+        self.assertEqual(code, 1, out + err)
+        ClaimTests.assert_claim_shown(self, out, c2, "refused", session="s-3")
+
+    def test_s028_the_lease_refuses_a_branch_moved_before_the_push_reads_it(self):
+        """S-028, the lease itself: the branch moves to c2 after `release` has read c1 and
+        before its push connects, so the push sees c2. Only the lease on c1 stops the deletion
+        of c2 there; a plain forced deletion would remove the fresh claim.
+
+        The test above times its rival from `pre-push`, after git has read the remote for the
+        push, where the server's own check of the old value refuses even an unleased deletion.
+        """
+        box = Sandbox(self)
+        c2 = box.well_formed(session="s-3", round="7", remote=SSH_ORIGIN)
+        c1 = box.well_formed(session="s-1", remote=SSH_ORIGIN)
+        self.assertNotEqual(c1, c2)
+        # Connection 1 is `release`'s ls-remote, 2 its fetch of c1, 3 its push.
+        env, state = box.ssh_server({"2": [["set", REF, c2]]})
+        work = box.checkout(origin=SSH_ORIGIN)
+        code, out, err = box.run(work, "release", "--commit", c1, env=env)
+        self.assertGreaterEqual(json.loads(state.read_text())["count"], 3, out + err)
+        self.assertEqual(box.tip(), c2, out + err)
         self.assertEqual(code, 1, out + err)
         ClaimTests.assert_claim_shown(self, out, c2, "refused", session="s-3")
 
@@ -722,6 +778,43 @@ class ReleaseCommandTests(unittest.TestCase):
         self.assertEqual(got[1], "release (PowerShell): & '/usr/bin/python3' '/opt/claim.py' "
                                  "-C '/home/o''neil/kit' release --commit c1")
 
+    def test_s032_curly_single_quotes_are_doubled_for_powershell(self):
+        """S-032 as amended: PowerShell reads U+2018, U+2019, U+201A and U+201B as single
+        quotes, so the PowerShell line doubles each; the POSIX line leaves them alone."""
+        for char in ("‘", "’", "‚", "‛"):
+            with self.subTest(char=f"U+{ord(char):04X}"):
+                got = claim_module.release_commands("/usr/bin/python3", "/opt/claim.py",
+                                                    f"/home/o{char}neil/kit", "c1")
+                self.assertEqual(got[0], f"release: '/usr/bin/python3' '/opt/claim.py' "
+                                         f"-C '/home/o{char}neil/kit' release --commit c1")
+                self.assertEqual(got[1], f"release (PowerShell): & '/usr/bin/python3' "
+                                         f"'/opt/claim.py' -C '/home/o{char}{char}neil/kit' "
+                                         f"release --commit c1")
+
+    def test_s032_a_curly_apostrophe_in_a_path_runs_in_powershell(self):
+        """S-032 as amended, end to end: a script and a checkout under paths holding U+2019,
+        the printed PowerShell line run by PowerShell, releases."""
+        shell = shutil.which("pwsh") or (shutil.which("powershell") if os.name == "nt" else None)
+        if shell is None:
+            self.skipTest("no PowerShell on this machine to run the PowerShell line through")
+        box = Sandbox(self)
+        tools = box.dir / "o’neil tools"
+        tools.mkdir(parents=True)
+        script = tools / "claim.py"
+        shutil.copyfile(SCRIPT, script)
+        work = box.checkout("my’kit")
+        box.well_formed()
+        code, out, err = box.run(work, "status", script=script)
+        self.assertEqual(code, 1, out + err)
+        line = labelled(out)["release (PowerShell)"]
+        proc = subprocess.run([shell, "-NoProfile", "-NonInteractive", "-Command",
+                               line + "; exit $LASTEXITCODE"], cwd=box.dir, env=box.env,
+                              capture_output=True, stdin=subprocess.DEVNULL, timeout=120)
+        shell_out = proc.stdout.decode("utf-8", "replace").replace("\r\n", "\n")
+        self.assertEqual(proc.returncode, 0, shell_out + proc.stderr.decode("utf-8", "replace"))
+        self.assertEqual(lines(shell_out)[0], "released")
+        self.assertEqual(box.tip(), "")
+
     def test_s032_printed_lines_run_from_paths_with_spaces_and_quotes(self):
         """S-032 end to end: a script and a checkout under paths with a space and a quote, the
         printed line pasted into its shell, releases."""
@@ -817,6 +910,43 @@ class RemoteTests(unittest.TestCase):
                               stdin=subprocess.DEVNULL, timeout=120)
         self.assertEqual(proc.returncode, 0, proc.stderr)
         self.assertEqual(box.tip(), "", "the printed deletion acts on the -C repository's origin")
+
+    def test_s034_a_push_url_other_than_the_fetch_url_cannot_tell(self):
+        """S-034: `origin` pushes to another repository than it fetches from, and the claim is
+        in the push repository: every command says `cannot tell`, naming both cleaned URLs,
+        exits 2, and never says `no orchestrator claim`."""
+        box = Sandbox(self)
+        push_bare = box.dir / "push.git"
+        box.git(box.dir, "init", "-q", "--bare", str(push_bare))
+        code, out, _ = box.run(box.checkout("taker", origin=str(push_bare)), "claim",
+                               "--session", "s-1", "--round", "6", "--integration-branch", "zen/x")
+        self.assertEqual(code, 0, out)
+        held = box.git(push_bare, "rev-parse", REF)
+        work = box.checkout()
+        box.git(work, "config", "remote.origin.pushurl", str(push_bare))
+        for args in ALL_COMMANDS:
+            with self.subTest(command=args[0]):
+                code, out, err = box.run(work, *args)
+                self.assertEqual(code, 2, out + err)
+                self.assertEqual(lines(out)[0], "cannot tell whether an orchestrator claim is held")
+                self.assertNotIn("no orchestrator claim", out)
+                self.assertIn(f"fetch URL: {box.bare}", lines(out))
+                self.assertIn(f"push URL: {push_bare}", lines(out))
+                self.assertIn(f"branch: {BRANCH} (integration_prefix in docs/agents/zen.md)",
+                              lines(out))
+                self.assertEqual(box.tip(), "")
+                self.assertEqual(box.git(push_bare, "rev-parse", REF), held)
+
+    def test_s034_the_urls_are_named_cleaned(self):
+        """S-034: a push URL carrying a credential is named cleaned, before anything is read."""
+        box = Sandbox(self)
+        work = box.checkout()
+        box.git(work, "config", "remote.origin.pushurl",
+                "https://ada:tok123@claim-test.invalid/acme/kit.git?ref=x")
+        code, out, err = box.run(work, "status")
+        self.assertEqual(code, 2, out + err)
+        self.assertIn("push URL: https://claim-test.invalid/acme/kit.git", lines(out))
+        self.assertNotIn("tok123", out + err)
 
     def test_s013_the_remote_refuses_the_deletion(self):
         """S-013: `could not release` with git's refusal text, exit 2, the branch still there,
@@ -941,35 +1071,14 @@ class RefusedPushTests(unittest.TestCase):
         """S-024: the branch was there when the push arrived and gone when `claim` re-read:
         `could not claim` with git's text, exit 2, and `claim` may be run again.
 
-        A stand-in server, reached through an ssh command the person set, serves the bare
-        origin and moves the branch between connections: it appears after `claim`'s first read
-        and is deleted after its refused push, which no hook on either side can time.
+        The stand-in ssh server moves the branch between connections: it appears after
+        `claim`'s first read and is deleted after its refused push.
         """
         box = Sandbox(self)
         rival = box.well_formed(session="s-1")
-        box.git(box.bare, "update-ref", "-d", f"refs/heads/{BRANCH}")
-        state = box.dir / "server-state.json"
-        write_text(state, json.dumps({"count": 0, "actions": {"1": "create", "2": "delete"}}))
-        server = box.dir / "server.py"
-        write_text(server, (
-            "import json, subprocess, sys\n"
-            "state_path, bare, commit, ref = sys.argv[1:5]\n"
-            "service = sys.argv[-1].split(' ', 1)[0]\n"
-            "state = json.load(open(state_path))\n"
-            "state['count'] += 1\n"
-            "json.dump(state, open(state_path, 'w'))\n"
-            "code = subprocess.call(['git', service[len('git-'):], bare])\n"
-            "action = state['actions'].get(str(state['count']))\n"
-            "if action == 'create':\n"
-            "    subprocess.call(['git', '--git-dir', bare, 'update-ref', ref, commit])\n"
-            "elif action == 'delete':\n"
-            "    subprocess.call(['git', '--git-dir', bare, 'update-ref', '-d', ref])\n"
-            "sys.exit(code)\n"))
-        quoted = " ".join(f"'{part}'" for part in (
-            Path(sys.executable).as_posix(), server.as_posix(), state.as_posix(),
-            box.bare.as_posix(), rival, f"refs/heads/{BRANCH}"))
-        work = box.checkout(origin="ssh://claim-test.invalid/origin.git")
-        env = dict(box.env, GIT_SSH_COMMAND=quoted, GIT_SSH_VARIANT="simple")
+        box.git(box.bare, "update-ref", "-d", REF)
+        env, state = box.ssh_server({"1": [["set", REF, rival]], "2": [["delete", REF]]})
+        work = box.checkout(origin=SSH_ORIGIN)
         code, out, err = box.run(work, "claim", "--session", "s-2", "--round", "6",
                                  "--integration-branch", "zen/kit-r6", env=env)
         self.assertEqual(json.loads(state.read_text())["count"], 3, out + err)
@@ -978,6 +1087,24 @@ class RefusedPushTests(unittest.TestCase):
         self.assertIn("git: ", out)
         self.assertIn("may be run again", out)
         self.assertNotIn("ask the person", out)
+        self.assertEqual(box.tip(), "")
+
+    def test_s024_a_push_refused_by_the_checkouts_own_hook(self):
+        """S-024: the checkout's own `pre-push` hook refuses the claim push. The output says the
+        push was refused, never that `origin` refused it, and git's text says where."""
+        box = Sandbox(self)
+        work = box.checkout()
+        hooks = box.dir / "local-hooks"
+        write_text(hooks / "pre-push", "#!/bin/sh\necho 'local policy: no pushes today' >&2\nexit 1\n")
+        os.chmod(hooks / "pre-push", 0o755)
+        box.git(work, "config", "core.hooksPath", hooks.as_posix())
+        code, out, err = box.run(work, "claim", "--session", "s-1", "--round", "6",
+                                 "--integration-branch", "zen/kit-r6")
+        self.assertEqual(code, 2, out + err)
+        self.assertEqual(lines(out)[0], "could not claim")
+        self.assertIn("reason: the push was refused", out)
+        self.assertNotIn("origin refused", out)
+        self.assertIn("git: local policy: no pushes today", out)
         self.assertEqual(box.tip(), "")
 
     def test_s033_the_claim_commit_is_never_signed(self):
@@ -1045,6 +1172,9 @@ class GitCannotAnswerTests(unittest.TestCase):
                 self.assertNotIn("nothing released", out)
                 if words:
                     self.assertIn(words, out)
+                # The branch is known before origin is read, and every command prints it.
+                self.assertIn(f"branch: {BRANCH} (integration_prefix in docs/agents/zen.md)",
+                              lines(out))
                 self.assertEqual(box.tip(), "")
 
     def test_s018_origin_cannot_be_reached(self):
@@ -1058,7 +1188,7 @@ class GitCannotAnswerTests(unittest.TestCase):
         box = Sandbox(self)
         work = box.checkout()
         box.git(work, "remote", "remove", "origin")
-        self.assert_cannot_tell(box, work)
+        self.assert_cannot_tell(box, work, words="reason: no origin remote")
 
     def test_s018_a_credential_git_could_only_get_by_prompting(self):
         """S-018: an origin answering 401: git fails at once instead of prompting."""
