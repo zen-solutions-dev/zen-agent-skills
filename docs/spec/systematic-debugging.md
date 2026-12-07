@@ -53,6 +53,21 @@ separate clone or worktree is already what `S-014` requires. The three verdicts,
 and their presence conditions, the four inputs and the bound are unchanged, and `S-001` to `S-015`
 are untouched. Adapted from Matt Pocock's `diagnosing-bugs`, recorded in the skill's provenance.
 
+**Amended 2026-12-07 (`feat-0128`, the maintainer's decision of 2026-12-07 to fix the wording and
+then promote) from the skill's second run and its independent check
+(`docs/reviews/2026-12-07-dogfood/`): `S-021` and `S-022` are new, and the Proposed Surface's
+`regression_observable` content gains the candidate sibling symptoms.** This amendment is **pending
+the author's re-approval**, and `status` is left reading `approved` for the reason the 2026-08-29
+amendment gives. What it adds: a trial whose change happens to be the fix is still a trial, recorded
+as the one thing varied and what was observed, and the record carries no patch (`S-021`, which
+narrows how `S-005`'s refusal reads against `S-001`'s confirming trial rather than changing either);
+and once a cause that implicates code is confirmed, the other inputs the same cause would mis-handle
+are listed in `regression_observable` as candidate symptoms, each marked observed or predicted, and
+none is fixed (`S-022`). The check found four more inputs the run's cause mis-handled that the run's
+regression observable missed; `S-022` is the question that would have asked for them. The three
+verdicts, the record's field set and its presence conditions, the four inputs and the bound are
+unchanged, and `S-001` to `S-020` are untouched.
+
 ## Problem
 
 The kit's spine assumes work arrives already diagnosed. Nothing in it establishes a cause.
@@ -275,6 +290,21 @@ anything that diagnoses.
   same harness, repeated, with the median and spread of each, and the red command asserts a threshold
   between them
 
+### Scenario S-021: a trial whose change is the fix is recorded as a trial, not as a patch
+- **Given** a run whose trial in a copy varied one thing and the symptom went away, so the change
+  trialled is materially the fix
+- **When** the run writes that trial into `hypotheses`
+- **Then** the entry names the one thing varied and the observation it produced, the record carries
+  no patch or diff offered as the change to make, and the copy's change goes no further than the copy
+
+### Scenario S-022: a confirmed cause is asked what else it breaks
+- **Given** a run that has confirmed a cause that implicates code
+- **When** it returns `verdict: root_cause_found`
+- **Then** `regression_observable` names the observable for the reported input and then lists the
+  other inputs the same cause would mis-handle as candidate symptoms, each marked as observed with
+  the red command or only predicted, or states that none was found; no candidate is fixed, and none
+  counts toward the bound
+
 ## Proposed Surface
 
 **Verdicts.** Exactly one per run.
@@ -296,7 +326,7 @@ anything that diagnoses.
 | `root_cause` | `root_cause_found` | The cause as a claim about behavior, and where it originates. |
 | `confirming_observation` | `root_cause_found` | What was observed that would have differed had the hypothesis been wrong. |
 | `implicated_files` | `root_cause_found`, and the cause implicates code | Files the cause implicates, for a task file's `touched_files`. |
-| `regression_observable` | `root_cause_found`, and the cause implicates code | The observable a regression test must pin. |
+| `regression_observable` | `root_cause_found`, and the cause implicates code | The observable a regression test must pin, then the candidate sibling symptoms the same cause would produce (`S-022`). |
 | `missing_input` | `not_reproducible` | What would make a reproduction possible. |
 | `bound_reached` | `architectural` | The bound, and the count of disproved hypotheses. |
 

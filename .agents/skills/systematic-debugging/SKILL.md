@@ -6,18 +6,12 @@ description: >-
   returns one of three verdicts. Never edits a tracked file. Use for "debug this", "why is this
   failing", "find the root cause". Distinct from test-author and fix-batch.
 license: MIT
-metadata:
-  status: draft
-  drafted: "2026-08-29"
 ---
 
 # systematic-debugging
 
 Turn a reported defect into a **named cause with the evidence that established it**, distinct from
 the symptom that was reported, and stop there.
-
-**This skill is a draft.** It ships with no profile and reaches no adopter until it has been used on
-a real defect and blessed, per the contribution bar in the target repository's `AGENTS.md`.
 
 ## When to use
 
@@ -280,10 +274,19 @@ absent.
 **A request to diagnose and then fix is answered with the diagnosis alone.** Return the record,
 perform no repair, and leave every tracked file as you found it. The diagnosis feeds `new-quest`, and
 `fix-batch` dispatches the fix. **Do not apply the fix in a copy either and offer it as a patch.**
+**A trial is not a repair, even when its change is the fix**: a step 5 trial is recorded as the one
+thing varied and what was observed, and the record carries no patch, so a change that cleared the
+symptom is described as the variable it was and never handed over as the change to make.
 
 When the cause implicates code, `implicated_files` names the files, `reproduction` supplies the basis
 for an acceptance command (the red command), and `regression_observable` names the observable a
 regression test must pin: what a quest file needs from `new-quest` and cannot otherwise obtain.
+
+**Once a cause is confirmed, ask what else it breaks.** Name the other inputs the same cause would
+mis-handle, siblings of the one reported, and list them in `regression_observable` as candidate
+symptoms, each marked as observed with the red command or only predicted. List them; do not fix
+them, and do not count them toward the bound. A regression observable scoped to the reported input
+alone sends the quest after one hole of several.
 
 **With no destination supplied, return the record inline and create no file.** When a destination is
 supplied, write the same record there and nowhere else. A persisted report nobody asked for is a
@@ -293,8 +296,9 @@ write into a repository the run promised only to read.
 and the later run is persisted as a separate record. A record revised to match a later state stops
 being evidence.
 
-Done when the record carries every field its verdict requires and no other, it exists inline or at
-the supplied destination only, and every tracked file is as the run found it.
+Done when the record carries every field its verdict requires and no other, a code cause's
+`regression_observable` lists its candidate sibling symptoms or says none was found, it exists
+inline or at the supplied destination only, and every tracked file is as the run found it.
 
 ## The diagnosis record
 
@@ -307,7 +311,7 @@ the supplied destination only, and every tracked file is as the run found it.
 | `root_cause` | `root_cause_found` | The cause as a claim about behavior, and where it originates. |
 | `confirming_observation` | `root_cause_found` | What was observed that would have differed had the hypothesis been wrong. |
 | `implicated_files` | `root_cause_found`, and the cause implicates code | Files the cause implicates, for a quest file's `touched_files`. |
-| `regression_observable` | `root_cause_found`, and the cause implicates code | The observable a regression test must pin. |
+| `regression_observable` | `root_cause_found`, and the cause implicates code | The observable a regression test must pin, then the candidate sibling symptoms the same cause would produce, each marked observed or predicted. |
 | `missing_input` | `not_reproducible` | What would make a reproduction possible. |
 | `bound_reached` | `architectural` | The bound, and the count of disproved hypotheses. |
 
