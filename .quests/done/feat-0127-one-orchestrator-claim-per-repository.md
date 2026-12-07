@@ -2,7 +2,7 @@
 id: feat-0127
 title: Hold one orchestrator claim per repository, and have orchestrate claim, refuse and release it
 type: feat
-status: open
+status: done
 priority: P1
 parent: "ROADMAP Campaign G: rollout (round 6 plan, docs/reviews/2026-12-07-kit-r6-plan.md)"
 depends_on: []
@@ -22,7 +22,7 @@ created: 2026-12-07
 
 ## Problem
 
-Nothing stops two orchestrating sessions from running a round in one repository at once. On 2026-12-06 a local and a cloud orchestrator of this kit crossed into each other's work, and the local one also started sessions in another repository. The maintainer decided on 2026-12-07 that each project has one orchestrator per sprint. The approved contract is [`docs/spec/orchestrate.md`](../docs/spec/orchestrate.md); the decisions behind it are in the round 6 plan's "Decisions record: the one-orchestrator rule".
+Nothing stops two orchestrating sessions from running a round in one repository at once. On 2026-12-06 a local and a cloud orchestrator of this kit crossed into each other's work, and the local one also started sessions in another repository. The maintainer decided on 2026-12-07 that each project has one orchestrator per sprint. The approved contract is [`docs/spec/orchestrate.md`](../../docs/spec/orchestrate.md); the decisions behind it are in the round 6 plan's "Decisions record: the one-orchestrator rule".
 
 ## Scope
 
@@ -43,6 +43,11 @@ Nothing stops two orchestrating sessions from running a round in one repository 
 Test seam, the one for this quest: `claim.py` run as a subprocess against a temporary checkout with a bare `origin`, asserting stdout, stderr, the exit code and the remote's refs. It catches every behaviour the spec states at the command line, the output contract included; it misses the agent's reading of that output in `SKILL.md`, which the conformance matrix covers by citation.
 
 Write files with `newline='\n'` (Windows turns `Path.write_text` into CRLF). Run git with the environment the spec's Constraints name. Never print a remote URL before cleaning it (S-027).
+
+## Decisions
+
+- **A premise that turned out false**: S-024's condition (a re-read finding no claim branch) cannot tell a lost race whose winner already released from a refusal with no claim behind it; the script tells them apart by git's refusal text and fails safe to "ask the person". Recorded for the maintainer; the matrix row is the close round's.
+- **A seam left open deliberately**: two S-018 clauses (a real Git Credential Manager window, a real ssh passphrase) are not built; no local stand-in produces either, so the tests pin only the environment that prevents them.
 
 ## Risks and rollback
 

@@ -34,6 +34,10 @@ How work is split, who runs it, and how much a person is involved (the Marjana o
 The one session that holds the conversation with the person, plans the work, dispatches child sessions, and lands their results on an integration branch. It decides and integrates; it does not build.
 _Avoid_: coordinator, manager, lead agent
 
+**Orchestrator claim**:
+The record that one orchestrating session holds a repository for a round: a `claim.json` file alone on the claim branch on `origin`, taken by `orchestrate`'s `claim.py` and live until its orchestrator or the person releases it ([`docs/spec/orchestrate.md`](docs/spec/orchestrate.md)). Always the two words; it is not the evidence sense of "claim" below, nor `quest-tracker`'s claims.
+_Avoid_: lock, lease, seat, bare "claim"
+
 **Child session**:
 A session an orchestrator starts with a fresh context and a written brief, which works on its own branch and reports back once.
 _Avoid_: subagent (a leaf dispatched inside one session), worker, fork
