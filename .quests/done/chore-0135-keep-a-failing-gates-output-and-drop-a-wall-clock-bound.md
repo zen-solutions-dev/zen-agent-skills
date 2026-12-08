@@ -2,7 +2,7 @@
 id: chore-0135
 title: Keep a failing gate's full output in a file, and drop the 19-second wall-clock assumption from the claim-age test
 type: chore
-status: open
+status: done
 priority: P2
 parent: "ROADMAP Campaign G: rollout (round 7 plan, docs/reviews/2026-12-08-kit-r7-plan.md)"
 depends_on: []
