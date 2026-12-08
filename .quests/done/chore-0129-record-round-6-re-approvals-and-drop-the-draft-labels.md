@@ -2,7 +2,7 @@
 id: chore-0129
 title: Record the maintainer's round 6 re-approvals and drop zen-config's stale "(a draft)" labels
 type: chore
-status: open
+status: done
 priority: P1
 parent: "ROADMAP Campaign G: rollout (round 7 plan, docs/reviews/2026-12-08-kit-r7-plan.md)"
 depends_on: []
