@@ -47,7 +47,7 @@ Done when the term is in the glossary or deferred with a reason, and the intervi
 
 Look before creating anything. When the repository has `docs/agents/zen.md`, its `glossary` and
 `adr_dir` keys name both places (`none` means the repository has none yet); use each key it sets and
-say so. A key the file does not set, or sets to a value outside its allowed set, is discovered
+say so. Say once whether each fact came from `docs/agents/zen.md` or from discovery. A key the file does not set, or sets to a value outside its allowed set, is discovered
 instead, and so is a path it names that does not exist, saying that the configured path was missing.
 Ask the person when discovery finds several candidates. When the block does not parse or names a
 newer `config_version`, use none of it and say that `python .quests/validate.py` (`.tasks/validate.py` where the tracker keeps its old name) shows why. The
