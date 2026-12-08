@@ -43,6 +43,18 @@ Cursor, VS Code or Copilot, and Codex use project-level adapters instead, and na
 
 `v0.2.0` was tagged on 2026-11-25 and carries the two Marjana rounds below. What has landed since, newest first, goes into the next release, cut on the maintainer's go as [`docs/RELEASING.md`](docs/RELEASING.md) describes.
 
+Kit round 7 (2026-12-08), planned in [the round 7 plan](docs/reviews/2026-12-08-kit-r7-plan.md):
+
+- **Spec approvals caught up.** Round 6's spec amendments are recorded as re-approved by the maintainer, and `domain-language` again says whether each fact came from `docs/agents/zen.md` or from its own discovery.
+- **Two checks hardened.** The `private terms` gate shows a file whose path holds a term with the term masked as `***`, so you can find it without the report repeating the term; the guard check in `validate-skills.py` ends a guard's sentence at a GitHub table.
+- **A failed gate keeps its output.** `run-checks.py` writes a failed or could-not-run gate's full output under a gitignored `.checks/` directory and prints the file's path, because nobody kept the output of the 2026-12-07 `test suite` failure, and [the diagnosis](docs/reviews/2026-12-08-test-suite-flake-diagnosis.md) could not reproduce it.
+
+Kit round 6 (2026-12-07), planned in [the round 6 plan](docs/reviews/2026-12-07-kit-r6-plan.md):
+
+- **`systematic-debugging` ships.** It was promoted from a draft after a second, independently checked run on a defect it did not choose; that run found a guard-check defect in `validate-skills.py`, now fixed.
+- **One orchestrator per repository.** `orchestrate` holds a claim on `origin` through `claim.py`, taken at the start of a round and released last, so two orchestrating sessions cannot run the same repository at once.
+- **Round 5's spec amendments re-approved**, and `sitrep`'s figure renamed "base branch"; the `.sitrep.json` key it reads is unchanged.
+
 Kit round 5 (2026-11-30), planned in [the round 5 plan](docs/reviews/2026-11-30-kit-r5-plan.md):
 
 - **Checks that fail instead of warn.** The citation audit fails on a stale quoted phrase; `validate-skills.py` fails a workflow step with no "Done when", a body past 250 lines with no reason, and a draft with no `metadata.drafted`; `.quests/validate.py` fails a closed quest no changelog line names and an open quest whose `parent` resolves nowhere. Each keeps an exception list that only shrinks.

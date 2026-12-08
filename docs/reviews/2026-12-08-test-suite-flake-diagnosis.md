@@ -2,19 +2,21 @@
 
 The `systematic-debugging` record for [`chore-0133`](../../.quests/done/chore-0133-diagnose-the-test-suite-gate-flake.md), round 7, 2026-12-08. Written by the `chore-0133` debugging child, run unattended (mode afk), so the ranked hypotheses below were not shown to a person before the trials.
 
+**Paths substituted.** The commands below ran against absolute paths on the maintainer's computer. In this copy each one is replaced by `<scratchpad>` (the session scratchpad that held the scratch copies and probes) or `<worktree>` (the debugging child's worktree); nothing else in a command changed. The maintainer decided on 2026-12-08 that the earlier commits keep the old text.
+
 **Investigation bound, declared before the first trial: five disproved hypotheses.** The reproduction was time-boxed to about 45 minutes of wall-clock runs, as the brief asked.
 
-## verdict
+## Verdict
 
 `not_reproducible`. Eleven full runs of the gate's exact command, four and seven at a time, under load from other round 7 children, all passed; 151 looped passes of the suite's six tightest wall-clock tests all passed. One fragile bound was found and shown to fail when pinned past it (H1), but nothing showed it was exceeded on 2026-12-07, and the 127.0.0.1 traceback the round 6 note kept is printed by every passing run. No `root_cause` is offered.
 
-## symptom
+## Symptom
 
 Reported in [the round 6 plan](2026-12-07-kit-r6-plan.md), its 2026-12-07 observation: one run of `python scripts/run-checks.py` on the held ledger branch reported `failed  test suite` while the fix child ran its own full suite on the same computer. A rerun of the whole suite passed (`Ran 1990 tests`, `OK (skipped=18)`). The only part of the output that was kept was the note that a 127.0.0.1 test server's traceback was in it; the failing test's name and traceback were not captured.
 
 As an observable: the gate's command, `python -m unittest discover -s tests -p test_*.py` run from the repository root in a hermetic home (see `run_gate` and `hermetic_home_env` in [`run-checks.py`](../../scripts/run-checks.py)), exits non-zero with at least one `FAIL:` or `ERROR:` line, while another full suite runs on the same computer; and exits 0 when run again.
 
-## reproduction
+## Reproduction
 
 **Tree state.** Branch `zen/r7-chore-0133` at `8bf2d61` (`origin/zen/kit-r7-2026-12-08`), Windows 11, Python 3.11.10, 16 logical processors. Eight scratch clones of that commit (`copy0` to `copy7`, made with `git clone --no-hardlinks` from this worktree) in the session scratchpad on drive C:, outside the tracked tree; this worktree is on drive D:, as the round 6 worktrees were. No tracked file was changed to reproduce anything. While the runs went on, the integration branch moved to `f515e95`, which this record's branch merged before landing. Between `8bf2d61` and `f515e95` the only code and test changes are `bug-0131` and `bug-0132`: `scripts/scan-secrets.py`, `scripts/validate-skills.py`, `tests/test_scan_secrets.py` and `tests/test_validate_skills_composition.py`. None of them is a test named below, starts a server, sleeps, or reads the clock, but the concurrent runs were **not** re-derived on `f515e95`: every count in this record is for `8bf2d61`.
 
@@ -25,7 +27,7 @@ As an observable: the gate's command, `python -m unittest discover -s tests -p t
 **Red command attempted, the four-wide round, exactly as run** (run twice, as rounds `r1` and `r2`):
 
 ```bash
-cd /c/Users/hamsa/AppData/Local/Temp/claude/s/096738951128/scratchpad && S=C:/Users/hamsa/AppData/Local/Temp/claude/s/096738951128/scratchpad && for r in r1 r2 r3 r4 r5 r6; do python driver.py D:/zen-starter-kit/.claude/worktrees/agent-a503b29fe36d9b902 $r $S/copy0 $S/copy1 $S/copy2 $S/copy3; done
+cd <scratchpad> && S=<scratchpad> && for r in r1 r2 r3 r4 r5 r6; do python driver.py <worktree> $r $S/copy0 $S/copy1 $S/copy2 $S/copy3; done
 ```
 
 Stopped by hand after `r2` to widen the load; `r3` had just started and its partial output is discarded, not counted.
@@ -33,7 +35,7 @@ Stopped by hand after `r2` to widen the load; `r3` had just started and its part
 **The seven-wide round, exactly as run:**
 
 ```bash
-cd /c/Users/hamsa/AppData/Local/Temp/claude/s/096738951128/scratchpad && S=C:/Users/hamsa/AppData/Local/Temp/claude/s/096738951128/scratchpad && python driver.py D:/zen-starter-kit/.claude/worktrees/agent-a503b29fe36d9b902 w7 $S/copy0 $S/copy1 $S/copy2 $S/copy3 $S/copy5 $S/copy6 $S/copy7
+cd <scratchpad> && S=<scratchpad> && python driver.py <worktree> w7 $S/copy0 $S/copy1 $S/copy2 $S/copy3 $S/copy5 $S/copy6 $S/copy7
 ```
 
 **What they produced.** Every run's own last lines, tabulated from the per-run output files:
@@ -50,12 +52,12 @@ Observed rate: **0 failures in 11 concurrent hermetic runs** (plus 0 in the one 
 **A narrower loop, run at the same time.** A second scratch script, `tight_loop.py`, ran the six tests whose assertions carry the smallest wall-clock bounds (named under H1 below) back to back in `copy4`, in a hermetic home, for 25 minutes alongside rounds `r2` and `w7`:
 
 ```bash
-cd C:/Users/hamsa/AppData/Local/Temp/claude/s/096738951128/scratchpad && python tight_loop.py copy4 25
+cd <scratchpad> && python tight_loop.py copy4 25
 ```
 
 Result: **151 passes, 0 failing** (906 executions of the six tests), each pass taking 7.9 s to 13.6 s. The last line of the loop's log was `150	0	8.4	` (pass number, exit code, seconds, no failing lines).
 
-## hypotheses
+## Hypotheses
 
 Ranked before the first trial, most likely first. Not shown to a person (unattended run).
 
@@ -84,14 +86,14 @@ Trials:
 - **Measured the gap** with a scratch probe, `age_probe.py`, that drives `test_orchestrate_claim.py`'s own `Sandbox`, `iso()` and `claim.py` exactly as the `(-40, "0m")` subtest does, during the seven-wide round:
 
   ```bash
-  cd C:/Users/hamsa/AppData/Local/Temp/claude/s/096738951128/scratchpad && python age_probe.py copy4 10
+  cd <scratchpad> && python age_probe.py copy4 10
   ```
 
   Output, last lines: `9	gap=2.16s	code=1	age='0m'	ok` and `0 of 10 iterations printed an age other than '0m'`. Every gap was 1.23 s to 2.16 s; five earlier samples under the four-wide load were 1.91 s to 2.26 s.
 - **Pinned the gap deliberately**, one variable: a sleep between planting the claim and running `status`, everything else as above.
 
   ```bash
-  cd C:/Users/hamsa/AppData/Local/Temp/claude/s/096738951128/scratchpad && python age_probe.py copy4 1 17; python age_probe.py copy4 1 21
+  cd <scratchpad> && python age_probe.py copy4 1 17; python age_probe.py copy4 1 21
   ```
 
   Output: `0	gap=18.73s	code=1	age='0m'	ok`, then `0	gap=22.59s	code=1	age='1m'	FAIL`. So a gap past about 20 s does fail that subtest, as `AssertionError: '1m' != '0m'`. That is a sufficient condition for one possible failure, and the subtest's docstring claim ("a few seconds past each boundary so the run's own duration cannot carry the age over a minute") holds only while the run's duration stays under about 19 s.
@@ -122,7 +124,7 @@ Only `test_orchestrate_claim.py` and `test_quest_tracker.py` read the clock, and
 
 Disproved count: 2 (H2 for the load reproduced, H3), below the bound of 5.
 
-## missing_input
+## Missing_input
 
 What would change this answer:
 
