@@ -2,7 +2,7 @@
 id: bug-0130
 title: Restore domain-language's line saying a fact came from discovery (zen-config S-014)
 type: bug
-status: open
+status: done
 priority: P2
 parent: "ROADMAP Campaign G: rollout (round 7 plan, docs/reviews/2026-12-08-kit-r7-plan.md)"
 depends_on: []

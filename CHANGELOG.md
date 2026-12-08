@@ -82,6 +82,7 @@ Contents, derived from the task log (2026-07-23 to 2026-07-29, now in [`docs/his
 
 ## Task log
 
+- [x] (2026-12-08) Closed [`bug-0130`](.quests/done/bug-0130-domain-language-says-when-a-fact-came-from-discovery.md): `domain-language` again says once whether each fact came from `docs/agents/zen.md` or from discovery; `zen-config` S-014 re-audited to Conformed, and a new test holds the line in all four readers.
 - [x] (2026-12-08) Closed [`bug-0131`](.quests/done/bug-0131-private-terms-report-prints-a-path-that-holds-a-term.md): the private terms gate shows a path that holds a term with each occurrence masked as `***`, so the owner can find the file and line, and masks its could-not-run text, which could echo a term.
 - [x] (2026-12-08) Closed [`bug-0132`](.quests/done/bug-0132-guard-check-leaks-past-a-gfm-table.md): the guard check in `validate-skills.py` ends a guard's sentence at a GFM table's header or delimiter row, so it cannot borrow a table cell's "; otherwise"; a `|` in prose is still a wrap.
 - [x] (2026-12-08) Closed [`chore-0134`](.quests/done/chore-0134-fill-the-unreleased-changelog-section.md): the changelog's Unreleased section summarises rounds 3 to 6 and the 2026-12-01 research refresh, measured at `developer` `cc036f5`.
