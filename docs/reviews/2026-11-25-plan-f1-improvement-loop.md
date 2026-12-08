@@ -54,6 +54,19 @@ Medium: one reference file and one dogfood run (one quest), then one scheduled j
 ## Questions for the maintainer
 
 1. **Which repository should the daily improvement loop run on first?** (a) Zen Agent Skills itself, recommended: it has a full acceptance command and the loop's own skills live here; (b) the Zen product app, which you plan to launch soon, so daily refactor pull requests would land during the launch; (c) both; (d) another repository you name.
+
+   **Answered 2026-12-08 by Hans Havlik in the round 7 decision round:** (a), Zen Agent Skills itself, first.
+
 2. **Where should the scheduled job run?** (a) A claude.ai scheduled task that starts a fresh cloud session in a saved environment, recommended: no API key is stored in the repository; (b) Claude Code inside a scheduled GitHub Actions workflow, as Matt does, which needs an API key as a repository secret and spends CI minutes; (c) a cron job on your own computer.
+
+   **Answered 2026-12-08 by Hans Havlik in the round 7 decision round:** (a), a claude.ai scheduled task that starts a fresh cloud session in a saved environment, with no API key in the repository.
+
 3. **Who merges the loop's pull requests?** (a) You, always, for the first two weeks; revisit after ten reviewed, recommended; (b) sampled self-merge (`merge_policy: self-merge-sampled 1/5`) from the start.
+
+   **Answered 2026-12-08 by Hans Havlik in the round 7 decision round:** (a), he merges every loop pull request for the first two weeks, revisited after ten reviewed.
+
 4. **How often should it run?** (a) Daily, skipping any day an earlier loop pull request is still open, recommended; (b) weekly; (c) daily, opening a new pull request even when one is open.
+
+   **Answered 2026-12-08 by Hans Havlik in the round 7 decision round:** (a), daily, skipping any day an earlier loop pull request is still open.
+
+**What the answers settle.** The loop's first slice runs on this repository, from a claude.ai scheduled task, once a day with at most one loop pull request open at a time, and every pull request it opens waits for the maintainer to merge it; `merge_policy` stays unchanged until ten reviewed pull requests reopen question 3. Recording these answers schedules and builds nothing: the reference file, its dogfood run and the scheduled job each become their own quests in a later round.
