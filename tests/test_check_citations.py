@@ -746,8 +746,9 @@ class DoubleQuotedExceptionTests(unittest.TestCase):
 
     # Measured on 2026-11-30 at 57b20e9: 22 unresolved, 19 fixed in their cells, 3 rows whose
     # verdict no longer holds. The ceiling is the ratchet: it is lowered with the list, never
-    # raised, and it was 24 when the class was first measured on 2026-11-25.
-    CEILING = 3
+    # raised, and it was 24 when the class was first measured on 2026-11-25. Lowered to 0 on
+    # 2026-12-07, once the list was empty.
+    CEILING = 0
 
     def test_the_shipped_list_never_grows(self):
         self.assertLessEqual(len(cc.DOUBLE_QUOTED_EXCEPTIONS), self.CEILING)

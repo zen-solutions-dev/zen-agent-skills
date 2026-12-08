@@ -76,16 +76,16 @@ still speaks of two axes, and S-027 states the third axis's independence itself.
 stays at `approved` per the `feat-0040` precedent; **S-026 and S-027 are not approved until the
 maintainer says so, and this amendment is flagged for that re-approval.**
 
-**Amended 2026-12-06 (round 5's fix round), pending the maintainer's re-approval in round 5's pull
-request.** S-025 is brought to the re-check the skill's Step 8 has carried since `chore-0125`
+**Amended 2026-12-06 (round 5's fix round), re-approved by Hans Havlik on 2026-12-07 in the round 6
+decision round, who kept the wider rule.** S-025 is brought to the re-check the skill's Step 8 has carried since `chore-0125`
 (retro `R-310`): besides the first review's findings and a blocker the fix introduced, the re-check
 reads every change the fix round disclosed beyond those findings, at the same depth, and a change
 the diff shows that the round did not disclose is itself a finding. The scenario's title, its Then
 clause and the Re-check output row are amended with it. It stays finite for the same reason as
 before: the fix round's own changes bound it, and it still stops and hands what is open to a person.
 No other scenario's obligation changes. The frontmatter stays at `approved` per the `feat-0040`
-precedent; **the amended S-025 is not approved until the maintainer says so, and this amendment is
-flagged for that re-approval.**
+precedent; **the maintainer approved the amended S-025 on 2026-12-07**, and the digest is the
+maintainer's to record.
 
 Adding S-013 forced one further edit, recorded here rather than left to be noticed: S-002, S-003, and
 S-004 each opened on "a request naming no scope", which a bare range satisfies, so on its own S-013
@@ -357,7 +357,8 @@ only the diff it was given, or hardcode a severity scheme, and nothing would obj
   reads every change the fix round disclosed beyond those findings the same way, reports a change
   the diff shows that the round did not disclose as a finding, and stops: it does not run a new full
   review, and it hands every finding still open to a person rather than starting another round.
-  (Amended 2026-12-06, pending re-approval: it read the fix range only for a blocker the fix
+  (Amended 2026-12-06, re-approved by Hans Havlik on 2026-12-07 in the round 6 decision round;
+  the digest is the maintainer's to record: it read the fix range only for a blocker the fix
   introduced.)
 
 ### Scenario S-026: the spec axis quotes and checks every guard of the contract

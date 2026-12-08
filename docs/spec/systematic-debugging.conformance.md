@@ -1,7 +1,7 @@
 ---
 title: systematic-debugging conformance
 spec: docs/spec/systematic-debugging.md
-audited: 2026-11-25
+audited: 2026-12-07
 ---
 
 # systematic-debugging conformance matrix
@@ -29,6 +29,14 @@ performance baseline) and added the browser, fuzz and bisection rungs to the ski
 four new rows are below, the `S-016` row records its exception, and the coverage proof is
 re-counted. This amendment is pending the maintainer's re-approval, like the two before it.
 
+**Re-audited 2026-12-07 at `feat-0128`**, which amended the contract with `S-021` (a trial whose
+change is the fix is recorded as a trial, never as a patch) and `S-022` (a confirmed cause is asked
+which other inputs it would mis-handle, listed in `regression_observable` as candidate symptoms),
+both from the independent check of the skill's second run, and promoted the skill out of draft. The
+two new rows are below, the diagnosis record row notes the widened `regression_observable` content,
+and the coverage proof is re-counted. This amendment is pending the author's re-approval, like the
+three before it.
+
 ## What this audit can and cannot establish
 
 `systematic-debugging` is a prose skill, so both sides of this audit are natural language and the
@@ -46,7 +54,7 @@ carries one test per scenario, and several of them decide something a reading ca
 vocabulary is compared as an exact set over the skill's `## Verdicts` table **and** over every
 `verdict: X` span in its body, so a fourth verdict fails wherever it is introduced and a missing one
 fails; every record field is compared against the presence condition this contract gives for it; and
-the draft exclusion is proven by running the real installer rather than by reading the frontmatter.
+the profile placement is proven by running the real installer rather than by reading the frontmatter.
 Where a row cites a test, the evidence is a decided property rather than a clause.
 
 **The body-wide half of that claim was added after an independent verification demolished the
@@ -114,6 +122,25 @@ went into the skill as a result, three from the run and two from the refutation,
 in the suite. `feat-0063` is the second run, by a session that did not write the skill, on a defect
 it did not choose, and the skill stays a draft until then.
 
+**The second run, 2026-12-07, and its check confirmed the cause.** `feat-0063` ran the skill, afk,
+on a latent defect in `scripts/validate-skills.py`'s guard-sentence check, chosen by the round 6
+orchestrator rather than by the running session, and reached `root_cause_found`; an agent that wrote
+neither the skill nor the diagnosis re-derived it with its own red command and confirmed it
+(`docs/reviews/2026-12-07-dogfood/systematic-debugging-run-2.md` and its `-check.md`). This time the
+sufficient-condition rule fired and changed the record: a second change was tried deliberately and
+the confirming observation names what the two share. The check found two things the procedure did
+not ask for, and both became `S-021` and `S-022`: step 5's trial was, in a copy, the fix itself,
+with nothing saying where a trial ends and step 8's forbidden repair begins; and nothing asked
+whether the confirmed cause produces other symptoms, which is how the check found four more inputs
+the run's `regression_observable` missed. The maintainer chose on 2026-12-07 to fix that wording,
+then promote; `feat-0128` did both.
+
+**`feat-0128` added seven mutations, all killed, on 2026-12-07.** Each cut one new obligation in
+turn (the trial-is-not-a-repair sentence, its "carries no patch" clause, the sibling question, the
+observed-or-predicted marking, the do-not-fix-or-count clause, step 8's completion condition) or
+restored the draft marker, and the suite failed on every one, run one mutation at a time in one
+pass.
+
 ## Matrix
 
 | Section | Item | Status | Evidence | Note |
@@ -138,8 +165,10 @@ it did not choose, and the skill stays a draft until then.
 | Scenarios | S-018 ranked hypotheses are shown before the first trial | Conformed | Procedure step 5 / "Rank before you test.": "Write **three to five** candidate causes into `hypotheses`, ranked most likely first", "**Show the ranked list to the person before the first trial**", "Do not wait on an answer; with nobody present, record that the list was not seen", "untested candidates do not count toward the bound"; `test_s018_three_to_five_ranked_hypotheses_are_shown_before_the_first_trial` | added by `feat-0107` and pending re-approval. Sits after step 5's gate and after step 4's boundary, so `S-008` and `S-016` keep their ordering; `test_the_hypothesis_step_opens_on_the_gate` still passes |
 | Scenarios | S-019 a person-in-the-loop reproduction needs a person present | Conformed | Procedure step 2, the exception paragraph: "An unattended run has no such exception: with nobody present, return `verdict: not_reproducible` with `missing_input` naming the person's step the reproduction needs", and rung 10, which names [`scripts/hitl_loop.py`](../../.agents/skills/systematic-debugging/scripts/hitl_loop.py) and "`reproduction` names it as a person-in-the-loop command and records each answer"; `test_s019_a_person_in_the_loop_command_needs_a_person_present_and_is_recorded` and the six `TestTheHumanInTheLoopScript` tests, which run the script | added by `feat-0107` and pending re-approval. Both branches are stated and asserted: the person-present command and the unattended `not_reproducible` with `missing_input`. The fix round of 2026-11-25 added the unattended sentence, which the first version left to the general "There is no way to observe it." branch |
 | Scenarios | S-020 a performance regression's red command is measured against a baseline | Conformed | Procedure step 2 / "**A performance regression gets a measured red command.**", "record the median and the spread of each", "the red command then asserts a threshold between the two"; `test_s020_a_performance_regression_gets_a_measured_baseline_first`, which asserts that step 2's text names the measured red command, the median and spread, and the threshold; it asserts the procedure's wording, not that any run measured a baseline | added by `feat-0107` and pending re-approval. Structural only: no performance defect has been diagnosed with it |
+| Scenarios | S-021 a trial whose change is the fix is recorded as a trial, not as a patch | Conformed | Procedure step 8 / "**A trial is not a repair, even when its change is the fix**": "a step 5 trial is recorded as the one thing varied and what was observed, and the record carries no patch", beside "Do not apply the fix in a copy either and offer it as a patch."; `test_s021_a_trial_whose_change_is_the_fix_is_recorded_as_a_trial` | added by `feat-0128` and pending re-approval. Placed in step 8, where the refusal is, because the gap was between step 5's required trial and step 8's refusal; step 5's "the record names every change trialled" now reads as naming the variable, not handing over the change |
+| Scenarios | S-022 a confirmed cause is asked what else it breaks | Conformed | Procedure step 8 / "**Once a cause is confirmed, ask what else it breaks.**": "When the cause implicates code, name the other inputs the same cause would mis-handle", listed "in `regression_observable` as candidate symptoms, each marked as observed with the red command or only predicted", "List them; do not fix them."; step 8's Done when, "a code cause's `regression_observable` lists its candidate sibling symptoms or says none was found"; the record table's `regression_observable` content; `test_s022_a_confirmed_cause_lists_its_candidate_sibling_symptoms` | added by `feat-0128` and pending re-approval. Carried in an existing field rather than a new one, so the field set and every presence condition are unchanged. Structural only: no run has yet listed siblings under this wording. The skill's clause that siblings do not count toward the bound was removed on 2026-12-07 by the round 6 close round's fixes, because siblings are named only once a cause is confirmed, when the hypothesis loop the bound limits is already over; the scenario's "none counts toward the bound" holds without it |
 | Proposed Surface | Verdicts: exactly one per run, three values | Conformed | the `## Verdicts` table, plus "Exactly one per run" and "There is no fourth"; `test_the_verdicts_are_exactly_the_three_the_contract_names` | decided as an exact set rather than by presence. A skill that kept all three and added a fourth fails, which a presence check would not catch |
-| Proposed Surface | Diagnosis record: ten fields, each with its presence condition | Conformed | the `## The diagnosis record` table; `test_every_record_field_carries_its_presence_condition` | every condition compared against the contract's own words. The skill adds that an unmet field "is **omitted**, not filled with a placeholder", which the contract implies and does not say |
+| Proposed Surface | Diagnosis record: ten fields, each with its presence condition | Conformed | the `## The diagnosis record` table; `test_every_record_field_carries_its_presence_condition` | every condition compared against the contract's own words. The skill adds that an unmet field "is **omitted**, not filled with a placeholder", which the contract implies and does not say. `feat-0128` widened `regression_observable`'s content to carry the candidate sibling symptoms (`S-022`); its presence condition and the field set are unchanged, which the exact-set tests decide |
 | Proposed Surface | Inputs: defect report, reproduction steps, investigation bound, record destination | Conformed | the `## Inputs` table; `test_the_four_inputs_appear_with_their_required_flags` | required flags compared as well as names, so a skill that made the bound mandatory would fail |
 | Goals | 1. A named root cause with the evidence that established it | Conformed | the opening line, "named cause with the evidence that established it", and step 5's confirm branch | covered by S-001 |
 | Goals | 2. A deterministic verdict, so an unattended run cannot end ambiguously | Conformed | `## Verdicts` / "a run that ends without one of these has not ended" | covered by S-002, S-004, and the exact-set test |
@@ -157,12 +186,12 @@ it did not choose, and the skill stays a draft until then.
 
 ## Coverage proof
 
-**Scenarios**: 20 conformed + 0 diverged + 0 not-built = 20, which is every scenario in the
-contract as amended by `chore-0078`, `feat-0077` and `feat-0107`. Counted from the file on
-2026-11-25: `grep -c "^### Scenario" docs/spec/systematic-debugging.md` returns 20, and the rows
-above carry `S-001` through `S-020` with no gap and no repeat.
+**Scenarios**: 22 conformed + 0 diverged + 0 not-built = 22, which is every scenario in the
+contract as amended by `chore-0078`, `feat-0077`, `feat-0107` and `feat-0128`. Counted from the file
+on 2026-12-07: `grep -c "^### Scenario" docs/spec/systematic-debugging.md` returns 22, and the rows
+above carry `S-001` through `S-022` with no gap and no repeat.
 
-**Audited** (36 items): the twenty scenarios; the three Proposed Surface elements (verdicts,
+**Audited** (38 items): the twenty-two scenarios; the three Proposed Surface elements (verdicts,
 diagnosis record, inputs); the five Goals; the five Constraints; the Non-Goals as one row covering
 all seven; and both Open Questions.
 

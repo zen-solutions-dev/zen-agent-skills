@@ -57,14 +57,28 @@ table's `sitrep` row records (reworded 2026-12-06; see below);
 `base_branch: none` means the repository has no integration branch. The integration branch is now
 a figure on the board, with the tier its source earns. New S-043 to S-049, S-039 as amended, and
 the Constraints, Evidence tiers and board configuration tables below. **The order was decided; this
-amended text is pending the maintainer's re-approval in round 5's pull request.**
+amended text was re-approved by Hans Havlik on 2026-12-07 in the round 6 decision round**, with its
+three behaviour choices: `base_branch: none` means there is no such branch; a `base_branch` naming
+no branch is reported, then discovery follows; `origin/<name>` is tried before the local branch.
+The digest is the maintainer's to record.
 
-**Amended 2026-12-06 by round 5's fix round, pending the maintainer's re-approval in round 5's pull
-request.** The paragraph above justified S-046 by the `zen-config` Readers rule, which treats as
+**Amended 2026-12-06 by round 5's fix round, re-approved by Hans Havlik on 2026-12-07 in the round 6
+decision round.** The paragraph above justified S-046 by the `zen-config` Readers rule, which treats as
 absent a value outside a closed set or a path that does not exist; a `base_branch` naming no branch
 is neither. Reporting it and discovering the integration branch is this contract's own reading, and
 the `zen-config` contract's Readers table now lists `sitrep` with it. No scenario's obligation
-changes.
+changes. The digest is the maintainer's to record.
+
+**Amended 2026-12-07 by `chore-0126`**, on the maintainer's decision, in the round 6 decision
+round on 2026-12-07, to rename the branch the board compares against; this text carrying the
+rename is pending the author's re-approval. That branch is named the **base branch**, in the
+figure, the notices `no base branch`, `no base branch: docs/agents/zen.md sets
+base_branch: none` and `base branch not found: <ref>`, the scenarios and the surface below. The
+glossary keeps "integration branch" for the branch an orchestrator lands children on, which is a
+different thing. The `.sitrep.json` key `integration_branch` and `build_board()`'s `integration`
+argument keep their names, because adopters' files and callers already use them. No scenario's
+obligation changes beyond the names. `status` is left as it is; the digest is the maintainer's to
+record.
 
 ## Problem
 
@@ -219,7 +233,7 @@ far to trust a number.
 
 ### Scenario S-009: a branch with unmerged commits is in flight
 
-- **Given** a local branch holding commits that the integration branch does not contain
+- **Given** a local branch holding commits that the base branch does not contain
 - **When** the board is generated
 - **Then** in flight lists that branch with the number of those commits
 
@@ -430,16 +444,16 @@ far to trust a number.
   describes, when it was generated, the watermark and its kind, and the same entries, figures, tiers
   and notices that the page shows
 
-### Scenario S-039: a repository with no integration branch reports no branches and says so
+### Scenario S-039: a repository with no base branch reports no branches and says so
 
 Amended 2026-11-30 by `feat-0111`: the Given now also excludes a usable `base_branch`.
 
-- **Given** a repository whose board configuration declares no integration branch, whose
+- **Given** a repository whose board configuration declares no base branch, whose
   `docs/agents/zen.md` sets no `base_branch` that names a branch (S-046, S-047), with no remote named
   `origin` and no branch named `main`
 - **When** the board is generated
 - **Then** in flight lists no branches, still lists worktrees with uncommitted changes, and the board
-  carries the notice `no integration branch`
+  carries the notice `no base branch`
 
 ### Scenario S-040: a prompt nobody is marked as typing never moves the watermark
 
@@ -472,9 +486,9 @@ Added 2026-11-25 by `feat-0103`.
   warns; v0.3.0 removes the old names), naming the fix: `git mv .tasks .quests`
 - **And** a repository tracking files only under `.quests/` carries no such notice
 
-### Scenario S-043: zen-config's base branch is the integration branch when `.sitrep.json` names none
+### Scenario S-043: zen-config's base branch is used when `.sitrep.json` names none
 
-Added 2026-11-30 by `feat-0111`, pending re-approval.
+Added 2026-11-30 by `feat-0111`, re-approved by Hans Havlik on 2026-12-07 in the round 6 decision round.
 
 - **Given** a repository with no `.sitrep.json`, or one declaring no `integration_branch`, whose
   tracked `docs/agents/zen.md` holds a `zen-config` block that parses and sets `base_branch` to a
@@ -482,23 +496,23 @@ Added 2026-11-30 by `feat-0111`, pending re-approval.
 - **When** the board is generated
 - **Then** in flight counts each local branch against `origin`'s copy of the `base_branch`, not
   against `origin`'s default branch
-- **And** the board carries the figure `integration branch` with that ref as its value, tier Blue,
+- **And** the board carries the figure `base branch` with that ref as its value, tier Blue,
   and `docs/agents/zen.md` as its provenance
 
 ### Scenario S-044: `.sitrep.json` wins over zen-config's base branch
 
-Added 2026-11-30 by `feat-0111`, pending re-approval.
+Added 2026-11-30 by `feat-0111`, re-approved by Hans Havlik on 2026-12-07 in the round 6 decision round.
 
 - **Given** a tracked `.sitrep.json` whose `integration_branch` names a branch that resolves, and a
   `docs/agents/zen.md` whose `base_branch` names a different branch that also resolves
 - **When** the board is generated
 - **Then** in flight counts each local branch against the `.sitrep.json` branch
-- **And** the figure `integration branch` names it, with tier Blue and `.sitrep.json` as its
+- **And** the figure `base branch` names it, with tier Blue and `.sitrep.json` as its
   provenance
 
 ### Scenario S-045: a base branch with no remote ref is used as a local branch
 
-Added 2026-11-30 by `feat-0111`, pending re-approval.
+Added 2026-11-30 by `feat-0111`, re-approved by Hans Havlik on 2026-12-07 in the round 6 decision round.
 
 - **Given** no `integration_branch` in `.sitrep.json`, and a `base_branch` naming a branch that has
   no remote-tracking ref under `origin`, whether or not `origin` exists, but that exists as a local
@@ -506,60 +520,60 @@ Added 2026-11-30 by `feat-0111`, pending re-approval.
 - **When** the board is generated
 - **Then** in flight counts each local branch against that local branch, not against `origin`'s
   default branch
-- **And** the figure `integration branch` names the local branch, with tier Blue and
+- **And** the figure `base branch` names the local branch, with tier Blue and
   `docs/agents/zen.md` as its provenance
 
 ### Scenario S-046: a base branch that names no branch is reported, and discovery follows
 
-Added 2026-11-30 by `feat-0111`, pending re-approval.
+Added 2026-11-30 by `feat-0111`, re-approved by Hans Havlik on 2026-12-07 in the round 6 decision round.
 
 - **Given** no `integration_branch` in `.sitrep.json`, and a `base_branch` naming a branch that is
   neither a remote-tracking branch of `origin` nor a local branch
 - **When** the board is generated
 - **Then** the board carries the notice `base_branch not found: <name> (docs/agents/zen.md)`, and
-  the integration branch is chosen as if `base_branch` were absent: `origin`'s default branch, then
+  the base branch is chosen as if `base_branch` were absent: `origin`'s default branch, then
   `main`, then none (S-039)
-- **And** the figure `integration branch`, when one is found, carries tier Purple and `git` as its
+- **And** the figure `base branch`, when one is found, carries tier Purple and `git` as its
   provenance
 
 ### Scenario S-047: no usable zen-config falls through as before
 
-Added 2026-11-30 by `feat-0111`, pending re-approval.
+Added 2026-11-30 by `feat-0111`, re-approved by Hans Havlik on 2026-12-07 in the round 6 decision round.
 
 - **Given** no `integration_branch` in `.sitrep.json`, and either no `docs/agents/zen.md`, a
   `zen-config` block that sets no `base_branch`, or a file that does not parse (no block, more than
   one, one never closed, or a line outside the contract's grammar) or whose `config_version` is
   not `1`
 - **When** the board is generated
-- **Then** the integration branch is `origin`'s default branch, then `main`, then none, exactly as
+- **Then** the base branch is `origin`'s default branch, then `main`, then none, exactly as
   without the file, with tier Purple and `git` as its provenance
 - **And** only for a file that does not parse or whose version is not `1`, the board carries
   the notice `docs/agents/zen.md could not be parsed, so its base_branch was not used: python
   .quests/validate.py shows why`
 
-### Scenario S-048: `base_branch: none` means no integration branch
+### Scenario S-048: `base_branch: none` means no base branch
 
-Added 2026-11-30 by `feat-0111`, pending re-approval.
+Added 2026-11-30 by `feat-0111`, re-approved by Hans Havlik on 2026-12-07 in the round 6 decision round.
 
 - **Given** no `integration_branch` in `.sitrep.json`, and a `zen-config` block whose `base_branch`
   is `none`, the contract's value for "this repository has no such thing", in a repository where
   `origin` has a default branch and `main` exists
 - **When** the board is generated
 - **Then** in flight lists no branches, still lists worktrees with uncommitted changes, carries no
-  `integration branch` figure, and the board carries the notice
-  `no integration branch: docs/agents/zen.md sets base_branch: none`
+  `base branch` figure, and the board carries the notice
+  `no base branch: docs/agents/zen.md sets base_branch: none`
 
-### Scenario S-049: the integration branch carries the tier its source earns
+### Scenario S-049: the base branch carries the tier its source earns
 
-Added 2026-11-30 by `feat-0111`, pending re-approval.
+Added 2026-11-30 by `feat-0111`, re-approved by Hans Havlik on 2026-12-07 in the round 6 decision round.
 
-- **Given** an integration branch found from each source in turn
+- **Given** a base branch found from each source in turn
 - **When** the board is generated
-- **Then** the figure `integration branch` carries tier Blue when it came from a `.sitrep.json` or
+- **Then** the figure `base branch` carries tier Blue when it came from a `.sitrep.json` or
   `docs/agents/zen.md` that git tracks, tier White labelled `untracked` when it came from either file
   while git does not track it, and tier Purple with provenance `git` when it was discovered from
   `origin`'s default branch or `main`
-- **And** when no integration branch is found, the board carries no such figure, only the notice
+- **And** when no base branch is found, the board carries no such figure, only the notice
 
 ## Proposed Surface
 
@@ -574,7 +588,7 @@ Added 2026-11-30 by `feat-0111`, pending re-approval.
 | board | everything the sitrep derives for one repository |
 | sitrep | the board's short text form, added to a session's context |
 | watermark | per person and per repository: the revision that person last caught up to, stored outside the repository |
-| integration branch | the branch finished work merges into |
+| base branch | the branch finished work merges into, which the board compares local branches against |
 | tracked | held by git at the current revision |
 | tracked test file | a tracked file whose name starts with `test_` or contains `.test.` or `_test.` |
 | typed by a person | marked in the session's transcript as coming from a person, which Claude Code records on each prompt |
@@ -623,10 +637,10 @@ in both the light and the dark theme.
 
 | Tier | Assigned to |
 |---|---|
-| White | a figure over a file git does not track; a hand-entered value; the integration branch read from a `.sitrep.json` or `docs/agents/zen.md` git does not track (S-049) |
+| White | a figure over a file git does not track; a hand-entered value; the base branch read from a `.sitrep.json` or `docs/agents/zen.md` git does not track (S-049) |
 | Green | a task entry, read from a task file |
-| Blue | a figure of kind `value` read from a tracked file; the integration branch read from a tracked `.sitrep.json` or `docs/agents/zen.md` (S-049) |
-| Purple | a figure of kind `count` computed over a tracked file; an entry read from git's current state, including the integration branch discovered as `origin`'s default branch or `main` (S-049) |
+| Blue | a figure of kind `value` read from a tracked file; the base branch read from a tracked `.sitrep.json` or `docs/agents/zen.md` (S-049) |
+| Purple | a figure of kind `count` computed over a tracked file; an entry read from git's current state, including the base branch discovered as `origin`'s default branch or `main` (S-049) |
 | Gold | a Blue or Purple figure pinned to a test name that a tracked test file contains |
 
 A count of entries carries the lowest tier among the entries it counts.
@@ -651,13 +665,14 @@ A count of entries carries the lowest tier among the entries it counts.
 | `watermark` | the revision changed since starts from, and its kind: `caught-up`, `first-look`, `reset` or `explicit` |
 | `waiting`, `blocked`, `in_flight` | entries, each with its tier and provenance |
 | `changed` | the number of commits, closed task ids, updated task ids |
-| `figures` | each figure's name, value, tier and provenance, including `integration branch` when one is found (S-049) |
+| `figures` | each figure's name, value, tier and provenance, including `base branch` when one is found (S-049) |
 | `notices` | one line each |
 
 ### Repository board configuration (optional)
 
 It is committed in the repository it describes, as `.sitrep.json` at the repository's top level.
-With none, the board is derived from task files and git alone.
+With none, the board is derived from task files and git alone. Its field `integration_branch` names
+the base branch, and keeps the name it had before the figure was renamed on 2026-12-07.
 
 | Field | Holds | When omitted |
 |---|---|---|

@@ -164,13 +164,26 @@ something else today.
 | [`doc-sync`](doc-sync.md) | approved | 15 | [conformance](doc-sync.conformance.md) |
 | [`house-review`](house-review.md) | approved | 24 | [conformance](house-review.conformance.md), [verification](house-review.verification.md) |
 | [`install`](install.md) | approved | 29 | [conformance](install.conformance.md), [characterization](install.characterization.md) |
-| [`sitrep`](sitrep.md) | approved | 40 | [conformance](sitrep.conformance.md) (28 of 40 built), [readiness](sitrep.readiness.md) (implementable) |
+| [`orchestrate`](orchestrate.md) | approved | 34 | [conformance](orchestrate.conformance.md) (34 of 34 built; two clauses of S-018 not built) |
+| [`sitrep`](sitrep.md) | approved | 40 | [conformance](sitrep.conformance.md) (37 of 49 conformed), [readiness](sitrep.readiness.md) (implementable) |
 | [`spec-author`](spec-author.md) | approved | 11, one retired | [conformance](spec-author.conformance.md) |
-| [`systematic-debugging`](systematic-debugging.md) | approved | 16 | [conformance](systematic-debugging.conformance.md) (16 of 16), [verification](systematic-debugging.verification.md) |
+| [`systematic-debugging`](systematic-debugging.md) | approved | 22 | [conformance](systematic-debugging.conformance.md) (22 of 22), [verification](systematic-debugging.verification.md) |
 | [`test-author`](test-author.md) | approved | 5 | [conformance](test-author.conformance.md) |
 | [`tracker-links`](tracker-links.md) | approved | 9 | [conformance](tracker-links.conformance.md), [verification](tracker-links.verification.md) |
 | [`validate-skills`](validate-skills.md) | approved | 27 | [conformance](validate-skills.conformance.md), [verification](validate-skills.verification.md) |
 | [`verifier-agent`](verifier-agent.md) | approved | 13 | [conformance](verifier-agent.conformance.md) |
+
+**Recomputed 2026-12-07 by the round 6 close round's fixes**, which recounted the
+`systematic-debugging` row and added `S-034` to the `orchestrate` row, by counting the
+`### Scenario S-NNN` headings in each tabled spec's own file, not by adding to an earlier figure.
+The figure measures the approved specs in the table above, each of which carries a conformance
+matrix: together they hold 317 scenario headings, 316 of them live (`spec-author`'s `S-005` is
+retired). Where a row's Scenarios cell is lower than its file, the spec was amended after the row
+was last edited: `build-adapters` holds 24 headings, `house-review` 27, `install` 30, `sitrep` 49,
+`spec-author` 12, and `validate-skills` 33. [`zen-config`](zen-config.md), whose frontmatter still
+reads `draft`, is not in the table and not in these figures. The figure this paragraph replaces,
+made at `feat-0127` when it added the `orchestrate` row, was 314 headings, 313 live; the paragraphs
+below are the earlier records.
 
 [`sitrep`](sitrep.md) was added and approved on 2026-09-11, after the figures in the next paragraph were computed, so they do not include it. Nor do they include the 2026-11-23 overhaul amendments, which moved three of the counts in the table above: `house-review` from 18 to 24 (`feat-0078`), `spec-author` from 7 to 9 with `S-005` retired (`feat-0076`), and `systematic-debugging` from 15 to 16 (`feat-0077`), and WS4 moved three more: `install` from 18 to 23, `build-adapters` from 20 to 23, and `validate-skills` from 26 to 27 (`feat-0079`), `feat-0083` moved two more: `spec-author` from 9 to 11 and `verifier-agent` from 11 to 13; `chore-0033` moved `install` again, from 23 to 29; and `chore-0098` moved `cloud-executable` from 20 to 22. Each was counted from the spec's own scenario headings on that date.
 

@@ -108,7 +108,7 @@ step is also useful on its own. *(draft)* marks a skill not yet promoted.
   `touched_files`, nothing more), build it with `tdd` at the seams its plan agreed, run its
   acceptance command, have `verifier-agent` check it (run by someone other than the builder), then
   `house-review`, and close it as the repository's lifecycle says.
-- **A bug**: `systematic-debugging` *(draft)* first, then `tdd`. The diagnosis ends in a red command
+- **A bug**: `systematic-debugging` first, then `tdd`. The diagnosis ends in a red command
   and a named cause; that red command is `tdd`'s first failing test, and the fix is built from it.
   Diagnosing never fixes, so the chain is the whole repair.
 - `tdd`: new code, test-first, one red-green slice at a time.
@@ -117,7 +117,7 @@ step is also useful on its own. *(draft)* marks a skill not yet promoted.
   integration branch and reaching the person as one pull request. A person starts it.
 - `fix-batch`: two or more independent quest files to parallel agents, each in its own worktree,
   each starting fresh. A person starts it.
-- `systematic-debugging` *(draft)*: something is broken and the cause is unknown. Builds a red
+- `systematic-debugging`: something is broken and the cause is unknown. Builds a red
   command first and diagnoses; it never fixes, so `tdd` follows it (the bug chain above).
 - `test-author`: tests from an approved spec, or tests that pin legacy behaviour, after the fact.
 - `test-quality`: the lens `tdd`, `test-author` and `fix-batch` use to judge a test.

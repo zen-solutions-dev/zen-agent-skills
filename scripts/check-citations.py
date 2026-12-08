@@ -217,24 +217,9 @@ DOUBLE_QUOTED_KIND = "double-quoted phrase"
 # (round 5 fixes, F3). An entry that excuses nothing fails the run, so a re-audit that
 # fixes a row must also delete its entry. **This list only shrinks**: `tests/test_check_citations.py` pins its
 # ceiling. Measured 2026-11-30 at 57b20e9: 22 unresolved phrases, 19 fixed in their cells,
-# these 3 left.
-DOUBLE_QUOTED_EXCEPTIONS = (
-    ("zen-config.conformance.md",
-     "S-014 a reader without the fact discovers it and says so",
-     "Otherwise discover them, and say that you did",
-     "Diverged because domain-language keyed discovery on the file; feat-0091's D4 fix "
-     "replaced the quoted clause, so the verdict waits on a fresh audit"),
-    ("zen-config.conformance.md",
-     "S-022 a reader does not rely on a block it cannot parse",
-     "use none of it, discover instead",
-     "Conformed on 'use none of it, discover instead'; the four readers now say 'use none "
-     "of it' without the discovery half, so the verdict needs re-deriving"),
-    ("zen-config.conformance.md",
-     "S-039 a re-run over a broken file stops",
-     "when the block does not parse, write nothing and ask the person to repair it by hand",
-     "Diverged because step 6 did not report the validator's findings; feat-0091's D5 fix "
-     "added that, so the verdict waits on a fresh audit"),
-)
+# 3 left, all in the zen-config matrix. On 2026-12-07 chore-0126 re-audited those three rows,
+# requoted their cells, and deleted their entries, which left the list empty.
+DOUBLE_QUOTED_EXCEPTIONS = ()
 
 
 def _exceptions(exceptions):

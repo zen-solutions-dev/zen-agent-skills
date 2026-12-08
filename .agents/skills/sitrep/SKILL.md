@@ -39,7 +39,7 @@ repository declares, each with its tier.
 2. Report what it printed, leading with what waits on the person. Quote the reason each quest is
    waiting (`open question` or `needs a human eye`) and, for a blocked quest, what it waits on.
    In flight is what git holds, not who is working: a stale local branch whose commits the
-   integration branch lacks and an old worktree with leftover changes both count, so name any
+   base branch lacks and an old worktree with leftover changes both count, so name any
    entry that looks stale as possibly stale rather than as live work.
    The board has no list of work that can start now; do not present its silence as "nothing
    ready".
@@ -59,23 +59,23 @@ repository declares, each with its tier.
 | any heading contains the words `held open for a human eye` | |
 
 In flight is read from git, never from a quest's `status`: a worktree with uncommitted changes,
-untracked files included, and a local branch holding commits the integration branch lacks. The
-integration branch is, in this order:
+untracked files included, and a local branch holding commits the base branch lacks. The
+base branch, the branch the board compares against, is, in this order:
 
-1. the `integration_branch` a repository names in `.sitrep.json`;
+1. the `integration_branch` a repository names in `.sitrep.json` (the key keeps its earlier name);
 2. else the `base_branch` in the `zen-config` block of `docs/agents/zen.md`, looked for as
    `origin`'s copy (`origin/<name>`) and then as a local branch;
 3. else `origin`'s default branch;
 4. else `main`.
 
-With none of these, the board lists no branches and says `no integration branch`, and
+With none of these, the board lists no branches and says `no base branch`, and
 `base_branch: none` says the same on purpose. When `.sitrep.json` names a ref that does not
-resolve, the board lists no branches and says `integration branch not found: <ref>`, rather than
+resolve, the board lists no branches and says `base branch not found: <ref>`, rather than
 falling back to the default. Name it as a remote-tracking ref (for example `origin/developer`) when
 it should resolve in a fresh clone too: a local branch name does not exist there until someone
 checks it out. A `base_branch` that names no branch is reported as `base_branch not found` and the
 board goes on to steps 3 and 4; a `docs/agents/zen.md` that does not parse is reported and not
-used. The board shows which branch it chose as the figure `integration branch`, with its tier.
+used. The board shows which branch it chose as the figure `base branch`, with its tier.
 
 A quest under `.quests/done/` never waits on you. Only files git tracks are read, so a quest file that
 exists on one machine and was never committed is not part of the board.
@@ -116,10 +116,10 @@ The board gives each tier to:
 
 | Tier | Given to |
 |---|---|
-| White | a figure over a file git does not hold at the current revision, and a hand-entered value; so the integration branch, when the file that names it is not tracked |
+| White | a figure over a file git does not hold at the current revision, and a hand-entered value; so the base branch, when the file that names it is not tracked |
 | Green | a quest entry, and a count of quest entries: a quest file reports on the work, it is not the work |
-| Blue | a figure of kind `value` read from a tracked file at the current revision; so the integration branch, when a tracked `.sitrep.json` or `docs/agents/zen.md` names it |
-| Purple | a figure of kind `count` computed over a tracked file, and anything read from git's current state, the integration branch discovered from git among them |
+| Blue | a figure of kind `value` read from a tracked file at the current revision; so the base branch, when a tracked `.sitrep.json` or `docs/agents/zen.md` names it |
+| Purple | a figure of kind `count` computed over a tracked file, and anything read from git's current state, the base branch discovered from git among them |
 | Gold | a Blue or Purple figure pinned to a test name a tracked test file contains: the test is the independent check |
 
 A repository declares its own figures in a committed `.sitrep.json` at its top level:

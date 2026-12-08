@@ -1,4 +1,4 @@
-"""Acceptance tests for the integration branch read from zen-config's `base_branch` (feat-0111).
+"""Acceptance tests for the base branch read from zen-config's `base_branch` (feat-0111).
 
 Derived from `docs/spec/sitrep.md`, scenarios S-043 to S-049, the amendment of 2026-11-30 that puts
 `docs/agents/zen.md` between `.sitrep.json` and discovery from git. Each test names the scenario it
@@ -6,7 +6,7 @@ proves in its docstring.
 
 test-quality notes: which branch the board compares against is a fact about real refs, so every
 test runs against a throwaway repository with a local bare remote, never a fake of `git`. Each
-fixture is built so the branches it lists differ by integration branch: `main` at A, `developer`
+fixture is built so the branches it lists differ by base branch: `main` at A, `developer`
 at A plus B, `feature` at B plus C. Against `developer` only `feature` is in flight, with one
 commit; against `main`, `developer` has one and `feature` two. So an assertion on the in-flight
 list tells the sources apart without reading how the script chose.
@@ -128,8 +128,8 @@ def notices(board):
     return [n for n in board["notices"] if n != sitrep.NOTICE_NO_TASKS]
 
 
-def integration_figure(board):
-    matches = [f for f in board["figures"] if f["name"] == "integration branch"]
+def base_figure(board):
+    matches = [f for f in board["figures"] if f["name"] == "base branch"]
     return matches[0] if matches else None
 
 
@@ -141,13 +141,13 @@ AGAINST_MAIN = {"developer": 1, "feature": 2}
 
 class OrderTests(unittest.TestCase):
 
-    def test_s043_zen_config_base_branch_is_the_integration_branch(self):
+    def test_s043_zen_config_base_branch_is_used_when_sitrep_json_names_none(self):
         """S-043: no `.sitrep.json`, `base_branch: developer` held by `origin`: compared with it."""
         repo = Repo(self)
         repo.configure(zen=zen_md("base_branch: developer"))
         board = sitrep.build_board(repo.dir)
         self.assertEqual(branches(board), {"main": 1, "feature": 1})
-        fig = integration_figure(board)
+        fig = base_figure(board)
         self.assertEqual((fig["value"], fig["tier"], fig["provenance"]),
                          ("origin/developer", "blue", ZEN_MD))
 
@@ -156,7 +156,7 @@ class OrderTests(unittest.TestCase):
         repo = Repo(self)
         repo.configure(zen=zen_md("base_branch: developer"), sitrep_json={"figures": []})
         board = sitrep.build_board(repo.dir)
-        self.assertEqual(integration_figure(board)["value"], "origin/developer")
+        self.assertEqual(base_figure(board)["value"], "origin/developer")
 
     def test_s044_sitrep_json_wins_over_base_branch(self):
         """S-044: both name a branch that resolves; `.sitrep.json`'s is the one used."""
@@ -165,7 +165,7 @@ class OrderTests(unittest.TestCase):
                        sitrep_json={"integration_branch": "origin/main"})
         board = sitrep.build_board(repo.dir)
         self.assertEqual(branches(board), {"main": 1, **AGAINST_MAIN})
-        fig = integration_figure(board)
+        fig = base_figure(board)
         self.assertEqual((fig["value"], fig["tier"], fig["provenance"]),
                          ("origin/main", "blue", ".sitrep.json"))
 
@@ -178,16 +178,16 @@ class RefTests(unittest.TestCase):
         repo.configure(zen=zen_md("base_branch: developer"))
         board = sitrep.build_board(repo.dir)
         self.assertEqual(branches(board), {"main": 1, "feature": 1})
-        fig = integration_figure(board)
+        fig = base_figure(board)
         self.assertEqual((fig["value"], fig["tier"], fig["provenance"]), ("developer", "blue", ZEN_MD))
         self.assertEqual(notices(board), [])
 
     def test_s045_with_no_origin_at_all_the_local_branch_is_used(self):
-        """S-045: no remote named `origin`; the local `developer` is still the integration branch."""
+        """S-045: no remote named `origin`; the local `developer` is still the base branch."""
         repo = Repo(self, remote=False)
         repo.configure(zen=zen_md("base_branch: developer"))
         board = sitrep.build_board(repo.dir)
-        self.assertEqual(integration_figure(board)["value"], "developer")
+        self.assertEqual(base_figure(board)["value"], "developer")
         self.assertEqual(branches(board), {"main": 1, "feature": 1})
 
     def test_s046_a_base_branch_that_names_no_branch_is_reported_and_discovery_follows(self):
@@ -197,7 +197,7 @@ class RefTests(unittest.TestCase):
         board = sitrep.build_board(repo.dir)
         self.assertIn("base_branch not found: release (docs/agents/zen.md)", board["notices"])
         self.assertEqual(branches(board), {"main": 1, **AGAINST_MAIN})
-        fig = integration_figure(board)
+        fig = base_figure(board)
         self.assertEqual((fig["value"], fig["tier"], fig["provenance"]), ("origin/main", "purple", "git"))
 
     def test_s046_with_nothing_to_discover_the_board_says_both(self):
@@ -207,9 +207,9 @@ class RefTests(unittest.TestCase):
         repo.configure(zen=zen_md("base_branch: release"))
         board = sitrep.build_board(repo.dir)
         self.assertIn("base_branch not found: release (docs/agents/zen.md)", board["notices"])
-        self.assertIn("no integration branch", board["notices"])
+        self.assertIn("no base branch", board["notices"])
         self.assertEqual(branches(board), {})
-        self.assertIsNone(integration_figure(board))
+        self.assertIsNone(base_figure(board))
 
 
 class AbsentTests(unittest.TestCase):
@@ -241,7 +241,7 @@ class AbsentTests(unittest.TestCase):
                     repo.configure(zen=zen)
                 board = sitrep.build_board(repo.dir)
                 self.assertEqual(branches(board), {"main": 1, **AGAINST_MAIN})
-                fig = integration_figure(board)
+                fig = base_figure(board)
                 self.assertEqual((fig["value"], fig["tier"], fig["provenance"]),
                                  ("origin/main", "purple", "git"))
                 self.assertEqual(notices(board), expected)
@@ -250,11 +250,11 @@ class AbsentTests(unittest.TestCase):
         """S-047: no zen-config and no `origin`: `main`, Purple, from git."""
         repo = Repo(self, remote=False)
         board = sitrep.build_board(repo.dir)
-        fig = integration_figure(board)
+        fig = base_figure(board)
         self.assertEqual((fig["value"], fig["tier"], fig["provenance"]), ("main", "purple", "git"))
         self.assertEqual(branches(board), {"developer": 1, "feature": 2})
 
-    def test_s048_base_branch_none_means_no_integration_branch(self):
+    def test_s048_base_branch_none_means_no_base_branch(self):
         """S-048: `base_branch: none` with `origin/main` present: no branches, worktrees, a notice."""
         repo = Repo(self)
         repo.configure(zen=zen_md("base_branch: none"))
@@ -262,8 +262,8 @@ class AbsentTests(unittest.TestCase):
         board = sitrep.build_board(repo.dir)
         self.assertEqual(branches(board), {})
         self.assertEqual([e["kind"] for e in board["in_flight"]], ["worktree"])
-        self.assertIsNone(integration_figure(board))
-        self.assertIn("no integration branch: docs/agents/zen.md sets base_branch: none",
+        self.assertIsNone(base_figure(board))
+        self.assertIn("no base branch: docs/agents/zen.md sets base_branch: none",
                       board["notices"])
 
 
@@ -274,7 +274,7 @@ class TierTests(unittest.TestCase):
         repo = Repo(self)
         repo.configure(zen=zen_md("base_branch: developer"), track=False)
         board = sitrep.build_board(repo.dir)
-        fig = integration_figure(board)
+        fig = base_figure(board)
         self.assertEqual((fig["value"], fig["tier"], fig["provenance"], fig.get("label")),
                          ("origin/developer", "white", ZEN_MD, "untracked"))
 
@@ -283,7 +283,7 @@ class TierTests(unittest.TestCase):
         repo = Repo(self)
         repo.configure(sitrep_json={"integration_branch": "developer"}, track=False)
         board = sitrep.build_board(repo.dir)
-        fig = integration_figure(board)
+        fig = base_figure(board)
         self.assertEqual((fig["value"], fig["tier"], fig["provenance"], fig.get("label")),
                          ("developer", "white", ".sitrep.json", "untracked"))
 
@@ -295,7 +295,7 @@ class TierTests(unittest.TestCase):
                        sitrep_json={"integration_branch": "origin/main"})
         board = sitrep.build_board(repo.dir, integration="developer")
         self.assertEqual(branches(board), {"main": 1, "feature": 1})
-        fig = integration_figure(board)
+        fig = base_figure(board)
         self.assertEqual((fig["value"], fig["tier"], fig["provenance"], fig.get("label")),
                          ("developer", "white", "argument", None))
 
@@ -303,7 +303,7 @@ class TierTests(unittest.TestCase):
         """S-049: Blue from a tracked file is not labelled."""
         repo = Repo(self)
         repo.configure(zen=zen_md("base_branch: developer"))
-        self.assertNotIn("label", integration_figure(sitrep.build_board(repo.dir)))
+        self.assertNotIn("label", base_figure(sitrep.build_board(repo.dir)))
 
 
 if __name__ == "__main__":

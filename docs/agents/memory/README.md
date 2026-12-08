@@ -7,6 +7,9 @@ line, marked. The layout and the lint are described in the `orchestrate` skill's
 
 ## Entries
 
+- 2026-12-07 [decision] [The orchestrator claim is in use from round 6](2026-12-07-orchestrator-claim-in-use.md): claim at Step 1, release last; no timeout.
+- 2026-12-07 [lesson] [Ask build children to commit their red tests before the fix](2026-12-07-commit-red-tests-separately.md): a squash commit left a verifier nothing to check out red.
+- 2026-12-07 [lesson] [Read a one-way door's spec adversarially before the build, and cap the loop](2026-12-07-adversarial-spec-read-before-build.md): three rounds found 15, 7, then 2 findings.
 - 2026-12-06 [lesson] [A ratchet a child lands binds the orchestrator's own commits](2026-12-06-ratchets-bind-the-orchestrator.md): `R-103` and the citation ratchet each failed on the orchestrator's own work in round 5.
 - 2026-11-27 [lesson] [The "run it once first" half is now in orchestrate](2026-11-27-gate-early-now-in-orchestrate.md): supersedes the 2026-11-26 gate entry's last line.
 - 2026-11-26 [lesson] [Run the adopter's own pre-PR gate early](2026-11-26-run-the-adopters-gate-early.md) (last line superseded 2026-11-27): a local-only gate failed on the person's computer for reasons unrelated to the work.

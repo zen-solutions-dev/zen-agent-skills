@@ -8,8 +8,9 @@ implements it one task at a time, in the order that spec's readiness record sets
 built what waits on the person and what is blocked, `feat-0067` added in-flight work and what
 changed since a revision, `feat-0068` added evidence tiers and declared figures, `feat-0069` adds
 the person's watermark, and the tasks after it add the renderings and the session-start hook.
-`feat-0111` reads the integration branch from `zen-config`'s `base_branch` when `.sitrep.json`
-names none, and puts the integration branch on the board as a figure with its tier.
+`feat-0111` reads the base branch from `zen-config`'s `base_branch` when `.sitrep.json` names
+none, and puts the base branch on the board as a figure with its tier; `chore-0126` gave the
+figure that name, keeping the `.sitrep.json` key `integration_branch` as it was.
 Sections owed to a later task are present in the board with an empty value, so the board's shape
 never changes under a reader.
 
@@ -94,7 +95,7 @@ ZEN_CONFIG_FILE = "docs/agents/zen.md"
 ZEN_CONFIG_VERSION = "1"
 # The fence that opens or closes a block: backticks or tildes, indented at most three spaces.
 ZEN_FENCE_RE = re.compile(r"^ {0,3}(`{3,}|~{3,})(.*)$")
-# Where the integration branch came from when it was passed to build_board() directly.
+# Where the base branch came from when it was passed to build_board() directly.
 SOURCE_ARGUMENT = "argument"
 # One `name` or `name[field=value]` per dotted segment.
 SEGMENT_RE = re.compile(r"^([^\[\]]*)(?:\[([^=\[\]]+)=([^\[\]]*)\])?$")
@@ -114,8 +115,8 @@ KIND_RESET = "reset"
 KIND_EXPLICIT = "explicit"
 
 NOTICE_NO_TASKS = "no task tracking"
-NOTICE_NO_INTEGRATION = "no integration branch"
-NOTICE_BASE_NONE = "no integration branch: docs/agents/zen.md sets base_branch: none"
+NOTICE_NO_INTEGRATION = "no base branch"
+NOTICE_BASE_NONE = "no base branch: docs/agents/zen.md sets base_branch: none"
 NOTICE_ZEN_UNPARSED = ("docs/agents/zen.md could not be parsed, so its base_branch was not used: "
                        "python .quests/validate.py shows why")
 NOTICE_RESET = "watermark reset"
@@ -427,12 +428,12 @@ def _resolves(top, ref):
 
 
 def _integration(top, branch, source):
-    """The `integration branch` figure, with the tier its source earns (S-049).
+    """The `base branch` figure, with the tier its source earns (S-049).
 
     Read from a file: Blue when the current revision holds that file, White and labelled
     `untracked` when it does not. Discovered from git: Purple, like every entry read from git.
     """
-    figure = {"name": "integration branch", "value": branch, "tier": "purple", "provenance": "git"}
+    figure = {"name": "base branch", "value": branch, "tier": "purple", "provenance": "git"}
     if source == SOURCE_ARGUMENT:
         figure.update(tier="white", provenance=SOURCE_ARGUMENT)
     elif source:
@@ -459,7 +460,7 @@ def choose_integration(top, declared=None, source=CONFIG_FILE):
     if declared:
         if _resolves(top, declared):
             return _integration(top, declared, source), []
-        return None, [f"integration branch not found: {declared}"]
+        return None, [f"base branch not found: {declared}"]
     values, notice = read_zen_config(top)
     notices = [notice] if notice else []
     base = values.get("base_branch")
@@ -487,7 +488,7 @@ def resolve_integration(top, declared=None):
 
 
 def branch_entries(top, integration):
-    """Local branches holding commits the integration branch does not, most recent first.
+    """Local branches holding commits the base branch does not, most recent first.
 
     Compared with the integration ref exactly as resolved, so when that is `origin/main`, a local
     `main` carrying unpushed commits is listed: work nobody else can see yet is in flight.

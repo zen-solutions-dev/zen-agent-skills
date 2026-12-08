@@ -1139,12 +1139,52 @@ UNGUARDED_LOAD_RE = re.compile(
 # "its" may name a file of the draft ("read and follow its publishing reference", the
 # maintainer's wording for `new-quest`, round 2 close), and the sentence must go on with a
 # clause starting "; otherwise". The sentence may wrap across lines (plan item (c), retro
-# R-301), but it ends at a full stop, a semicolon, a blank line, the start of a list item,
-# or a fence line, so a guard cannot borrow "; otherwise" from unrelated later text.
-_GUARD_STOP = r"\n[ \t]*\n|\n[ \t]*(?:[-*+]|\d+[.)])[ \t]|\n[ \t]*(?:```|~~~)"
+# R-301), but it ends at a full stop, a semicolon, or a line that starts a new Markdown
+# block, so a guard cannot borrow "; otherwise" from unrelated later text. The block starts
+# are the ones CommonMark (John MacFarlane, spec 0.31) lets interrupt a paragraph: a blank
+# line, a list item, a fence, an ATX heading, a setext underline, a thematic break, an HTML
+# block of types 1 to 6, and a blockquote (bug-0066). An inline tag such as `<id>` (type 7)
+# and a word such as "#12" start no block, so a line opening with one is still a wrap.
+_HTML_BLOCK_TAGS = (
+    "address|article|aside|base|basefont|blockquote|body|caption|center|col|colgroup|dd|"
+    "details|dialog|dir|div|dl|dt|fieldset|figcaption|figure|footer|form|frame|frameset|"
+    "h[1-6]|head|header|hr|html|iframe|legend|li|link|main|menu|menuitem|nav|noframes|ol|"
+    "optgroup|option|p|param|search|section|source|summary|table|tbody|td|tfoot|th|thead|"
+    "title|tr|track|ul")
+_BLOCK_START = "|".join((
+    r"\n",                                                        # blank line
+    r"(?:[-*+]|\d+[.)])[ \t]",                                    # list item
+    r"(?:```|~~~)",                                               # fence
+    r"#{1,6}(?:[ \t]|\n|$)",                                      # ATX heading
+    r"(?:=+|-+)[ \t]*(?:\n|$)",                                   # setext underline
+    r"(?:(?:\*[ \t]*){3,}|(?:-[ \t]*){3,}|(?:_[ \t]*){3,})(?:\n|$)",  # thematic break
+    r"<(?:!--|\?|!\[CDATA\[|![A-Za-z])",                          # HTML types 2 to 5
+    r"(?i:<(?:script|pre|style|textarea)(?:[ \t>]|\n|$))",        # HTML type 1
+    rf"(?i:</?(?:{_HTML_BLOCK_TAGS})(?:[ \t>]|/>|\n|$))",         # HTML type 6
+))
+# A guard outside a blockquote also ends at a quote line. One inside a quote wraps onto the
+# quote's next line, so there the markers are skipped and the other block starts still count.
+_GUARD_STOP = rf"\n[ \t]*(?:>|{_BLOCK_START})"
+_QUOTED_GUARD_STOP = rf"\n(?:[ \t]*>)*[ \t]*(?:{_BLOCK_START})"
+_GUARD_OPEN = (r"\bIf\s+`([a-z0-9][a-z0-9-]*)`\s+is\s+installed,\s+read\s+and\s+follow"
+               r"\s+its?\b")
 GUARD_OPEN_RE = re.compile(
-    r"\bIf\s+`([a-z0-9][a-z0-9-]*)`\s+is\s+installed,\s+read\s+and\s+follow\s+its?\b"
-    rf"((?:(?!{_GUARD_STOP})[^.;])*)(;\s*otherwise\b)?")
+    _GUARD_OPEN + rf"((?:(?!{_GUARD_STOP})[^.;])*)(;\s*otherwise\b)?")
+QUOTED_GUARD_OPEN_RE = re.compile(
+    _GUARD_OPEN + rf"((?:(?!{_QUOTED_GUARD_STOP})[^.;])*)(;\s*otherwise\b)?")
+
+
+def guard_matches(text: str):
+    """Each guard opening in `text`, read to the end of its sentence.
+
+    A guard on a blockquote line is re-read with `QUOTED_GUARD_OPEN_RE`, so its sentence
+    may wrap onto the quote's next line but still ends at a block start inside the quote.
+    """
+    for m in GUARD_OPEN_RE.finditer(text):
+        line = text[text.rfind("\n", 0, m.start()) + 1:m.start()]
+        if re.match(r"[ \t]*>", line):
+            m = QUOTED_GUARD_OPEN_RE.match(text, m.start())
+        yield m
 
 
 def guards_load_of(text: str, name: str) -> bool:
@@ -1156,7 +1196,7 @@ def guards_load_of(text: str, name: str) -> bool:
     ranges = literal_ranges(text)
     return any(m.group(1) == name and m.group(3) is not None
                and not any(a <= m.start() < b for a, b in ranges)
-               for m in GUARD_OPEN_RE.finditer(text))
+               for m in guard_matches(text))
 
 
 def check_draft_references(skill_texts: dict, errors: list, warnings: list) -> None:
@@ -1182,7 +1222,7 @@ def check_draft_references(skill_texts: dict, errors: list, warnings: list) -> N
                           f"name it in backticks, or load it with the guarded form "
                           f"'If `{ref}` is installed, read and follow it; otherwise ...'")
         ranges = literal_ranges(text)
-        for m in GUARD_OPEN_RE.finditer(text):
+        for m in guard_matches(text):
             ref = m.group(1)
             if (ref in drafts and m.group(3) is None
                     and not any(a <= m.start() < b for a, b in ranges)):

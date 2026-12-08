@@ -26,7 +26,7 @@ Every one of these is a draft because nobody has used it on real work yet. Promo
 | `improve-architecture` | it has produced a report a person acted on |
 | `zen` | it has routed a person to the right skill on real work |
 
-`systematic-debugging` was already a draft and now also carries the red-command gate; its promotion is [`feat-0063`](../../.quests/feat-0063-a-second-independent-run-of-systematic-debugging-before-it-ships.md).
+`systematic-debugging` was already a draft and now also carries the red-command gate; its promotion is [`feat-0063`](../../.quests/done/feat-0063-a-second-independent-run-of-systematic-debugging-before-it-ships.md).
 
 ### Links to convert on promotion
 

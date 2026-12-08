@@ -54,12 +54,56 @@ because the excess is steps and gates every run needs; the memory's layout and l
 2. **The repository's setup file**, where it has one: the `zen-config` block in `docs/agents/zen.md`
    (keys `base_branch`, `integration_prefix`, `acceptance`, `tracker`, `default_mode`,
    `merge_policy`, `memory`). Absent file or key: discover the value and say once which you used.
-   Two are never discovered: `merge_policy`'s `self-merge-sampled` opt-in, and the `base_branch`
-   it targets. Absent or unreadable means off, as the Readers rule of `zen-config` and `A8` in
-   [`autonomy.md`](../../rules/autonomy.md) say; nothing is asked or inferred.
+   Three are never discovered. `merge_policy`'s `self-merge-sampled` opt-in, and the
+   `base_branch` it targets: absent or unreadable means off, as the Readers rule of `zen-config`
+   and `A8` in [`autonomy.md`](../../rules/autonomy.md) say. And `integration_prefix` for the
+   claim branch: absent or unusable means plain `orchestrator-claim`, as `claim.py` reads it, and
+   a prefix that makes no valid branch name stops it with exit 2. Nothing is asked or inferred for
+   any of the three.
 3. **The memory index**: the file the `memory` key names, with its entries beside it (in the Zen
    Agent Skills repository, `docs/agents/memory/README.md`), or wherever the repository keeps dated
    notes.
+
+## The orchestrator claim
+
+One orchestrating session holds a repository for a round, through the **orchestrator claim**:
+`claim.json` on the claim branch on `origin`, `<integration_prefix>orchestrator-claim` (the setup
+file's `integration_prefix`; plain `orchestrator-claim` without one). The remote refuses a second
+claim by itself, so two sessions racing cannot both hold it, and nothing makes a claim expire.
+[`scripts/claim.py`](scripts/claim.py) takes, shows and releases it; it is standard-library Python
+calling only `git` 2.24 or later, and its `status` command shows the claim at any time.
+
+- **Take it at Step 1**, before any integration branch is cut or pushed: `claim.py claim --round
+  <round> --integration-branch <name> --session <id>`, with the harness's session id where it
+  exposes one; with none, leave `--session` out and use the token the script prints. `--who` names
+  the person, and git's `user.name` is the default.
+- **Exit 0** (`claimed`, or `resumed`): record the printed `session:` and `commit:` values in the
+  plan, and proceed. After a restart, run `claim` again with the recorded session value; only
+  `resumed`, meaning the claim is still this run's, lets the run proceed from the plan and the
+  remote. `claimed` after a restart stops the run, as Step 5 item 6 says.
+- **Exit 1 or 2: stop.** Tell the person what `claim` printed, as printed (who holds it, the
+  session, the round, the age, and the two release commands). Cut no integration branch, push
+  nothing, and never run `release` yourself: whether another session's claim is stale is the
+  person's call. Exit 2 stops the run too, since one orchestrator per repository cannot be shown.
+- **One repository.** Every child runs in the claimed repository. Work that turns out to need
+  another repository goes to the person as `needs you` in the relay format below, and that line
+  of work stops for this round: start no child there, and claim nothing else.
+- **Release it last**, as Step 8 says. A successor never inherits a claim: the retiring
+  orchestrator releases, and the successor claims afresh.
+- **Where the script cannot run**, the plain git equivalents, with `<b>` the claim branch.
+  Status: `git ls-remote origin refs/heads/<b>`, and when it lists a commit, `git fetch origin
+  refs/heads/<b>` then `git show FETCH_HEAD:claim.json`. Claim: write `claim.json` with the keys
+  `claim_version` (`1`), `who`, `session`, `round`, `integration_branch`, `started` (UTC,
+  `YYYY-MM-DDTHH:MM:SSZ`) and `remote` (`origin`'s URL with no credentials); store it with `git
+  hash-object -w`, make a tree holding only it with `git mktree`, and commit that with `git -c
+  commit.gpgsign=false commit-tree <tree> -m "orchestrator claim"`, with author and committer
+  `orchestrator claim <orchestrator-claim@invalid>` set through the `GIT_AUTHOR_*` and
+  `GIT_COMMITTER_*` variables; push it plainly, never forced, with `git push origin
+  <commit>:refs/heads/<b>`. A refused push means another claim may be there: read it. Release:
+  `git push --force-with-lease=refs/heads/<b>:<commit> origin :refs/heads/<b>`.
+- **For adopters.** The claim branch holds only `claim.json`, so GitHub Actions and GitLab CI,
+  which read their workflow from the pushed branch, run nothing on it; a service that builds every
+  branch whatever it holds, such as a preview deployment, may still build it.
 
 ## Procedure
 
@@ -67,7 +111,9 @@ because the excess is steps and gates every run needs; the memory's layout and l
 
 1. Read the memory index and the setup file, and the entries the goal touches. Check the base
    (`A9`): fetch, and compare your commit with the target branch's tip.
-2. Cut the integration branch from the target tip and push it.
+2. **Take the orchestrator claim**, as "The orchestrator claim" above says, before you cut or
+   push anything; on exit 1 or 2, stop there. Then cut the integration branch from the target
+   tip and push it.
 3. **Probe the remote actions the run will need**, now rather than at the end: on a scratch ref,
    push a branch, delete it, push a tag, delete it; for opening a pull request, confirm the tool or
    token is there without opening one. Record each as allowed or refused, with the refusal's text.
@@ -99,7 +145,8 @@ because the excess is steps and gates every run needs; the memory's layout and l
    request body as unverified under this item's rule. Never merge the side branch. The one
    exception to holding is the quest-file close in Step 5 item 6, which travels with a landing.
 
-Done when the integration branch exists on the remote at the target tip plus the plan commit, every
+Done when this run holds the orchestrator claim, with its session and commit in the plan, the
+integration branch exists on the remote at the target tip plus the plan commit, every
 remote action the run needs is recorded as allowed or refused, where the pre-PR gate is local-only
 it has run once on the person's computer (green, or its failure is the first quest), every one-way
 door in the plan carries the person's recorded answer, and every child has an answer to all five
@@ -231,7 +278,11 @@ named owner.
    running child owns, so it adds no conflict to the merge the landing already asks of them.
    **Push after every landing.** After any restart of this session, check the remote state
    (`git fetch`, `git status -sb`, `git log origin/<integration>..<integration>`) and **re-read the
-   plan** before anything else: the plan and the remote, not memory, say what has landed.
+   plan** before anything else: the plan and the remote, not memory, say what has landed. Then run
+   `claim` with the session value the plan records: `resumed` proceeds. `claimed` means the claim
+   was released meanwhile, which ended it, and going on under the fresh claim would override the
+   person who released it: stop, tell the person what `claim` printed, its release commands
+   included, and wait for their answer. Exit 1 or 2 stops the run, as at Step 1.
 7. **A `fail` or `blocked`** goes back to a fresh child with the verdict's reasons. **Cap: two
    re-dispatches per child**, then it goes to the person with both verdicts. Re-check a fix round
    with a focused verification of what it changed, because a fix tends to bring one small blocker
@@ -293,6 +344,16 @@ lint has run and each finding has a superseding entry or a reason, every recurri
 or none was seen, every friction point has an offer or a reason there was none, and the sampled
 sessions are named.
 
+### Step 8: release the orchestrator claim
+
+The last act of the round, after Step 7 and after any handoff to a successor is written: run
+`claim.py release --commit <the claim's commit, from the plan>`. On exit 0 the round is over;
+stop. On exit 1 or 2, give the person what `release` printed and the release commands in it, to
+run from a checkout where deleting the branch is allowed, and stop. Never release a claim whose
+commit the plan does not record.
+
+Done when `release` exited 0, or the person has its output and the release commands.
+
 ## The relay format
 
 What reaches the person leads with the **outcome** and anything **they must decide**, in that order.
@@ -342,7 +403,7 @@ and `implement-spec` skills, as studied in the 2026-11-24 sources delta in this 
 `feat-0107` on 2026-11-25. Starting slow, the three brakes, capping loops and the five questions per
 child are adapted from his `software-factory` skill at the same quest, where they are asked of a
 factory's tasks. The procedure, the `A8` guards, the remote-action probe, the conflict and relay
-rules, and the cloud and desktop sections are this kit's.
+rules, the orchestrator claim (`feat-0127`), and the cloud and desktop sections are this kit's.
 
 ```provenance
 source: https://raw.githubusercontent.com/mattpocock/skills/d653911/skills/in-progress/chief-of-staff/SKILL.md

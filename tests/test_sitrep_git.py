@@ -11,7 +11,7 @@ throwaway repository with real worktrees, branches, and a local bare remote. A f
 The defect each group protects against:
   worktrees   - uncommitted work reads as nothing in progress, the prototype's failure (S-008)
   branches    - unmerged or unpushed work is invisible (S-009)
-  integration - the board compares against the wrong branch and says nothing (S-009, S-039)
+  base        - the board compares against the wrong branch and says nothing (S-009, S-039)
   changes     - a closed task reads as updated, or an update as nothing (S-011)
 """
 import importlib.util
@@ -128,7 +128,7 @@ class BranchTests(unittest.TestCase):
                     if e["kind"] == "branch"]
         self.assertEqual(branches, [("feature", 1)])
 
-    def test_s009_the_default_branch_of_origin_is_the_integration_branch(self):
+    def test_s009_the_default_branch_of_origin_is_the_base_branch(self):
         """S-009, the surface's default: with no declaration, `origin`'s default branch wins."""
         repo = ThrowawayRepo(self)
         repo.write("a.txt", "a\n")
@@ -147,17 +147,17 @@ class BranchTests(unittest.TestCase):
                           if e["kind"] == "branch"], [("main", 1)])
 
     def test_s009_a_declared_branch_that_does_not_exist_is_reported(self):
-        """S-009's surface: a declared integration branch that does not resolve is named, not replaced."""
+        """S-009's surface: a declared base branch that does not resolve is named, not replaced."""
         repo = ThrowawayRepo(self)
         repo.write("a.txt", "a\n")
         repo.commit()
         self.assertEqual(sitrep.resolve_integration(repo.dir, "developer"),
-                         (None, "integration branch not found: developer"))
+                         (None, "base branch not found: developer"))
 
 
-class NoIntegrationBranchTests(unittest.TestCase):
+class NoBaseBranchTests(unittest.TestCase):
 
-    def test_s039_a_repository_with_no_integration_branch_reports_no_branches_and_says_so(self):
+    def test_s039_a_repository_with_no_base_branch_reports_no_branches_and_says_so(self):
         """S-039: no declaration, no `origin`, no `main`: no branches, worktrees still, and the notice."""
         repo = ThrowawayRepo(self, branch="trunk")
         repo.write("a.txt", "a\n")
@@ -168,7 +168,7 @@ class NoIntegrationBranchTests(unittest.TestCase):
         repo.write("dirty.txt", "uncommitted\n")
 
         board = sitrep.build_board(repo.dir)
-        self.assertIn("no integration branch", board["notices"])
+        self.assertIn("no base branch", board["notices"])
         self.assertEqual([e for e in board["in_flight"] if e["kind"] == "branch"], [])
         self.assertEqual([e["kind"] for e in board["in_flight"]], ["worktree"])
 

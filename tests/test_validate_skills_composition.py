@@ -209,6 +209,82 @@ class GuardedLoadTests(Fixture):
                 self.assertEqual(code, 0, out)
                 self.assertIn("guards the draft 'drafty' with no '; otherwise' clause", out)
 
+    # bug-0066: a line that starts a new Markdown block ends the guard's sentence too, even
+    # with no blank line before it. Each boundary below once let a guard with no fallback
+    # read on into the next block and borrow its "; otherwise" (the systematic-debugging
+    # run 2 record and its check, docs/reviews/2026-12-07-dogfood/). The leak reached both
+    # consumers: no warning, and `guards_load_of` credited the guard.
+    GUARD = "If `drafty` is installed, read and follow it now\n"
+
+    def assert_no_borrowing(self, bodies):
+        for body in bodies:
+            with self.subTest(body=body):
+                self.write("shipped", skill("shipped", body=body))
+                code, out = self.run_main()
+                self.assertEqual(code, 0, out)
+                self.assertIn("guards the draft 'drafty' with no '; otherwise' clause", out)
+                self.assertFalse(vs.guards_load_of(body, "drafty"))
+
+    def test_an_atx_heading_ends_the_guard(self):
+        self.assert_no_borrowing((
+            self.GUARD + "## Next step\nRun the tests; otherwise report.\n",
+            self.GUARD + "# Build; otherwise skip\n",
+            self.GUARD + "   ### Next ###\nRun the tests; otherwise report.\n",
+            self.GUARD + "#\nRun the tests; otherwise report.\n"))
+
+    def test_a_setext_underline_ends_the_guard(self):
+        self.assert_no_borrowing((
+            self.GUARD + "---------\nRun the tests; otherwise report.\n",
+            self.GUARD + "=========\nRun the tests; otherwise report.\n",
+            self.GUARD + "---\nRun the tests; otherwise report.\n"))
+
+    def test_a_blockquote_ends_the_guard(self):
+        self.assert_no_borrowing((
+            self.GUARD + "> Run the tests; otherwise report.\n",
+            self.GUARD + "> A quote\nRun the tests; otherwise report.\n",
+            # A guard inside a quote ends at a block boundary inside the same quote.
+            "> " + self.GUARD + "> ## Next step\n> Run the tests; otherwise report.\n",
+            "> " + self.GUARD + ">\n> Run the tests; otherwise report.\n"))
+
+    def test_a_thematic_break_ends_the_guard(self):
+        self.assert_no_borrowing((
+            self.GUARD + "***\nRun the tests; otherwise report.\n",
+            self.GUARD + "___\nRun the tests; otherwise report.\n",
+            self.GUARD + "_ _ _\nRun the tests; otherwise report.\n"))
+
+    def test_an_html_block_start_ends_the_guard(self):
+        self.assert_no_borrowing((
+            self.GUARD + "<div>\nRun the tests; otherwise report.\n</div>\n",
+            self.GUARD + "<details>\n<summary>More</summary>\nRun the tests; otherwise "
+                         "report.\n</details>\n",
+            self.GUARD + "<!-- run the tests; otherwise report -->\n",
+            self.GUARD + "<pre>\nRun the tests; otherwise report.\n</pre>\n"))
+
+    def test_a_guard_wrapped_across_ordinary_lines_keeps_its_own_otherwise(self):
+        # The control for the five boundaries above: a line that only looks like a block
+        # start is still a wrapped line of the one sentence (AGENTS.md section 5, "the
+        # sentence may wrap across lines"), and must pass before the fix and after it.
+        for body in (
+                "If `drafty` is installed, read and follow it now, before the\nnext step; "
+                "otherwise skip it.\n",
+                "If `drafty` is installed, read and follow it now for issue\n#12; "
+                "otherwise skip it.\n",
+                "If `drafty` is installed, read and follow it now, tagged\n#hashtag; "
+                "otherwise skip it.\n",
+                # An inline tag cannot interrupt a paragraph (CommonMark HTML block type 7).
+                "If `drafty` is installed, read and follow it now with the\n<id> of the "
+                "quest; otherwise skip it.\n",
+                "If `drafty` is installed, read and follow it now, then pass\n--verbose; "
+                "otherwise skip it.\n",
+                # Wrapped inside a blockquote: the continuation line carries the marker.
+                "> If `drafty` is installed, read and follow it now, before the\n> next "
+                "step; otherwise skip it.\n"):
+            with self.subTest(body=body):
+                self.write("shipped", skill("shipped", body=body))
+                code, out = self.run_main()
+                self.assertIn("0 error(s), 0 warning(s)", out)
+                self.assertTrue(vs.guards_load_of(body, "drafty"))
+
     def test_a_guard_wrapped_inside_a_list_item_is_accepted(self):
         self.write("shipped", skill("shipped", body=(
             "- If `drafty` is installed, read and follow it now, before the\n  next step; "
