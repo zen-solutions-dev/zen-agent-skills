@@ -270,11 +270,15 @@ class GuardedLoadTests(Fixture):
                          "report |\n",
             # A header row with no outer pipes is still a table header.
             self.GUARD + "Step | Then\n--- | ---\nbuild | run; otherwise report\n",
+            # The header row itself holds the "; otherwise": the table starts there.
+            self.GUARD + "| Run the tests; otherwise report |\n|---|\n",
+            self.GUARD + "Run the tests; otherwise report | Then\n--- | ---\n",
             # The guard's own line as the header row: its cell ends at the row's end.
             self.GUARD + "| --- |\n| run; otherwise report |\n",
             # Inside a blockquote, the table's rows carry the quote marker.
             "> " + self.GUARD + "> | Step | Then |\n> |---|---|\n> | build | run; "
-                                "otherwise report |\n"))
+                                "otherwise report |\n",
+            "> " + self.GUARD + "> | Run the tests; otherwise report |\n> |---|\n"))
 
     def test_a_pipe_in_prose_does_not_end_the_guard(self):
         # The control for the table boundary: a `|` with no delimiter row under it is
@@ -287,7 +291,11 @@ class GuardedLoadTests(Fixture):
                 "If `drafty` is installed, read and follow it now, a | b\nthen c; "
                 "otherwise skip it.\n",
                 "> If `drafty` is installed, read and follow it now, piping the output\n"
-                "> | tee log; otherwise skip it.\n"):
+                "> | tee log; otherwise skip it.\n",
+                # A pipeless dash line is a setext underline, not a delimiter row, so the
+                # line above it is no table header and the wrap keeps its "; otherwise".
+                "If `drafty` is installed, read and follow it now, before the\nnext step; "
+                "otherwise skip it\n---\n"):
             with self.subTest(body=body):
                 self.write("shipped", skill("shipped", body=body))
                 code, out = self.run_main()
