@@ -2,7 +2,7 @@
 id: chore-0133
 title: Diagnose the test suite gate that failed once under concurrent load on 2026-12-07
 type: chore
-status: open
+status: done
 priority: P2
 parent: "ROADMAP Campaign G: rollout (round 7 plan, docs/reviews/2026-12-08-kit-r7-plan.md)"
 depends_on: []
