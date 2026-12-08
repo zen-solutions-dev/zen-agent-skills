@@ -203,20 +203,24 @@ class PrivateTermsTests(unittest.TestCase):
         self.assertIn("a.md:1:", out)
         self.assertIn("line 1 of the term list", out)
 
-    def test_a_term_in_a_file_path_is_a_finding_and_the_path_is_never_printed(self):
-        # F2 (round 5 fixes): a term in a tracked file's path is found, and the finding
-        # prints a placeholder, because the path would echo the term.
+    def assert_no_term_in_any_case(self, out, *terms):
+        for term in terms:
+            with self.subTest(leaked=term):
+                self.assertNotIn(term.casefold(), out.casefold())
+
+    def test_a_term_in_a_file_path_is_a_finding_shown_with_the_term_masked(self):
+        # F2 (round 5 fixes) found a term in a path; bug-0131: the finding shows the path
+        # with the term masked, so the owner can find the file and the term never prints.
         self.default_list(f"{TERM_A}\n{TERM_B}\n")
         Path(self.root, "docs", TERM_B).mkdir(parents=True)
         Path(self.root, "docs", TERM_B, "notes.md").write_text("clean text\n",
                                                                  encoding="utf-8")
         code, out = self.run_terms()
         self.assertEqual(1, code, out)
-        self.assertIn(f"{ss.PATH_PLACEHOLDER}: its path holds the private term on line 2 "
-                      f"of the term list", out)
+        self.assertIn("docs/***/notes.md: its path holds the private term on line 2 "
+                      "of the term list", out)
         self.assertIn("1 finding(s)", out)
-        self.assertNotIn(TERM_B, out)
-        self.assertNotIn("notes.md", out)
+        self.assert_no_term_in_any_case(out, TERM_A, TERM_B)
 
     def test_a_term_in_the_path_of_a_skipped_binary_file_is_still_found(self):
         # F2: the contents of a binary are skipped, its path is not.
@@ -224,19 +228,49 @@ class PrivateTermsTests(unittest.TestCase):
         Path(self.root, f"{TERM_B}-logo.png").write_bytes(b"\0\x89PNG")
         code, out = self.run_terms()
         self.assertEqual(1, code, out)
-        self.assertIn(f"{ss.PATH_PLACEHOLDER}: its path holds the private term on line 1", out)
-        self.assertNotIn(TERM_B, out)
+        self.assertIn("***-logo.png: its path holds the private term on line 1", out)
+        self.assert_no_term_in_any_case(out, TERM_B)
 
-    def test_a_content_finding_in_a_file_whose_path_holds_a_term_prints_no_path(self):
+    def test_a_content_finding_in_a_file_whose_path_holds_a_term_masks_the_term(self):
         self.default_list(f"{TERM_A}\n{TERM_B}\n")
         Path(self.root, f"{TERM_B}.md").write_text(f"ok\nby {TERM_A}\n", encoding="utf-8")
         code, out = self.run_terms()
         self.assertEqual(1, code, out)
-        self.assertIn(f"{ss.PATH_PLACEHOLDER}:2: holds the private term on line 1", out)
+        self.assertIn("***.md:2: holds the private term on line 1", out)
+        self.assertIn("***.md: its path holds the private term on line 2", out)
         self.assertIn("2 finding(s)", out)
-        for leaked in (TERM_A, TERM_B):
-            with self.subTest(leaked=leaked):
-                self.assertNotIn(leaked, out)
+        self.assert_no_term_in_any_case(out, TERM_A, TERM_B)
+
+    def test_a_term_in_path_and_content_in_another_case_than_the_list_is_masked(self):
+        # bug-0131: matching ignores case, so masking must too. Two terms in one path,
+        # each in a case the list does not use, and the first in the content as well.
+        self.default_list(f"{TERM_A}\n{TERM_B}\n")
+        folder = Path(self.root, "docs", TERM_A.upper())
+        folder.mkdir(parents=True)
+        Path(folder, f"from-{TERM_B.upper()}.md").write_text(
+            f"ok\nsigned {TERM_A.lower()}\n", encoding="utf-8")
+        code, out = self.run_terms()
+        self.assertEqual(1, code, out)
+        self.assertIn("docs/***/from-***.md: its path holds the private term on line 1", out)
+        self.assertIn("docs/***/from-***.md: its path holds the private term on line 2", out)
+        self.assertIn("docs/***/from-***.md:2: holds the private term on line 1", out)
+        self.assertIn("3 finding(s)", out)
+        self.assert_no_term_in_any_case(out, TERM_A, TERM_B)
+
+    def test_a_could_not_run_message_never_echoes_a_term(self):
+        # bug-0131: an exception's text can carry a path, and so a term.
+        self.default_list(f"{TERM_B}\n")
+
+        def broken(command, **_):
+            raise ValueError(f"cannot list docs/{TERM_B.upper()}/notes.md")
+
+        buf = io.StringIO()
+        code = ss.main(["--private-terms"], root=self.root, runner=broken, out=buf,
+                       env={}, home=self.home)
+        out = buf.getvalue()
+        self.assertEqual(2, code, out)
+        self.assertIn("could not run: ValueError: cannot list docs/***/notes.md", out)
+        self.assert_no_term_in_any_case(out, TERM_B)
 
     def test_the_default_mode_still_scans_for_credentials(self):
         self.default_list(f"{TERM_A}\n")
