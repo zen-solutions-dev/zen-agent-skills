@@ -70,6 +70,7 @@ Contents, derived from the task log (2026-07-23 to 2026-07-29, now in [`docs/his
 
 ## Task log
 
+- [x] (2026-12-08) Closed [`chore-0129`](.quests/done/chore-0129-record-round-6-re-approvals-and-drop-the-draft-labels.md): the maintainer's re-approval of round 6's spec amendments recorded (`zen-config`, `systematic-debugging`, `sitrep`, `orchestrate`); `zen-config`'s Readers table no longer calls `orchestrate` and `sitrep` drafts (D-003).
 - [x] (2026-12-07) Closed [`feat-0128`](.quests/done/feat-0128-tighten-systematic-debugging-then-promote-it.md): `systematic-debugging` promoted to shipped (`spine`, `all`) after its second, checked run; step 8 separates a trial from a repair and lists a confirmed cause's sibling symptoms (S-021, S-022, pending re-approval).
 - [x] (2026-12-07) Closed [`bug-0066`](.quests/done/bug-0066-guard-check-borrows-otherwise-across-block-boundaries.md): the guard check in `validate-skills.py` ends a guard's sentence at an ATX heading, setext underline, blockquote, thematic break or HTML block start, so it cannot borrow a later "; otherwise"; one test per boundary, red first.
 - [x] (2026-12-07) Closed [`feat-0127`](.quests/done/feat-0127-one-orchestrator-claim-per-repository.md): `orchestrate` holds one orchestrator claim per repository on `origin` (`claim.py`: status, claim, release under a lease), claims at Step 1 and releases last; 33 scenarios, two S-018 clauses not built.
