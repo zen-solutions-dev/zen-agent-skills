@@ -13,7 +13,7 @@ touched_files:
   - .agents/skills/domain-language/SKILL.md
   - docs/spec/zen-config.conformance.md
   - scripts/check-citations.py
-  - tests/test_domain_language_discovery.py
+  - tests/
   - .claude-plugin/
 created: 2026-12-08
 ---
@@ -24,7 +24,7 @@ created: 2026-12-08
 
 ## Scope
 
-**In scope:** one sentence in `.agents/skills/domain-language/SKILL.md`, worded like its siblings', telling the reader to say, once, which fact it discovered rather than read from the setup file. A test that fails before and passes after (a text test over the skill, mirroring any existing skill-text test in `tests/`). The S-014 row of the conformance matrix, re-audited to Conformed with evidence, and S-014 off the citation audit's exception list in `scripts/check-citations.py` if it is there. Regenerate `.claude-plugin/` with `python scripts/build-adapters.py --marketplace` in the same commit as the skill edit.
+**In scope:** one sentence in `.agents/skills/domain-language/SKILL.md`, worded like its siblings', telling the reader to say, once, which fact it discovered rather than read from the setup file. A new test under `tests/` (the quest names the directory, since the backlog gate fails on a path that does not exist yet) that fails before and passes after (a text test over the skill, mirroring any existing skill-text test in `tests/`). The S-014 row of the conformance matrix, re-audited to Conformed with evidence, and S-014 off the citation audit's exception list in `scripts/check-citations.py` if it is there. Regenerate `.claude-plugin/` with `python scripts/build-adapters.py --marketplace` in the same commit as the skill edit.
 
 **Out of scope:** the spec `docs/spec/zen-config.md` (another child owns it this round); any other skill; S-022 and S-039 rows.
 
