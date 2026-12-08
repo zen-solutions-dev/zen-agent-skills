@@ -78,6 +78,15 @@ class TestS014ReaderSaysAFactCameFromDiscovery(unittest.TestCase):
                               f"{skill}: the section {heading!r} no longer tells the reader to "
                               f"say a fact came from discovery (zen-config S-014)")
 
+    def test_a_phrase_inside_an_html_comment_is_not_in_the_section(self):
+        # chore-0136: a comment is not rendered, so a reader never sees an instruction kept
+        # in one, and a skill that holds the phrase only in a comment must fail S-014.
+        for text in ("## H\n\n<!-- say which source you used -->\nbody\n",
+                     "## H\n\n<!--\nsay which source you used\n-->\nbody\n"):
+            with self.subTest(text=text):
+                self.assertNotIn("say which source you used", section(text, "## H"))
+                self.assertIn("body", section(text, "## H"))
+
     def test_section_helper_fails_on_a_missing_heading(self):
         # A check that cannot fail is unchecked: the scoping helper must refuse a heading
         # that is not there rather than return an empty string an assertion could pass over.

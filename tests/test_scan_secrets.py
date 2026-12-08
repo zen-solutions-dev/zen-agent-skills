@@ -76,6 +76,16 @@ class ScanTests(unittest.TestCase):
             Path(tmp, ".git", "config").write_text(SAMPLES["GitHub token"], encoding="utf-8")
             self.assertEqual([], ss.scan(Path(tmp), no_git)[0])
 
+    def test_the_tree_walk_skips_the_checks_directory(self):
+        # chore-0136: `run-checks.py` keeps failed gates' output under `.checks/`
+        # (chore-0135), gitignored, so git's view never lists it; the no-git walk must not
+        # either, or a kept log quoting a credential-shaped string fails the scan.
+        with tempfile.TemporaryDirectory() as tmp:
+            Path(tmp, ".checks", "run").mkdir(parents=True)
+            Path(tmp, ".checks", "run", "test-suite.log").write_text(
+                SAMPLES["GitHub token"], encoding="utf-8")
+            self.assertEqual([], ss.scan(Path(tmp), no_git)[0])
+
     def test_this_repository_is_clean(self):
         findings, scanned, _ = ss.scan()
         self.assertGreater(scanned, 0)
@@ -256,6 +266,29 @@ class PrivateTermsTests(unittest.TestCase):
         self.assertIn("docs/***/from-***.md:2: holds the private term on line 1", out)
         self.assertIn("3 finding(s)", out)
         self.assert_no_term_in_any_case(out, TERM_A, TERM_B)
+
+    def test_a_term_twice_in_one_path_is_masked_at_each_occurrence(self):
+        # chore-0136: kills "mask only the first occurrence".
+        self.default_list("acme\n")
+        Path(self.root, "docs", "acme").mkdir(parents=True)
+        Path(self.root, "docs", "acme", "acme-notes.md").write_text("clean text\n",
+                                                                    encoding="utf-8")
+        code, out = self.run_terms()
+        self.assertEqual(1, code, out)
+        self.assertIn("docs/***/***-notes.md: its path holds the private term on line 1",
+                      out)
+        self.assert_no_term_in_any_case(out, "acme")
+
+    def test_a_casefold_that_changes_length_before_a_match_masks_the_right_characters(self):
+        # chore-0136: a sharp s casefolds to "ss", one character longer, so every later
+        # position in the folded path is one past the original. Kills "drop the
+        # casefold-to-original position mapping", which would mask "cme." instead.
+        self.default_list("acme\n")
+        Path(self.root, "ß-acme.md").write_text("clean text\n", encoding="utf-8")
+        code, out = self.run_terms()
+        self.assertEqual(1, code, out)
+        self.assertIn("ß-***.md: its path holds the private term on line 1", out)
+        self.assert_no_term_in_any_case(out, "acme")
 
     def test_a_could_not_run_message_never_echoes_a_term(self):
         # bug-0131: an exception's text can carry a path, and so a term.

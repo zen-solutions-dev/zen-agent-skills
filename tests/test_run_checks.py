@@ -1262,6 +1262,41 @@ class KeptOutputTests(unittest.TestCase):
         rc.run_all([failing], out=buf)
         self.assertNotIn(self.MARKER, buf.getvalue())
 
+    def test_main_with_the_real_gate_set_keeps_output_in_the_checks_directory(self):
+        # chore-0136: kills "main keeps nothing". `run_all` is replaced so no real gate
+        # runs, and the scope is stubbed so the call never reads this checkout's state.
+        seen = {}
+
+        def fake_run_all(the_gates, runner, out, scope, log_dir):
+            seen["log_dir"] = log_dir
+            return 0
+
+        saved_run_all, saved_decide = rc.run_all, rc._change_scope.decide
+        rc.run_all = fake_run_all
+        rc._change_scope.decide = lambda *a, **k: ("full", "stubbed for the test")
+        try:
+            self.assertEqual(0, rc.main([]))
+        finally:
+            rc.run_all, rc._change_scope.decide = saved_run_all, saved_decide
+        self.assertEqual(rc.CHECKS_DIR, seen["log_dir"])
+
+    def test_a_log_dir_that_cannot_be_written_says_so_and_keeps_the_verdict(self):
+        # chore-0136: the write-failure branch. A file where the directory should be makes
+        # the write fail; the report says the output was not kept, and the verdict and the
+        # gate's own output are what they would have been.
+        blocked = self.log_dir / "not-a-directory"
+        blocked.write_text("", encoding="utf-8")
+        failing = rc.Gate("bad", [[rc.PY, "-c", "import sys; print('oops 1'); sys.exit(1)"]])
+        buf = io.StringIO()
+        code = rc.run_all([failing], None, buf, log_dir=blocked)
+        report = buf.getvalue()
+        self.assertEqual(1, code, report)
+        self.assertIn("full output not kept: ", report)
+        self.assertNotIn(self.MARKER, report)
+        self.assertIn("----- bad: failed -----", report)
+        self.assertIn("oops 1", report)
+        self.assertIn("0 passed, 1 failed, 0 could not run.", report)
+
     def test_the_real_run_keeps_output_in_a_gitignored_directory(self):
         self.assertEqual(REPO_ROOT / ".checks", rc.CHECKS_DIR)
         if shutil.which("git") is None:
