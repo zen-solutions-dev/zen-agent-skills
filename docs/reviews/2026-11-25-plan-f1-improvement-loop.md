@@ -1,6 +1,6 @@
 # Plan F1: a daily improvement loop
 
-Status: **plan only, nothing built or scheduled.** Written 2026-11-25 for quest [`chore-0110`](../../.quests/chore-0110-plan-the-daily-improvement-loop.md), Phase 3 of the [round 2 plan](2026-11-25-marjana-r2-plan.md). Decision F1 in [the decision record](2026-11-25-marjana-decisions.md) says yes and leaves the repositories open. The [round 2 handoff](2026-11-25-round-2-handoff.md), section 3: "Do not schedule recurring jobs on any repository (F1) without the maintainer naming the repository."
+Status: **plan only, nothing built or scheduled.** Written 2026-11-25 for quest [`chore-0110`](../../.quests/done/chore-0110-plan-the-daily-improvement-loop.md), Phase 3 of the [round 2 plan](2026-11-25-marjana-r2-plan.md). Decision F1 in [the decision record](2026-11-25-marjana-decisions.md) says yes and leaves the repositories open. The [round 2 handoff](2026-11-25-round-2-handoff.md), section 3: "Do not schedule recurring jobs on any repository (F1) without the maintainer naming the repository."
 
 ## Goal
 

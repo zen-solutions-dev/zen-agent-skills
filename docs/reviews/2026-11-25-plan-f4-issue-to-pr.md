@@ -1,6 +1,6 @@
 # Plan F4: an issue-to-PR loop for public repositories
 
-Status: **plan only, nothing built.** Written 2026-11-25 for quest [`chore-0113`](../../.quests/chore-0113-plan-the-issue-to-pr-loop.md), Phase 3 of the [round 2 plan](2026-11-25-marjana-r2-plan.md). Decision F4 in [the decision record](2026-11-25-marjana-decisions.md): yes.
+Status: **plan only, nothing built.** Written 2026-11-25 for quest [`chore-0113`](../../.quests/done/chore-0113-plan-the-issue-to-pr-loop.md), Phase 3 of the [round 2 plan](2026-11-25-marjana-r2-plan.md). Decision F4 in [the decision record](2026-11-25-marjana-decisions.md): yes.
 
 ## Goal
 

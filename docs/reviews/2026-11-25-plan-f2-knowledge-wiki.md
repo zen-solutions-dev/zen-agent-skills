@@ -1,6 +1,6 @@
 # Plan F2: a knowledge wiki fed by your channels
 
-Status: **plan only, nothing built.** Written 2026-11-25 for quest [`chore-0111`](../../.quests/chore-0111-plan-the-knowledge-wiki.md), Phase 3 of the [round 2 plan](2026-11-25-marjana-r2-plan.md). Decision F2 in [the decision record](2026-11-25-marjana-decisions.md): yes. The wiki lives **outside this repository**; the ops repository is out of scope for this round ([handoff](2026-11-25-round-2-handoff.md), section 3), so nothing here touches it.
+Status: **plan only, nothing built.** Written 2026-11-25 for quest [`chore-0111`](../../.quests/done/chore-0111-plan-the-knowledge-wiki.md), Phase 3 of the [round 2 plan](2026-11-25-marjana-r2-plan.md). Decision F2 in [the decision record](2026-11-25-marjana-decisions.md): yes. The wiki lives **outside this repository**; the ops repository is out of scope for this round ([handoff](2026-11-25-round-2-handoff.md), section 3), so nothing here touches it.
 
 ## Goal
 

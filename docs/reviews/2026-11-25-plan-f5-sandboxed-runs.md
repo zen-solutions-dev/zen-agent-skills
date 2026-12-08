@@ -1,6 +1,6 @@
 # Plan F5: sandboxed runs for untrusted code and skills
 
-Status: **plan only, nothing built.** Written 2026-11-25 for quest [`chore-0114`](../../.quests/chore-0114-plan-sandboxed-runs.md), Phase 3 of the [round 2 plan](2026-11-25-marjana-r2-plan.md). Decision F5 in [the decision record](2026-11-25-marjana-decisions.md): yes.
+Status: **plan only, nothing built.** Written 2026-11-25 for quest [`chore-0114`](../../.quests/done/chore-0114-plan-sandboxed-runs.md), Phase 3 of the [round 2 plan](2026-11-25-marjana-r2-plan.md). Decision F5 in [the decision record](2026-11-25-marjana-decisions.md): yes.
 
 ## Goal
 
