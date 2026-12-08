@@ -1,6 +1,6 @@
 # Diagnosis: the `test suite` gate that failed once under concurrent load
 
-The `systematic-debugging` record for [`chore-0133`](../../.quests/chore-0133-diagnose-the-test-suite-gate-flake.md), round 7, 2026-12-08. Written by the `chore-0133` debugging child, run unattended (mode afk), so the ranked hypotheses below were not shown to a person before the trials.
+The `systematic-debugging` record for [`chore-0133`](../../.quests/done/chore-0133-diagnose-the-test-suite-gate-flake.md), round 7, 2026-12-08. Written by the `chore-0133` debugging child, run unattended (mode afk), so the ranked hypotheses below were not shown to a person before the trials.
 
 **Investigation bound, declared before the first trial: five disproved hypotheses.** The reproduction was time-boxed to about 45 minutes of wall-clock runs, as the brief asked.
 
