@@ -2,7 +2,7 @@
 id: bug-0131
 title: Stop the private terms gate printing, verbatim, a file path that holds a private term
 type: bug
-status: open
+status: done
 priority: P1
 parent: "ROADMAP Campaign G: rollout (round 7 plan, docs/reviews/2026-12-08-kit-r7-plan.md)"
 depends_on: []

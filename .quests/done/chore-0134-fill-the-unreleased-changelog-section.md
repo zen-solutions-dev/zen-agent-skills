@@ -2,7 +2,7 @@
 id: chore-0134
 title: Fill CHANGELOG's empty Unreleased section with what developer carries since v0.2.0
 type: chore
-status: open
+status: done
 priority: P2
 parent: "ROADMAP Campaign G: rollout (round 7 plan, docs/reviews/2026-12-08-kit-r7-plan.md)"
 depends_on: []

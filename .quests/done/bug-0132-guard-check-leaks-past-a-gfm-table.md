@@ -2,7 +2,7 @@
 id: bug-0132
 title: Stop the guard-sentence check borrowing a "; otherwise" across a GFM table that follows the guard
 type: bug
-status: open
+status: done
 priority: P2
 parent: "ROADMAP Campaign G: rollout (round 7 plan, docs/reviews/2026-12-08-kit-r7-plan.md)"
 depends_on: []
@@ -16,7 +16,7 @@ created: 2026-12-08
 
 ## Problem
 
-[`bug-0066`](done/bug-0066-guard-check-borrows-otherwise-across-block-boundaries.md) stopped the guarded-draft check in `scripts/validate-skills.py` borrowing a later "; otherwise" across a heading or another block boundary. Its verifier recorded one case still out of scope: a GitHub Flavored Markdown table directly after a guard sentence, with no blank line, still lets the check reach past it. CommonMark does not let a table interrupt a paragraph, but GFM renderers do, so a reader sees a table where the check sees one paragraph.
+[`bug-0066`](bug-0066-guard-check-borrows-otherwise-across-block-boundaries.md) stopped the guarded-draft check in `scripts/validate-skills.py` borrowing a later "; otherwise" across a heading or another block boundary. Its verifier recorded one case still out of scope: a GitHub Flavored Markdown table directly after a guard sentence, with no blank line, still lets the check reach past it. CommonMark does not let a table interrupt a paragraph, but GFM renderers do, so a reader sees a table where the check sees one paragraph.
 
 ## Scope
 
