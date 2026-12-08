@@ -28,3 +28,6 @@ repoprompt-workflows-main
 
 # Observatory store: derived data, rebuildable from the corpus (feat-0053)
 .observatory/
+
+# run-checks.py: full output of each failed or could-not-run gate, one directory per run (chore-0135)
+.checks/
