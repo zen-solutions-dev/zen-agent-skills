@@ -1,6 +1,6 @@
 # Plan F4: an issue-to-PR loop for public repositories
 
-Status: **plan only, nothing built.** Written 2026-11-25 for quest [`chore-0113`](../../.quests/chore-0113-plan-the-issue-to-pr-loop.md), Phase 3 of the [round 2 plan](2026-11-25-marjana-r2-plan.md). Decision F4 in [the decision record](2026-11-25-marjana-decisions.md): yes.
+Status: **plan only, nothing built.** Written 2026-11-25 for quest [`chore-0113`](../../.quests/done/chore-0113-plan-the-issue-to-pr-loop.md), Phase 3 of the [round 2 plan](2026-11-25-marjana-r2-plan.md). Decision F4 in [the decision record](2026-11-25-marjana-decisions.md): yes.
 
 ## Goal
 
@@ -53,7 +53,23 @@ Medium: the issue-to-quest reference and a dogfood run (one or two quests), the 
 ## Questions for the maintainer
 
 1. **Which public repository should the issue-to-PR loop start on?** (a) Zen Agent Skills, recommended: it is public, has issue templates and a full acceptance command; (b) another repository you plan to make public, which you name.
+
+   **Answered 2026-12-08 by Hans Havlik in the round 7 decision round:** (a), Zen Agent Skills.
+
 2. **What starts the loop on an issue?** (a) You add the `role.ready-agent` label after `triage` recommends it, recommended: a person's act, never the issue's text, starts the work; (b) `triage`'s recommendation alone, with you able to stop it.
+
+   **Answered 2026-12-08 by Hans Havlik in the round 7 decision round:** (a), his `role.ready-agent` label, added after `triage` recommends it, so a person's act starts the work.
+
 3. **Whose issues may the loop take?** (a) Anyone's, since your label is the gate, recommended; (b) only issues filed by collaborators.
+
+   **Answered 2026-12-08 by Hans Havlik in the round 7 decision round:** (a), anyone's issues, since his label is the gate.
+
 4. **Should the agent ever comment on the issue?** (a) No: the draft pull request links the issue and that is the only public trace, recommended; (b) yes, one comment linking the pull request.
+
+   **Answered 2026-12-08 by Hans Havlik in the round 7 decision round:** (a), no comment: the draft pull request links the issue, and that is the only public trace.
+
 5. **What label text should this repository use for the five roles?** (a) `ready-for-agent`, `ready-for-human`, `needs-info`, `blocked`, `wontfix`, recommended as plain and common; (b) the labels the repository already has, which you name.
+
+   **Answered 2026-12-08 by Hans Havlik in the round 7 decision round:** (a), `ready-for-agent`, `ready-for-human`, `needs-info`, `blocked`, `wontfix`.
+
+**What the answers settle.** The loop starts on this repository, takes any issue only once the maintainer labels it `role.ready-agent`, leaves no trace on the issue beyond the draft pull request's link, and uses the five plain role labels. Recording the answers sets no label and triages no issue: the issue-to-quest reference, its dogfood run and the scheduled scan each become their own quests in a later round, the scan after F1's runtime is built.

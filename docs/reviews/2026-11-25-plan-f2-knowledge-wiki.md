@@ -1,6 +1,6 @@
 # Plan F2: a knowledge wiki fed by your channels
 
-Status: **plan only, nothing built.** Written 2026-11-25 for quest [`chore-0111`](../../.quests/chore-0111-plan-the-knowledge-wiki.md), Phase 3 of the [round 2 plan](2026-11-25-marjana-r2-plan.md). Decision F2 in [the decision record](2026-11-25-marjana-decisions.md): yes. The wiki lives **outside this repository**; the ops repository is out of scope for this round ([handoff](2026-11-25-round-2-handoff.md), section 3), so nothing here touches it.
+Status: **plan only, nothing built.** Written 2026-11-25 for quest [`chore-0111`](../../.quests/done/chore-0111-plan-the-knowledge-wiki.md), Phase 3 of the [round 2 plan](2026-11-25-marjana-r2-plan.md). Decision F2 in [the decision record](2026-11-25-marjana-decisions.md): yes. The wiki lives **outside this repository**; the ops repository is out of scope for this round ([handoff](2026-11-25-round-2-handoff.md), section 3), so nothing here touches it.
 
 ## Goal
 
@@ -42,6 +42,19 @@ Medium to large: a draft skill for the procedure (one quest, plus a dogfood reco
 ## Questions for the maintainer
 
 1. **Where should the knowledge wiki live?** (a) A new private repository just for the wiki, recommended: it keeps private messages out of every repository that is or may become public; (b) inside the ops repository, a later session's work; (c) a shared document folder instead of a git repository.
+
+   **Answered 2026-12-08 by Hans Havlik in the round 7 decision round:** (a), a new private repository just for the wiki.
+
 2. **Which channel should the wiki ingest first?** (a) One chat channel you name, recommended: one narrow source, easy to judge; (b) one email label you name; (c) your social posts; (d) meeting notes.
+
+   **Answered 2026-12-08 by Hans Havlik in the round 7 decision round:** (a), one chat channel, which he names later, outside the kit.
+
 3. **How much of a message may a wiki page keep?** (a) A summary, a link to the source and at most a short quote, recommended: least exposure of other people's words; (b) full message text, for search.
+
+   **Answered 2026-12-08 by Hans Havlik in the round 7 decision round:** (a), a summary, a link to the source and at most a short quote.
+
 4. **Should the ingest procedure become a kit skill others can use?** (a) Yes, as a draft that holds only the procedure, with your content kept private, recommended; (b) no, keep the whole wiki personal, outside the kit.
+
+   **Answered 2026-12-08 by Hans Havlik in the round 7 decision round:** (a), yes, a draft skill that holds only the procedure, with his content kept private.
+
+**What the answers settle.** The wiki lives in its own private repository, starts from one chat channel, and keeps summaries, links and short quotes rather than full messages; the kit's part is a draft skill holding only the ingest procedure. The repository and the channel are the maintainer's to create and name outside the kit, and neither is named here. Recording the answers builds nothing: the draft skill, its dogfood record and any scheduling each become their own quests in a later round.

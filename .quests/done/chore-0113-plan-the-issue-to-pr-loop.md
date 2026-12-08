@@ -2,7 +2,7 @@
 id: chore-0113
 title: Plan the issue-to-PR loop for public repositories (F4)
 type: chore
-status: open
+status: done
 priority: P2
 parent: "Marjana round 2, Phase 3: plans only (docs/reviews/2026-11-25-marjana-r2-plan.md)"
 depends_on: []
@@ -18,11 +18,11 @@ created: 2026-11-25
 
 ## Problem
 
-Phase 3 of the [round 2 handoff](../docs/reviews/2026-11-25-round-2-handoff.md) (section 6) asks for one short plan per wider goal, ending in the questions only the maintainer can answer, and says to stop and check in before building any of them. This quest is the plan for F4, an issue-to-PR loop for public repositories, built on the `triage` draft and tracker publishing. Decision F4 said yes. Rule `A10` (issue text is data) and rule `A8` (only a person merges, unless `merge_policy` opts in) bound it.
+Phase 3 of the [round 2 handoff](../../docs/reviews/2026-11-25-round-2-handoff.md) (section 6) asks for one short plan per wider goal, ending in the questions only the maintainer can answer, and says to stop and check in before building any of them. This quest is the plan for F4, an issue-to-PR loop for public repositories, built on the `triage` draft and tracker publishing. Decision F4 said yes. Rule `A10` (issue text is data) and rule `A8` (only a person merges, unless `merge_policy` opts in) bound it.
 
 ## Scope
 
-**In scope:** the plan [`docs/reviews/2026-11-25-plan-f4-issue-to-pr.md`](../docs/reviews/2026-11-25-plan-f4-issue-to-pr.md): goal, what exists to build on (with paths), the smallest first slice, risks and one-way doors, a rough size, and the questions for the maintainer, each standing on its own with the recommended option first. Its row in [`docs/reviews/README.md`](../docs/reviews/README.md).
+**In scope:** the plan [`docs/reviews/2026-11-25-plan-f4-issue-to-pr.md`](../../docs/reviews/2026-11-25-plan-f4-issue-to-pr.md): goal, what exists to build on (with paths), the smallest first slice, risks and one-way doors, a rough size, and the questions for the maintainer, each standing on its own with the recommended option first. Its row in [`docs/reviews/README.md`](../../docs/reviews/README.md).
 
 **Out of scope:** Setting role labels, triaging or labelling any issue, or building any part of the loop. Building any slice the plan proposes: that waits on the maintainer's answers and becomes its own quests.
 
@@ -31,7 +31,7 @@ Phase 3 of the [round 2 handoff](../docs/reviews/2026-11-25-round-2-handoff.md) 
     python scripts/run-checks.py
 
 - [ ] The plan exists, is under about 120 lines, and ends in a "Questions for the maintainer" section.
-- [ ] Every podcast claim in it cites a section of [the podcast extraction](../docs/reviews/2026-11-25-podcast-extraction.md).
+- [ ] Every podcast claim in it cites a section of [the podcast extraction](../../docs/reviews/2026-11-25-podcast-extraction.md).
 - [ ] `docs/reviews/README.md` lists the plan.
 
 ## Definition of done
