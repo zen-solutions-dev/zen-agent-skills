@@ -2,7 +2,7 @@
 id: chore-0114
 title: Plan sandboxed runs for untrusted code and skills (F5)
 type: chore
-status: open
+status: done
 priority: P2
 parent: "Marjana round 2, Phase 3: plans only (docs/reviews/2026-11-25-marjana-r2-plan.md)"
 depends_on: []
@@ -18,11 +18,11 @@ created: 2026-11-25
 
 ## Problem
 
-Phase 3 of the [round 2 handoff](../docs/reviews/2026-11-25-round-2-handoff.md) (section 6) asks for one short plan per wider goal, ending in the questions only the maintainer can answer, and says to stop and check in before building any of them. This quest is the plan for F5, sandboxed runs for untrusted code and skills, built on `vet-skill`'s isolation rules. Decision F5 said yes. Today the kit's rule is never to run code it did not write, which leaves some vetting and reproduction questions unanswered.
+Phase 3 of the [round 2 handoff](../../docs/reviews/2026-11-25-round-2-handoff.md) (section 6) asks for one short plan per wider goal, ending in the questions only the maintainer can answer, and says to stop and check in before building any of them. This quest is the plan for F5, sandboxed runs for untrusted code and skills, built on `vet-skill`'s isolation rules. Decision F5 said yes. Today the kit's rule is never to run code it did not write, which leaves some vetting and reproduction questions unanswered.
 
 ## Scope
 
-**In scope:** the plan [`docs/reviews/2026-11-25-plan-f5-sandboxed-runs.md`](../docs/reviews/2026-11-25-plan-f5-sandboxed-runs.md): goal, what exists to build on (with paths), the smallest first slice, risks and one-way doors, a rough size, and the questions for the maintainer, each standing on its own with the recommended option first. Its row in [`docs/reviews/README.md`](../docs/reviews/README.md).
+**In scope:** the plan [`docs/reviews/2026-11-25-plan-f5-sandboxed-runs.md`](../../docs/reviews/2026-11-25-plan-f5-sandboxed-runs.md): goal, what exists to build on (with paths), the smallest first slice, risks and one-way doors, a rough size, and the questions for the maintainer, each standing on its own with the recommended option first. Its row in [`docs/reviews/README.md`](../../docs/reviews/README.md).
 
 **Out of scope:** Running any untrusted code, creating any environment, or editing `vet-skill`. Building any slice the plan proposes: that waits on the maintainer's answers and becomes its own quests.
 
@@ -31,7 +31,7 @@ Phase 3 of the [round 2 handoff](../docs/reviews/2026-11-25-round-2-handoff.md) 
     python scripts/run-checks.py
 
 - [ ] The plan exists, is under about 120 lines, and ends in a "Questions for the maintainer" section.
-- [ ] Every podcast claim in it cites a section of [the podcast extraction](../docs/reviews/2026-11-25-podcast-extraction.md).
+- [ ] Every podcast claim in it cites a section of [the podcast extraction](../../docs/reviews/2026-11-25-podcast-extraction.md).
 - [ ] `docs/reviews/README.md` lists the plan.
 
 ## Definition of done
