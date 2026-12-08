@@ -379,6 +379,13 @@ have caught, and then has no command to catch it with either.
 | Reachable | At least one kit skill directory present at the repository's project-scope discovery directory, or at any user-scope discovery directory `install.py` targets |
 | Unattended branch and pull request | Branch prefix `claude/`; pull request opened in draft, carrying the nine-field report |
 
+**Noted 2026-12-08 beside the Output row (`chore-0135`, recorded by `chore-0136`), approved by Hans
+Havlik on 2026-12-08 in the round 7 decision round.** Beneath a gate that failed or could not run,
+the command also prints a line `full output: <path>`, naming a file that holds that gate's whole
+output, and so writes into a gitignored `.checks/` directory at the repository root, one fresh
+subdirectory per run that keeps anything; a passing gate writes nothing. The Output row above is
+left as approved, and `status` is unchanged.
+
 ## Open Questions
 
 1. **Should the bootstrap also fire on `clear`?** A cleared session has lost the context the

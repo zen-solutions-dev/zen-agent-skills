@@ -39,11 +39,12 @@ binary or oversized file included. A finding names the file, the line, and the t
 number in the list, never the term, the matching line, or the list's path (a home directory
 names its owner). A path that holds a term is shown with each occurrence of every term, in
 any case, replaced by `***`, as is the text of a `could not run` message, since either would
-echo the term; the owner, who knows the terms, can still find the file. The list may be saved with a byte order mark. With no list, or a
-list holding no terms, it says `not checked: ...` and passes, so adopters and CI are
-unaffected. A `ZEN_PRIVATE_TERMS` naming a file that does not exist could not run (exit 2):
-a person who set it meant a list to be read. There is no allow marker here: a private term
-has no legitimate place in a tracked file.
+echo the term; the owner, who knows the terms, can still find the file. The list may be
+saved with a byte order mark. With no list, or a list holding no terms, it says
+`not checked: ...` and passes, so adopters and CI are unaffected. A `ZEN_PRIVATE_TERMS`
+naming a file that does not exist could not run (exit 2): a person who set it meant a list
+to be read. There is no allow marker here: a private term has no legitimate place in a
+tracked file.
 
 Exit codes: 0 nothing found, 1 at least one finding, 2 the scan could not run.
 
@@ -64,7 +65,7 @@ PRIVATE_TERMS_FLAG = "--private-terms"
 PRIVATE_TERMS_ENV = "ZEN_PRIVATE_TERMS"
 DEFAULT_TERMS = (".config", "zen", "private-terms")
 TERM_MASK = "***"
-SKIP_DIRS = {".git", "__pycache__", ".tmp", "node_modules", ".venv", "venv"}
+SKIP_DIRS = {".git", "__pycache__", ".tmp", "node_modules", ".venv", "venv", ".checks"}
 
 # Each pattern is a credential with a fixed, documented prefix. Built from parts so this
 # file does not contain a match for its own patterns.

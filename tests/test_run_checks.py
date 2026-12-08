@@ -1173,9 +1173,9 @@ class KeptOutputTests(unittest.TestCase):
     """A failed or could-not-run gate leaves its full output in a file (chore-0135).
 
     The 2026-12-07 `test suite` failure could not be diagnosed because nobody kept the
-    output `run-checks.py` printed (docs/reviews/2026-12-08-test-suite-flake-diagnosis.md,
-    on its own branch). Each test here gives `run_all` a scratch `log_dir`, so no test
-    writes into the repository's own `.checks/` while a real run may be using it.
+    output `run-checks.py` printed (docs/reviews/2026-12-08-test-suite-flake-diagnosis.md).
+    Each test here gives `run_all` a scratch `log_dir`, so no test writes into the
+    repository's own `.checks/` while a real run may be using it.
     """
 
     MARKER = "full output: "

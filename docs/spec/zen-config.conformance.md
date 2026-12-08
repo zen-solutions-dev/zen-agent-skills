@@ -296,7 +296,6 @@ Dogfood: the dry run over this repository's own tracker, in a scratch clone with
 | N2, decision (d) | `plan()` unlinks a published quest with no spec to sit under from a spec issue outside `spec_items`, unless `keep_parent` holds it | `test_n2_quests_dropping_their_spec_leave_a_frozen_spec_issue` |
 | N3, the private-spec note | The note says "its issue is left under its spec, which is private", or that it is not linked | `test_n3_a_quest_under_a_private_spec_is_reported_as_kept` |
 
-
 ## Re-audited by bug-0130, 2026-12-08, by the implementer
 
 The S-014 row above was re-derived in place against the skill text at `06544f1`. It moves from Diverged to Conformed: `domain-language` carries the sentence again, and `tests/test_reader_names_its_source.py` now pins the one-line half in all four readers, scoped to the section of each that reads `docs/agents/zen.md`. S-014 was not on `DOUBLE_QUOTED_EXCEPTIONS` in `scripts/check-citations.py` (that list has been empty since `chore-0126`), so nothing came off it. Counted over the Matrix's Status column after this change, its 70 rows read 62 Conformed, 6 Diverged, 2 Not-built. No other row was re-derived, and the coverage proof is left as audited.

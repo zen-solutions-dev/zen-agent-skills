@@ -44,9 +44,10 @@ def section(text: str, heading: str) -> str:
     """The text under `heading`, up to the next heading of the same or shallower level.
 
     Raises when the heading is absent, because a scoped assertion over an empty string passes
-    for the wrong reason.
+    for the wrong reason. HTML comments are removed first: a comment is never rendered, so
+    a phrase kept only in one tells the reader nothing (chore-0136).
     """
-    lines = text.splitlines()
+    lines = re.sub(r"<!--.*?-->", "", text, flags=re.S).splitlines()
     level = len(heading) - len(heading.lstrip("#"))
     try:
         start = next(i for i, line in enumerate(lines) if line.strip() == heading)
