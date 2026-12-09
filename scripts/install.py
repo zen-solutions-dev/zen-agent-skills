@@ -110,6 +110,7 @@ import re
 import shutil
 import sys
 import tempfile
+import time
 from pathlib import Path
 
 # `_textio` is a sibling module in this directory, imported through the repository root so
@@ -498,13 +499,48 @@ def save_manifest(entries, dry):
     try:
         with os.fdopen(handle, "wb") as out:
             out.write(data)
-        os.replace(temporary, MANIFEST)
+        _replace_record(temporary)
     except BaseException:
         try:
             os.unlink(temporary)
         except OSError:
             pass
         raise
+
+
+# Windows refuses to replace a file another process holds open (5, access denied; 32,
+# sharing violation): a second run reading the record, or a virus scanner. Both usually
+# clear within moments, so the replace is retried briefly, as run-checks.py retries the
+# removal of its run directory (R8-03).
+_REPLACE_RETRY_ERRORS = (5, 32)
+_REPLACE_ATTEMPTS = 5
+_REPLACE_PAUSE = 0.2
+
+
+class ManifestWriteError(OSError):
+    """The install record could not be written. `main()` reports it in plain words."""
+
+
+def _replace_record(temporary):
+    """Move `temporary` over the record, retrying a brief Windows refusal.
+
+    Raises `ManifestWriteError` naming the record when the move still fails, so the
+    person reads which file could not be written rather than a traceback. The old record
+    is untouched either way; the caller removes the temporary file.
+    """
+    for attempt in range(_REPLACE_ATTEMPTS):
+        try:
+            os.replace(temporary, MANIFEST)
+            return
+        except OSError as exc:
+            retry = getattr(exc, "winerror", None) in _REPLACE_RETRY_ERRORS
+            if not retry or attempt + 1 == _REPLACE_ATTEMPTS:
+                raise ManifestWriteError(
+                    f"Could not write the install record at {MANIFEST}: {exc}. The "
+                    f"previous record, if there was one, is unchanged, so this run's "
+                    f"changes on disk are not recorded in it. Close whatever holds the "
+                    f"file open and run the same command again.") from exc
+            time.sleep(_REPLACE_PAUSE)
 
 
 def _canon(target) -> str:
@@ -1353,10 +1389,10 @@ def _rm(target: Path):
 def _beneath(target: str, home: Path) -> bool:
     """True when a recorded target lies under `home`.
 
-    One manifest serves every home installed to from this checkout, because
-    `install` merges into the existing record rather than replacing it. Reversal
-    is therefore scoped here, per S-007 and S-012: without this, uninstalling a
-    throwaway home also removes the user's real installation.
+    One manifest serves every home installed to from this checkout, unless `--record`
+    names another, because `install` merges into the existing record rather than
+    replacing it. Reversal is therefore scoped here, per S-007 and S-012: without
+    this, uninstalling a throwaway home also removes the user's real installation.
 
     Both sides are normalised first (bug-0009), because `is_relative_to` compares
     components as spelled. S-007 scopes reversal to a directory, not to one spelling
@@ -1812,6 +1848,11 @@ def main(argv=None) -> int:
         # tool must read is not readable, which is a different claim from "the change is bad"
         # and is the distinction install.py --check and check-provenance.py already draw.
         print(f"Cannot read a file this run needs: {exc}", file=sys.stderr)
+        return 2
+    except ManifestWriteError as exc:
+        # Exit 2 as well: the run could not finish recording what it did, which is not a
+        # verdict on the install. Printed where the record's other reports print.
+        print(str(exc))
         return 2
 
 

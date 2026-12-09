@@ -1286,7 +1286,7 @@ class KeptOutputTests(unittest.TestCase):
         # runs, and the scope is stubbed so the call never reads this checkout's state.
         seen = {}
 
-        def fake_run_all(the_gates, runner, out, scope, log_dir):
+        def fake_run_all(the_gates, runner, out, scope, log_dir, **kwargs):
             seen["log_dir"] = log_dir
             return 0
 

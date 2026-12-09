@@ -23,11 +23,11 @@ example says `secret-scan: allow` on the same line.
 
 When the private term list described below is configured, a finding's path and the text
 of a `could not run` message are printed with every term masked, as that mode does
-(`bug-0134`); the list is read only when there is something to print. One message is
-not masked: `could not run: unknown arguments ...`, which echoes only the caller's own
-command line. With a list
-configured but unreadable, each finding keeps its line and kind and its path is withheld,
-with the reason stated; the exit code is unchanged.
+(`bug-0134`); the list is read only when there is something to print. One message is not
+masked: `could not run: unknown arguments ...`, which echoes only the caller's own command
+line. With a list configured but unreadable, each finding keeps its line and kind and its
+path is withheld, and a `could not run` message keeps its exception's name and its text
+is withheld, with the reason stated; the exit code is unchanged.
 
 The second mode: private terms
 ------------------------------
@@ -288,15 +288,20 @@ def _path_masker(env, home):
     with `mask_terms`, as the private terms half does, or the text unchanged when no list
     is configured (a list is optional). `withheld` is None, or, when a list is configured
     but cannot be read, the reason a path is withheld instead: `CannotRun`'s message,
-    which names the list's source, never its path or contents. Called only when there is
-    something to print, so a broken list cannot disturb a clean run. Paths are
-    slash-normalised, so a term holding a backslash never matches; the private terms
-    half shares that limit.
+    which names the list's source, never its path or contents. Any other exception from
+    reading the list withholds too, naming only the exception's type, since its text may
+    carry the list's path (chore-0140); a broken list never turns a report into a
+    traceback. Called only when there is something to print, so a broken list cannot
+    disturb a clean run. Paths are slash-normalised, so a term holding a backslash never
+    matches; the private terms half shares that limit.
     """
     try:
         terms, _ = term_list(env, home)
     except CannotRun as exc:
         return None, f"withheld: {exc}"
+    except Exception as exc:  # withhold, never crash: the text may carry the list's path
+        return None, (f"withheld: the term list could not be read "
+                      f"({type(exc).__name__})")
     terms = terms or []
     return (lambda text: mask_terms(text, terms)), None
 

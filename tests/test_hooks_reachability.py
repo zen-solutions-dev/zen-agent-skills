@@ -380,10 +380,20 @@ class ThisRepositoryTests(unittest.TestCase):
 
 
 def _is_inside(path, parent: Path) -> bool:
+    # os.fsdecode, not os.fspath: a path given as bytes names the same file, and
+    # Path(bytes) raises, which would read as "outside" (chore-0140).
     try:
-        Path(os.fspath(path)).resolve().relative_to(parent)
+        Path(os.fsdecode(path)).resolve().relative_to(parent)
         return True
     except (ValueError, OSError, TypeError):
+        return False
+
+
+def _is_absolute(path) -> bool:
+    """Whether `path`, str, bytes or path-like, is absolute; a descriptor is not."""
+    try:
+        return os.path.isabs(os.fsdecode(path))
+    except TypeError:
         return False
 
 
@@ -424,8 +434,10 @@ def _checkout_read_only(repo: Path, tmp_root=None):
     tmp_root, the system temporary directory by default, is exempt unless it contains
     repo or is repo (a clone under the temp directory, or TMPDIR set to the checkout),
     where exempting it would exempt the whole checkout.
-    A call given `dir_fd` names a path relative to a descriptor this guard cannot place,
-    and is let through; the one caller that does so is shutil.rmtree, guarded at entry.
+    A call given `dir_fd` and a relative path names a path relative to a descriptor this
+    guard cannot place, and is let through; the one caller that does so is shutil.rmtree,
+    guarded at entry. With an absolute path the descriptor is ignored, so that call is
+    guarded like any other (chore-0140).
     """
     repo = Path(repo).resolve()
     tmp_root = Path(tmp_root if tmp_root is not None else tempfile.gettempdir()).resolve()
@@ -433,7 +445,7 @@ def _checkout_read_only(repo: Path, tmp_root=None):
     writes = []
 
     def guarded(path, what, dir_fd=None):
-        if dir_fd is not None:
+        if dir_fd is not None and not _is_absolute(path):
             return
         if _is_inside(path, repo) and not (exempt and _is_inside(path, exempt)):
             writes.append(f"{what} {path}")
@@ -441,7 +453,8 @@ def _checkout_read_only(repo: Path, tmp_root=None):
                                        "checkout is read-only in this test", str(path))
 
     real = {name: getattr(os, name)
-            for name in ("mkdir", "open", "replace", "rename", "unlink", "remove", "rmdir")}
+            for name in ("mkdir", "open", "replace", "rename", "unlink", "remove", "rmdir",
+                         "link", "symlink", "truncate") if hasattr(os, name)}
     real_io_open, real_rmtree = io.open, shutil.rmtree
 
     def mkdir(path, *args, **kwargs):
@@ -476,13 +489,28 @@ def _checkout_read_only(repo: Path, tmp_root=None):
         guarded(path, "rmtree")
         return real_rmtree(path, *args, **kwargs)
 
+    def new_name(name):
+        # os.link and os.symlink create their second argument; the first is only read
+        # (a hard link's source) or is text stored in the link (a symlink's target).
+        def make(src, dst, *args, **kwargs):
+            guarded(dst, f"os.{name}", kwargs.get("dst_dir_fd", kwargs.get("dir_fd")))
+            return real[name](src, dst, *args, **kwargs)
+        return make
+
+    def truncate(path, length):
+        # A descriptor (an int) is one this guard did not see opened: out of its reach.
+        guarded(path, "os.truncate")
+        return real["truncate"](path, length)
+
     patches = [
         ("os.mkdir", mkdir), ("io.open", open_), ("builtins.open", open_),
         ("os.open", os_open), ("os.replace", two_path("replace")),
         ("os.rename", two_path("rename")), ("os.unlink", one_path("unlink")),
         ("os.remove", one_path("remove")), ("os.rmdir", one_path("rmdir")),
         ("shutil.rmtree", rmtree),
-    ]
+    ] + [(f"os.{name}", patch) for name, patch in (
+        ("link", new_name("link")), ("symlink", new_name("symlink")),
+        ("truncate", truncate)) if name in real]
     with contextlib.ExitStack() as stack:
         for target, replacement in patches:
             stack.enter_context(unittest.mock.patch(target, replacement))
@@ -500,8 +528,9 @@ class CheckoutIsolationTests(unittest.TestCase):
 
     The class runs each test with the checkout made read-only in a patched path: every
     os.mkdir, write-mode open (builtins.open, io.open, and os.open with a create, write,
-    truncate or append flag), os.replace, os.rename, os.unlink, os.remove, os.rmdir and
-    shutil.rmtree aimed beneath REPO_ROOT is refused and recorded, and the recorded list
+    truncate or append flag), os.replace, os.rename, os.unlink, os.remove, os.rmdir,
+    os.link, os.symlink, os.truncate and shutil.rmtree aimed beneath REPO_ROOT, its path
+    given as str, bytes or a path object, is refused and recorded, and the recorded list
     must be empty. The system temporary directory is exempt only when it sits inside the
     checkout, never when it contains it. Afterwards the project-scope discovery directory
     must be unchanged, a backstop for a route the patches miss.

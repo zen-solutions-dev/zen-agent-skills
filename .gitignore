@@ -13,8 +13,9 @@ venv/
 .pytest_cache/
 .ruff_cache/
 
-# Installer artifacts (per-machine, never committed)
-scripts/.install-manifest.json
+# Installer artifacts (per-machine, never committed): the record, and the temporary file
+# its atomic write leaves if a run is interrupted before the replace (chore-0140)
+scripts/.install-manifest.json*
 
 # Throwaway install home used by the documented preview commands and by CI
 .tmp/

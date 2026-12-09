@@ -1045,7 +1045,8 @@ def keep_output(log_dir, run_dir, name, status, output):
     return run_dir, path
 
 
-def run_all(the_gates=None, runner=None, out=None, scope=None, log_dir=None):
+def run_all(the_gates=None, runner=None, out=None, scope=None, log_dir=None,
+            before_summary=None):
     """Run every gate in scope and report. Returns the exit code.
 
     `the_gates` and `runner` are injectable so the aggregation logic is reachable from a
@@ -1053,7 +1054,9 @@ def run_all(the_gates=None, runner=None, out=None, scope=None, log_dir=None):
     could-not-run branches untestable. `scope` is `(name, reason)` from
     `_change_scope.decide()`; None means the full set, with no scope line. `log_dir`, when
     given, is where each failed or could-not-run gate's full output is kept (see
-    `keep_output`); None keeps nothing.
+    `keep_output`); None keeps nothing. `before_summary`, when given, is called after
+    every gate and before the summary, so whatever it prints (`main()` removes the run
+    directory there) comes before the summary and the output still ends with it.
     """
     the_gates = gates() if the_gates is None else the_gates
     out = sys.stdout if out is None else out
@@ -1095,7 +1098,10 @@ def run_all(the_gates=None, runner=None, out=None, scope=None, log_dir=None):
     for name, status, output in notes:
         out.write(f"\n----- {name}: {status} -----\n{output.rstrip()}\n")
 
-    skipped = (f", {counts['skipped']} skipped because the change is documentation only"
+    if before_summary is not None:
+        before_summary()
+
+    skipped =(f", {counts['skipped']} skipped because the change is documentation only"
                if counts["skipped"] else "")
     out.write(f"\n{counts['ok']} passed, {counts['failed']} failed, "
               f"{counts['unrunnable']} could not run{skipped}.\n")
@@ -1148,8 +1154,12 @@ def _clear_read_only(func, path, _error):
     """An rmtree error handler: clear the read-only bit, then try the failed call again.
 
     Windows refuses to delete a read-only file, which a copy-mode install can leave.
+    The write bit is added to the mode the entry has, never put in its place, and a link
+    is never changed at all (R8-01): `os.chmod` follows a link, so it would change the
+    file the link points at, which may lie outside the run directory.
     """
-    os.chmod(path, stat.S_IWRITE)
+    if not os.path.islink(path):
+        os.chmod(path, os.lstat(path).st_mode | stat.S_IWRITE)
     func(path)
 
 
@@ -1178,14 +1188,18 @@ def remove_run_dir(run_dir, out):
         try:
             _remove_tree(run_dir)
             return True
-        except FileNotFoundError:
-            return True
+        except FileNotFoundError as exc:
+            # Gone only if the run directory itself is gone (R8-12): the error may name
+            # one entry inside it that vanished mid-walk, with the rest still there.
+            if not Path(run_dir).exists():
+                return True
+            error = exc
         except OSError as exc:
             error = exc
             if getattr(exc, "winerror", None) not in _REMOVAL_RETRY_ERRORS:
                 break
-            if attempt + 1 < _REMOVAL_ATTEMPTS:
-                time.sleep(_REMOVAL_PAUSE)
+        if attempt + 1 < _REMOVAL_ATTEMPTS:
+            time.sleep(_REMOVAL_PAUSE)
     out.write(f"\nrun directory {shown} was not removed (cleanup did not complete): "
               f"{error}\n")
     return False
@@ -1205,13 +1219,23 @@ def main(argv=None, the_gates=None, runner=None, out=None) -> int:
         return run_all(the_gates, runner, out, None, None)
     scope = _change_scope.decide()
     run_dir, refusal = make_run_dir()
-    try:
-        return run_all(gates(run_dir, refusal), runner, out, scope, CHECKS_DIR)
-    finally:
-        # After every gate, so the install cycle's own uninstall has run first; and in a
-        # `finally`, so an interrupt still removes the directory.
-        if run_dir is not None:
+    attempted = []
+
+    def remove():
+        # After every gate, so the install cycle's own uninstall has run first, and
+        # before the summary, so on a normal run the output still ends with the summary
+        # (docs/spec/cloud-executable.md's Output row; R8-04). Tried once only.
+        if run_dir is not None and not attempted:
+            attempted.append(True)
             remove_run_dir(run_dir, out)
+
+    try:
+        return run_all(gates(run_dir, refusal), runner, out, scope, CHECKS_DIR,
+                       before_summary=remove)
+    finally:
+        # The fallback for a run interrupted before the summary: it still removes the
+        # directory. On a normal run `remove` has already been tried and does nothing.
+        remove()
 
 
 if __name__ == "__main__":
