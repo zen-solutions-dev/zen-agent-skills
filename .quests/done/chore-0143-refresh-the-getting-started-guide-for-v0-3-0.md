@@ -2,7 +2,7 @@
 id: chore-0143
 title: Refresh the getting-started guide for v0.3.0, a short install per tool, and no emoji
 type: chore
-status: open
+status: done
 priority: P2
 parent: "ROADMAP Campaign A item 11: Ready to share v0.3.0"
 depends_on: []
@@ -14,7 +14,7 @@ created: 2026-12-09
 
 ## Problem
 
-The "Ready to share: v0.3.0" chain (ROADMAP Campaign A item 11, item 3) asks for a plain-language start-here page for a reader with no domain knowledge. Round 8's closeout found that page already exists: [`docs/GETTING-STARTED.md`](../docs/GETTING-STARTED.md), a 472-line guide for founders and newcomers. So this item is a refresh, not a new page.
+The "Ready to share: v0.3.0" chain (ROADMAP Campaign A item 11, item 3) asks for a plain-language start-here page for a reader with no domain knowledge. Round 8's closeout found that page already exists: [`docs/GETTING-STARTED.md`](../../docs/GETTING-STARTED.md), a 472-line guide for founders and newcomers. So this item is a refresh, not a new page.
 
 Three things are wrong with it for a shared release:
 
