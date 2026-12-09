@@ -2,7 +2,7 @@
 id: bug-0136
 title: Stop the reachability test writing a skill into the checkout's own .claude/skills/, which fails a concurrent run's test
 type: bug
-status: open
+status: done
 priority: P2
 parent: "ROADMAP Campaign G: rollout (round 8 plan, docs/reviews/2026-12-08-kit-r8-plan.md)"
 depends_on: []
@@ -14,7 +14,7 @@ created: 2026-12-08
 
 ## Problem
 
-At the integration tip (`62e57f2`), `test_a_real_project_scope_install_here_is_reachable` in [`tests/test_hooks_reachability.py`](../tests/test_hooks_reachability.py) creates `REPO_ROOT / ".claude" / "skills" / "doc-sync"` in the real checkout, asserts the hook is silent, then removes it. While that directory exists, a second acceptance run from the same checkout runs `test_the_kits_own_source_tree_is_not_mistaken_for_installed_skills`, which expects the hook to fire for the bare checkout, and fails with `AssertionError: unexpectedly None`. `bug-0133`'s verifier saw exactly that in one of two concurrent full runs on 2026-12-08 (round 8 plan, Record). It is a second live cause of the concurrent-run flake, after the shared install home `bug-0133` fixed.
+At the integration tip (`62e57f2`), `test_a_real_project_scope_install_here_is_reachable` in [`tests/test_hooks_reachability.py`](../../tests/test_hooks_reachability.py) creates `REPO_ROOT / ".claude" / "skills" / "doc-sync"` in the real checkout, asserts the hook is silent, then removes it. While that directory exists, a second acceptance run from the same checkout runs `test_the_kits_own_source_tree_is_not_mistaken_for_installed_skills`, which expects the hook to fire for the bare checkout, and fails with `AssertionError: unexpectedly None`. `bug-0133`'s verifier saw exactly that in one of two concurrent full runs on 2026-12-08 (round 8 plan, Record). It is a second live cause of the concurrent-run flake, after the shared install home `bug-0133` fixed.
 
 The class's docstring says it "uses REPO_ROOT and nothing else", because the bug it guards against (`.agents/skills/` counted as installed skills) is a real property of this repository that a synthetic tree could miss.
 

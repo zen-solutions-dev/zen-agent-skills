@@ -84,6 +84,7 @@ Contents, derived from the task log (2026-07-23 to 2026-07-29, now in [`docs/his
 
 ## Task log
 
+- [x] (2026-12-09) Closed [`bug-0136`](.quests/done/bug-0136-a-reachability-test-writes-into-the-checkout.md): the reachability test's project-scope install runs on a temporary copy of the real `.agents/skills/` instead of the checkout, so a concurrent run no longer sees a stray kit skill; a guard refuses writes into the checkout.
 - [x] (2026-12-08) Closed [`bug-0134`](.quests/done/bug-0134-the-credential-scan-prints-a-path-holding-a-private-term.md): the `secret scan` gate masks private terms in the file paths it prints and in its could-not-run text, as the private terms gate does; when a configured term list cannot be read, it withholds the path and still reports the finding.
 - [x] (2026-12-08) Closed [`bug-0135`](.quests/done/bug-0135-the-quest-validator-ignores-an-unknown-flag.md): `.quests/validate.py` and its `init-worktracking` template refuse an unknown argument, or `--strict` with `--links`, with exit 2. An adopter whose CI passes any other argument now fails: use exactly `--strict`, or `--links <globs>`.
 - [x] (2026-12-08) Closed [`chore-0138`](.quests/done/chore-0138-three-small-test-and-noise-hardenings.md): the observatory server no longer prints a traceback when a client closes its connection; the two day-long S-023 claim-age subtests are timed (a 61-second trial passes); a fixture test fails if `.checks` leaves `UNINDEXED`.
