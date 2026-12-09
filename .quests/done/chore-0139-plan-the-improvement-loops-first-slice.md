@@ -9,6 +9,7 @@ depends_on: []
 mode: hitl
 touched_files:
   - docs/reviews/
+  - .quests/.scaffold.json
 created: 2026-12-08
 ---
 
