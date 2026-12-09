@@ -27,6 +27,7 @@ import shutil
 import subprocess
 import tempfile
 import unittest
+import unittest.mock
 from pathlib import Path
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
@@ -357,6 +358,84 @@ class ThisRepositoryTests(unittest.TestCase):
             shutil.rmtree(skill, ignore_errors=True)
             if created:
                 shutil.rmtree(target, ignore_errors=True)
+
+
+def _is_inside(path, parent: Path) -> bool:
+    try:
+        Path(os.fspath(path)).resolve().relative_to(parent)
+        return True
+    except (ValueError, OSError, TypeError):
+        return False
+
+
+class CheckoutIsolationTests(unittest.TestCase):
+    """bug-0136: no test in ThisRepositoryTests writes into the checkout.
+
+    A test that creates `.claude/skills/doc-sync` in the real checkout, even briefly,
+    changes what a second acceptance run from the same checkout sees: that run's
+    `test_the_kits_own_source_tree_is_not_mistaken_for_installed_skills` finds a kit skill
+    at project scope and fails with `unexpectedly None`. Cleaning up afterwards does not
+    help, because the window is the problem, so the oracle here is the write itself.
+
+    The class runs each test with the checkout made read-only in a patched path: every
+    mkdir, write-mode open and rmtree beneath REPO_ROOT is refused and recorded, and the
+    recorded list must be empty. The system temporary directory is exempt, in case it ever
+    sits inside the checkout.
+    """
+
+    def _run_with_checkout_read_only(self, test_name):
+        repo = REPO_ROOT.resolve()
+        tmp_root = Path(tempfile.gettempdir()).resolve()
+        writes = []
+
+        def guarded(path, what):
+            if _is_inside(path, repo) and not _is_inside(path, tmp_root):
+                writes.append(f"{what} {path}")
+                raise PermissionError(f"checkout is read-only in this test: {path}")
+
+        real_mkdir, real_open, real_rmtree = os.mkdir, io.open, shutil.rmtree
+
+        def mkdir(path, *args, **kwargs):
+            guarded(path, "mkdir")
+            return real_mkdir(path, *args, **kwargs)
+
+        def open_(file, mode="r", *args, **kwargs):
+            if isinstance(file, (str, bytes, os.PathLike)) and any(
+                    c in mode for c in "wax+"):
+                guarded(file, f"open({mode})")
+            return real_open(file, mode, *args, **kwargs)
+
+        def rmtree(path, *args, **kwargs):
+            guarded(path, "rmtree")
+            return real_rmtree(path, *args, **kwargs)
+
+        result = unittest.TestResult()
+        with unittest.mock.patch("os.mkdir", mkdir), \
+                unittest.mock.patch("io.open", open_), \
+                unittest.mock.patch("builtins.open", open_), \
+                unittest.mock.patch("shutil.rmtree", rmtree):
+            ThisRepositoryTests(test_name).run(result)
+        return writes, result
+
+    def test_every_this_repository_test_writes_nothing_into_the_checkout(self):
+        names = unittest.TestLoader().getTestCaseNames(ThisRepositoryTests)
+        self.assertIn("test_a_real_project_scope_install_here_is_reachable", names,
+                      "the premise of this test is that the install test exists")
+        claude_dir = REPO_ROOT / ".claude"
+        before = sorted(str(p) for p in claude_dir.rglob("*")) if claude_dir.is_dir() else []
+        for name in names:
+            with self.subTest(test=name):
+                writes, result = self._run_with_checkout_read_only(name)
+                self.assertEqual(
+                    writes, [],
+                    f"{name} wrote into the checkout; a concurrent run from the same "
+                    "checkout sees those files (bug-0136)")
+                problems = [str(e[1]) for e in result.errors + result.failures]
+                self.assertTrue(result.wasSuccessful(),
+                                f"{name} did not pass with the checkout read-only: "
+                                f"{problems}")
+        after = sorted(str(p) for p in claude_dir.rglob("*")) if claude_dir.is_dir() else []
+        self.assertEqual(before, after, "the checkout's .claude/ changed across the run")
 
 
 class SourceTests(unittest.TestCase):
