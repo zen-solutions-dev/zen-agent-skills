@@ -8,6 +8,7 @@ import io
 import tempfile
 import unittest
 from pathlib import Path
+from unittest import mock
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
 _spec = importlib.util.spec_from_file_location(
@@ -424,6 +425,39 @@ class CredentialPathMaskingTests(unittest.TestCase):
         self.assertIn("does not exist", out)
         self.assertNotIn("notes.md", out)
         self.assert_no_term_in_any_case(out, TERM_B)
+
+    def test_any_failure_reading_the_list_withholds_rather_than_crashing(self):
+        # chore-0140: not only CannotRun. Whatever reading the list raises, the paths and
+        # the could-not-run text are withheld, and the exception's own text, which may
+        # carry the list's path, is never printed.
+        self.default_list(f"{TERM_B}\n")
+
+        def unexpected(env, home):
+            raise RuntimeError(f"failed at {self._tmp.name}/{TERM_B}")
+
+        def broken(command, **_):
+            raise ValueError(f"cannot list docs/{TERM_B}/notes.md")
+
+        with mock.patch.object(ss, "term_list", side_effect=unexpected):
+            with self.subTest("a finding"):
+                rel = self.plant("docs", TERM_B, "notes.md")
+                code, out = self.run_scan()
+                self.assertEqual(1, code, out)
+                self.assertIn(":1: looks like a GitHub token", out)
+                self.assertIn("withheld", out)
+                self.assertIn("1 finding(s)", out)
+                self.assertNotIn(rel, out)
+                self.assertNotIn(self._tmp.name, out)
+                self.assertNotIn("Traceback", out)
+                self.assert_no_term_in_any_case(out, TERM_B)
+            with self.subTest("a could-not-run message"):
+                code, out = self.run_scan(runner=broken)
+                self.assertEqual(2, code, out)
+                self.assertIn("could not run: ValueError", out)
+                self.assertIn("withheld", out)
+                self.assertNotIn("notes.md", out)
+                self.assertNotIn(self._tmp.name, out)
+                self.assert_no_term_in_any_case(out, TERM_B)
 
 
 if __name__ == "__main__":

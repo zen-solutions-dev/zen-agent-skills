@@ -3538,3 +3538,69 @@ class RecordFlagTests(_FixtureKit):
         self.assertEqual(["new"], [e["name"] for e in json.loads(
             self.default.read_text(encoding="utf-8"))["entries"]])
         self.assertNotIn(b"\r\n", self.default.read_bytes())
+
+    @staticmethod
+    def _sharing_violation(winerror):
+        error = OSError(13, "being used by another process")
+        error.winerror = winerror
+        return error
+
+    def test_a_replace_refused_once_by_a_sharing_violation_is_retried(self):
+        # chore-0140 (R8-03): on Windows a reader holding the record open makes
+        # os.replace fail with WinError 5 or 32 for a moment; one such refusal must not
+        # lose the write.
+        real_replace = os.replace
+        for winerror in (5, 32):
+            with self.subTest(winerror=winerror):
+                calls = []
+
+                def flaky(src, dst, *args, **kwargs):
+                    calls.append(dst)
+                    if len(calls) == 1:
+                        raise self._sharing_violation(winerror)
+                    return real_replace(src, dst, *args, **kwargs)
+
+                with mock.patch.object(inst.os, "replace", side_effect=flaky), \
+                        mock.patch("time.sleep"):
+                    inst.save_manifest([{"name": f"w{winerror}",
+                                         "target": str(self.root / "new")}], False)
+                self.assertEqual(2, len(calls), calls)
+                self.assertEqual([f"w{winerror}"], [e["name"] for e in json.loads(
+                    self.default.read_text(encoding="utf-8"))["entries"]])
+                self.assertEqual([self.default.name],
+                                 [p.name for p in self.default.parent.iterdir()
+                                  if p.name.startswith(self.default.name)],
+                                 "a temporary file was left beside the record")
+
+    def test_a_replace_that_keeps_failing_is_a_plain_error_naming_the_record(self):
+        old = json.dumps({"entries": [{"name": "kept", "target": str(self.root / "kept")}]},
+                         indent=2).encode("utf-8")
+        self.default.write_bytes(old)
+        with mock.patch.object(inst.os, "replace",
+                               side_effect=self._sharing_violation(32)), \
+                mock.patch("time.sleep"):
+            code, out = self._install_main()
+        self.assertEqual(2, code, out)
+        self.assertIn("install record", out)
+        self.assertIn(str(self.default), out)
+        self.assertNotIn("Traceback", out)
+        self.assertEqual(old, self.default.read_bytes(), "the old record was changed")
+        self.assertEqual([self.default.name],
+                         [p.name for p in self.default.parent.iterdir()
+                          if p.name.startswith(self.default.name)],
+                         "the temporary file was left beside the record")
+
+    def test_the_record_and_its_temporary_file_are_both_gitignored(self):
+        # chore-0140 (R8-02): the atomic write's temporary file sits beside the record
+        # until the replace, so an interrupted run must not leave it for `git add`.
+        if shutil.which("git") is None:
+            self.skipTest("git is not available")
+        names = ["scripts/.install-manifest.json",
+                 "scripts/.install-manifest.json.k3j9x2.tmp"]
+        for name in names:
+            with self.subTest(name=name):
+                result = subprocess.run(["git", "check-ignore", "-q", "--no-index", name],
+                                        cwd=REPO_ROOT, capture_output=True, text=True)
+                if result.returncode == 128:
+                    self.skipTest(f"not a git checkout: {result.stderr.strip()}")
+                self.assertEqual(0, result.returncode, f"{name} is not gitignored")

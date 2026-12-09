@@ -2180,7 +2180,11 @@ class UnknownArgumentTests(TasksRootTestCase):
     def test_strict_with_links_is_refused(self):
         code, out = self._main(["--strict", "--links", "*.md"])
         self.assertEqual(code, 2, out)
-        self.assertEqual(len(self._refusals(out)), 1, out)
+        refusals = self._refusals(out)
+        self.assertEqual(len(refusals), 1, out)
+        # The refusal says why, not only that (chore-0140): a refusal reworded to
+        # something else, an unknown-argument line say, no longer passes.
+        self.assertIn("cannot be combined", refusals[0])
 
     def test_strict_after_links_is_refused_too(self):
         code, out = self._main(["--links", "*.md", "--strict"])

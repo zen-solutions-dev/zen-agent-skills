@@ -17,6 +17,7 @@ import json
 import platform
 import re
 import shutil
+import stat
 import tempfile
 import unittest
 from pathlib import Path
@@ -1413,7 +1414,7 @@ class PerRunDirectoryTests(unittest.TestCase):
                 os.chmod(placed, 0o444)
             return _Done(returncode, "1 placed\n")
 
-        def fake(the_gates, runner_, out, scope, log_dir):
+        def fake(the_gates, runner_, out, scope, log_dir, **kwargs):
             # None only before bug-0133, when main() left the gate set to run_all.
             the_gates = rc.gates() if the_gates is None else the_gates
             commands = test._install_commands(the_gates)
@@ -1424,7 +1425,9 @@ class PerRunDirectoryTests(unittest.TestCase):
                         runner(command)
                 raise raise_inside
             subset = [g for g in the_gates if g.name in test.INSTALL_GATES]
-            return real_run_all(subset, runner, out, None, None)
+            # Whatever else main() hands run_all (chore-0140's step before the summary)
+            # goes through unchanged, so the report is the one a real run prints.
+            return real_run_all(subset, runner, out, None, None, **kwargs)
 
         return fake
 
@@ -1490,6 +1493,34 @@ class PerRunDirectoryTests(unittest.TestCase):
         self.assertEqual(0, code, report)
         self.assertIn("(cleanup did not complete)", report)
 
+    def test_a_normal_run_ends_with_the_summary(self):
+        # chore-0140 (R8-04): docs/spec/cloud-executable.md's Output row says the output
+        # ends with the summary. The run directory is removed, and a failed removal
+        # announced, before the summary, never after it.
+        cases = {"the removal succeeds": None,
+                 "the removal fails": PermissionError(13, "denied")}
+        for label, failure in cases.items():
+            with self.subTest(label):
+                self.seen.clear()
+                if failure is None:
+                    code, report = self._run_main()
+                else:
+                    with mock.patch.object(rc.shutil, "rmtree", side_effect=failure):
+                        code, report = self._run_main()
+                self.assertEqual(0, code, report)
+                lines = [line for line in report.splitlines() if line.strip()]
+                counts, platform_line = lines[-2], lines[-1]
+                self.assertRegex(counts, r"^\d+ passed, \d+ failed, \d+ could not run",
+                                 report)
+                self.assertTrue(platform_line.startswith("Ran on "), report)
+                if failure is None:
+                    self.assertFalse(self._run_dirs(self.seen[0]).exists(), report)
+                    self.assertNotIn("was not removed", report)
+                else:
+                    self.assertEqual(1, report.count("was not removed"), report)
+                    self.assertLess(report.index("(cleanup did not complete)"),
+                                    report.index(counts), report)
+
     def test_a_linked_runs_parent_makes_the_install_gates_unrunnable(self):
         outside = self.root / "outside"
         outside.mkdir()
@@ -1506,6 +1537,165 @@ class PerRunDirectoryTests(unittest.TestCase):
                              "something was created or removed through the link")
         finally:
             _unlink_dir(self.parent)
+
+
+class RunDirectoryGuardTests(unittest.TestCase):
+    """chore-0140: the checks around making and removing a run directory, each exercised.
+
+    `bug-0133`'s verifier found three of them that no test reached: a mutation deleting
+    any one survived the suite. `rc.REPO_ROOT` points at a temporary directory, as in
+    `PerRunDirectoryTests`, so nothing here touches the checkout.
+    """
+
+    def setUp(self):
+        self._tmp = tempfile.TemporaryDirectory()
+        self.root = Path(self._tmp.name).resolve()
+        self._saved = rc.REPO_ROOT
+        rc.REPO_ROOT = self.root
+        self.out = io.StringIO()
+
+    def tearDown(self):
+        rc.REPO_ROOT = self._saved
+        self._tmp.cleanup()
+
+    def _made(self):
+        run_dir, refusal = rc.make_run_dir()
+        self.assertIsNone(refusal)
+        (run_dir / "home").mkdir()
+        (run_dir / "home" / "placed.txt").write_bytes(b"placed\n")
+        return run_dir
+
+    def test_removal_rechecks_containment_and_removes_nothing_when_it_fails(self):
+        # Between make_run_dir and remove_run_dir the run directory stops resolving
+        # beneath the parent (the parent swapped for a link, say). Patched rather than
+        # linked, so the check is reached on every platform and account.
+        run_dir = self._made()
+        with mock.patch.object(rc, "_directly_beneath", return_value=False):
+            removed = rc.remove_run_dir(run_dir, self.out)
+        self.assertFalse(removed)
+        self.assertIn("(cleanup did not complete)", self.out.getvalue())
+        self.assertIn("no longer resolves", self.out.getvalue())
+        self.assertTrue((run_dir / "home" / "placed.txt").is_file(),
+                        "a run directory that failed the containment check was removed")
+
+    def test_a_removal_refused_once_by_a_sharing_violation_is_retried(self):
+        real_rmtree = shutil.rmtree
+        for winerror in (5, 32):
+            with self.subTest(winerror=winerror):
+                run_dir = self._made()
+                calls = []
+
+                def flaky(path, *args, **kwargs):
+                    calls.append(path)
+                    if len(calls) == 1:
+                        error = OSError(13, "in use by another process")
+                        error.winerror = winerror
+                        raise error
+                    return real_rmtree(path, *args, **kwargs)
+
+                out = io.StringIO()
+                with mock.patch.object(rc.shutil, "rmtree", side_effect=flaky), \
+                        mock.patch.object(rc.time, "sleep") as slept:
+                    removed = rc.remove_run_dir(run_dir, out)
+                self.assertTrue(removed, out.getvalue())
+                self.assertEqual(2, len(calls), calls)
+                self.assertFalse(run_dir.exists(), f"{run_dir} was left behind")
+                self.assertEqual("", out.getvalue())
+                self.assertTrue(slept.called, "the retry did not pause")
+
+    def test_any_other_removal_error_is_not_retried(self):
+        run_dir = self._made()
+        with mock.patch.object(rc.shutil, "rmtree",
+                               side_effect=PermissionError(13, "denied")) as rmtree, \
+                mock.patch.object(rc.time, "sleep"):
+            removed = rc.remove_run_dir(run_dir, self.out)
+        self.assertFalse(removed)
+        self.assertEqual(1, rmtree.call_count)
+        self.assertIn("(cleanup did not complete)", self.out.getvalue())
+        self.assertTrue(run_dir.is_dir())
+
+    def test_a_new_directory_that_resolves_elsewhere_is_refused_and_left(self):
+        outside = self.root / "outside" / "run-elsewhere"
+        outside.mkdir(parents=True)
+        with mock.patch.object(rc.tempfile, "mkdtemp", return_value=str(outside)):
+            run_dir, refusal = rc.make_run_dir()
+        self.assertIsNone(run_dir)
+        self.assertIsNotNone(refusal)
+        self.assertIn("does not resolve beneath", refusal)
+        self.assertTrue(outside.is_dir(), "the refused directory was removed")
+
+    def test_file_not_found_counts_as_removed_only_when_the_directory_is_gone(self):
+        # R8-12: a FileNotFoundError from inside the tree says one entry vanished, not
+        # that the run directory did.
+        run_dir = self._made()
+        with mock.patch.object(rc.shutil, "rmtree",
+                               side_effect=FileNotFoundError(2, "an entry vanished")), \
+                mock.patch.object(rc.time, "sleep"):
+            removed = rc.remove_run_dir(run_dir, self.out)
+        self.assertFalse(removed, "a directory still present was counted as removed")
+        self.assertTrue(run_dir.is_dir())
+        self.assertIn("(cleanup did not complete)", self.out.getvalue())
+
+        real_rmtree = shutil.rmtree
+
+        def removes_then_raises(path, *args, **kwargs):
+            real_rmtree(path)
+            raise FileNotFoundError(2, "already gone")
+
+        out = io.StringIO()
+        with mock.patch.object(rc.shutil, "rmtree", side_effect=removes_then_raises):
+            removed = rc.remove_run_dir(run_dir, out)
+        self.assertTrue(removed, out.getvalue())
+        self.assertEqual("", out.getvalue())
+
+
+class ClearReadOnlyTests(unittest.TestCase):
+    """chore-0140 (R8-01): the rmtree error handler adds the write bit and follows no link."""
+
+    def setUp(self):
+        self._tmp = tempfile.TemporaryDirectory()
+        self.base = Path(self._tmp.name)
+
+    def tearDown(self):
+        self._tmp.cleanup()
+
+    def test_the_write_bit_is_added_and_the_other_bits_are_kept(self):
+        path = self.base / "read-only.txt"
+        path.write_bytes(b"x\n")
+        os.chmod(path, 0o444)
+        before = os.lstat(path).st_mode
+        retried = []
+        with mock.patch.object(rc.os, "chmod") as chmod:
+            rc._clear_read_only(retried.append, str(path), None)
+        self.assertEqual([str(path)], retried, "the failed call was not tried again")
+        chmod.assert_called_once()
+        mode = chmod.call_args[0][1]
+        self.assertTrue(mode & stat.S_IWRITE, f"{mode:o} lacks the write bit")
+        self.assertEqual(before & 0o7777 & ~stat.S_IWRITE, mode & 0o7777 & ~stat.S_IWRITE,
+                         f"{before:o} became {mode:o}: bits other than write changed")
+
+    def test_a_link_is_never_followed(self):
+        target = self.base / "outside.txt"
+        target.write_bytes(b"x\n")
+        link = self.base / "link.txt"
+        try:
+            os.symlink(str(target), str(link))
+        except (OSError, NotImplementedError):
+            self.skipTest("this platform or account cannot make a symlink")
+        retried = []
+        with mock.patch.object(rc.os, "chmod") as chmod:
+            rc._clear_read_only(retried.append, str(link), None)
+        chmod.assert_not_called()
+        self.assertEqual([str(link)], retried)
+
+    def test_a_path_reported_as_a_link_is_never_chmodded(self):
+        # The same property without needing the privilege to make a link.
+        path = self.base / "plain.txt"
+        path.write_bytes(b"x\n")
+        with mock.patch.object(rc.os.path, "islink", return_value=True), \
+                mock.patch.object(rc.os, "chmod") as chmod:
+            rc._clear_read_only(lambda _: None, str(path), None)
+        chmod.assert_not_called()
 
 
 if __name__ == "__main__":

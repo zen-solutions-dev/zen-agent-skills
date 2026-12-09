@@ -3372,7 +3372,10 @@ class TestAbortedConnectionIsNotReported(ServeTestCase):
     def test_any_other_error_is_still_reported(self):
         # The negative case. Swallowing a broad OSError would hide a store read failure, so
         # anything outside the three closed-client errors must still reach the default.
-        for error in (RuntimeError("a real fault"), OSError(5, "a store read failed")):
+        # ConnectionRefusedError is a ConnectionError that is not a closed client, so a
+        # filter widened to ConnectionError fails here (chore-0140).
+        for error in (RuntimeError("a real fault"), OSError(5, "a store read failed"),
+                      ConnectionRefusedError(10061, "refused")):
             with self.subTest(error=type(error).__name__):
                 output = self.reported(error)
                 self.assertIn(type(error).__name__, output)

@@ -565,6 +565,30 @@ class CheckoutGuardTests(unittest.TestCase):
         path.write_text("x", encoding="utf-8")
         return path
 
+    def _dir_fd(self, directory):
+        """A descriptor for `directory`, closed at cleanup, or a stand-in where none opens.
+
+        Windows cannot open a directory with os.open, and supports no dir_fd at all; the
+        stand-in only has to be a value that is not None, since the guard decides before
+        the real call is made.
+        """
+        try:
+            fd = os.open(directory, os.O_RDONLY)
+        except OSError:
+            return 0
+        self.addCleanup(os.close, fd)
+        return fd
+
+    @unittest.skipUnless(os.mkdir in os.supports_dir_fd, "this platform has no dir_fd")
+    def test_a_relative_path_with_dir_fd_is_let_through(self):
+        # The other half of the dir_fd rule: shutil.rmtree's own calls are relative to a
+        # descriptor and must still pass, or the guard breaks every rmtree it allows.
+        fd = self._dir_fd(self.elsewhere)
+        with _checkout_read_only(self.repo, tmp_root=self.base / "unrelated") as writes:
+            os.mkdir("relative-dir", dir_fd=fd)
+        self.assertEqual(writes, [])
+        self.assertTrue((self.elsewhere / "relative-dir").is_dir())
+
     def test_churn_under_worktrees_does_not_change_the_snapshot(self):
         # In a main checkout `.claude/worktrees/` holds sibling sessions' worktrees, which
         # create and delete files at any moment, skill directories included. The snapshot
@@ -622,6 +646,18 @@ class CheckoutGuardTests(unittest.TestCase):
             "os.unlink": (lambda p: os.unlink(p), inside("unlinked")),
             "os.remove": (lambda p: os.remove(p), inside("removed")),
             "os.rmdir": (lambda p: os.rmdir(p), inside_dir("emptied")),
+            # chore-0140: three routes the bug-0136 guard did not patch.
+            "os.link into": (lambda p: os.link(p, repo / "hard-linked"),
+                             self._outside("l-src")),
+            "os.symlink into": (lambda p: os.symlink(p, repo / "sym-linked"),
+                                self._outside("s-src")),
+            "os.truncate": (lambda p: os.truncate(p, 0), inside("truncated")),
+            # A path given as bytes is the same path.
+            "os.mkdir(bytes)": lambda: os.mkdir(os.fsencode(repo / "bytes-dir")),
+            # With an absolute path the OS ignores dir_fd, so the call writes where the
+            # path says; only a relative path is the descriptor's to place.
+            "os.mkdir(absolute, dir_fd)": lambda: os.mkdir(repo / "fd-dir",
+                                                           dir_fd=self._dir_fd(out)),
         }
         for what, route in routes.items():
             act, arg = route if isinstance(route, tuple) else (lambda _: route(), None)

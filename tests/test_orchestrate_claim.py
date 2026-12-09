@@ -699,6 +699,34 @@ class AgeAndHandoverTests(unittest.TestCase):
                         f"age {age!r} ({total} minutes) outside {low} to {high} minutes "
                         f"for a {elapsed:.2f}s run")
 
+    def test_the_canonical_age_helper_refuses_what_it_must(self):
+        """A self-test of `_assert_canonical_age_within` (chore-0140).
+
+        `chore-0138`'s verifier found two mutations of the helper that the suite did not
+        notice, because every live run hands it a well-formed age. Here it is fed the
+        exact age for a span of 2d 3h 5m and 5s at an elapsed of 0.5 s, which it must
+        accept, and near misses, each of which it must refuse.
+        """
+        seconds_ago, elapsed = 2 * 86400 + 3 * 3600 + 5 * 60 + 5, 0.5
+        self._assert_canonical_age_within("2d 3h 5m", seconds_ago, elapsed)
+        refused = {
+            "2d 03h 5m": "a leading zero",
+            "1d 0h 5m": "a zero unit",
+            "2d 3h 6m": "a minute past the bound",
+            "2d 3h 4m": "a minute short of the bound",
+            "1d 27h 5m": "hours that should carry into a day",
+            "3h 2d 5m": "units out of order",
+            "2d 3h 3h": "a unit repeated",
+            "2d  3h 5m": "two spaces between units",
+            "2d 3h 5m ": "a trailing space",
+            "2d 3h 5": "a count with no unit",
+            "-2d 3h 5m": "a negative count",
+        }
+        for age, why in refused.items():
+            with self.subTest(age=age, why=why):
+                with self.assertRaises(AssertionError):
+                    self._assert_canonical_age_within(age, seconds_ago, elapsed)
+
     def test_s023_age_format_for_fixed_spans(self):
         """S-023 at the function, for spans no live run can hold still."""
         cases = [(2 * 86400 + 3 * 3600 + 5 * 60, "2d 3h 5m"), (86400 + 5 * 60, "1d 5m"),
