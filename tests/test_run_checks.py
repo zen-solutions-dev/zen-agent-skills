@@ -20,6 +20,7 @@ import shutil
 import tempfile
 import unittest
 from pathlib import Path
+from unittest import mock
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
 
@@ -1305,6 +1306,188 @@ class KeptOutputTests(unittest.TestCase):
         done = subprocess.run(["git", "check-ignore", "-q", ".checks/run/test-suite.log"],
                               cwd=str(REPO_ROOT), capture_output=True)
         self.assertEqual(0, done.returncode, ".checks/ is not gitignored")
+
+
+def _link_dir(link, target):
+    """Make `link` a directory symlink, or a junction on Windows, to `target`.
+
+    Returns False when the platform or account can make neither, so the caller skips.
+    """
+    try:
+        os.symlink(str(target), str(link), target_is_directory=True)
+        return True
+    except (OSError, NotImplementedError):
+        pass
+    if os.name == "nt":
+        try:
+            import _winapi
+            _winapi.CreateJunction(str(target), str(link))
+            return True
+        except (ImportError, AttributeError, OSError):
+            pass
+    return False
+
+
+def _unlink_dir(link):
+    """Remove a directory link without following it into its target."""
+    if os.name == "nt":
+        os.rmdir(link)
+    else:
+        os.unlink(link)
+
+
+class PerRunDirectoryTests(unittest.TestCase):
+    """bug-0133: each real run gets its own install home and install record.
+
+    `rc.REPO_ROOT` is pointed at a temporary directory, so no test here touches the
+    checkout's `.tmp/zen-runs/` or its install record. `run_all` is replaced by one that
+    runs only the install gates, through a runner stand-in that never starts a process,
+    and the change scope is stubbed so the result never depends on this checkout's state.
+    """
+
+    INSTALL_GATES = ("install dry run", "install cycle")
+
+    def setUp(self):
+        self._tmp = tempfile.TemporaryDirectory()
+        self.root = Path(self._tmp.name).resolve()
+        self.parent = self.root / ".tmp" / "zen-runs"
+        # `_run` refuses a command whose script is missing beneath REPO_ROOT, so the
+        # temporary root carries an empty stand-in; the runner never executes it.
+        (self.root / "scripts").mkdir()
+        (self.root / "scripts" / "install.py").write_bytes(b"")
+        self._saved = (rc.REPO_ROOT, rc.run_all, rc._change_scope.decide)
+        rc.REPO_ROOT = self.root
+        rc._change_scope.decide = lambda *a, **k: ("full", "stubbed for the test")
+        self.seen = []
+
+    def tearDown(self):
+        rc.REPO_ROOT, rc.run_all, rc._change_scope.decide = self._saved
+        self._tmp.cleanup()
+
+    @staticmethod
+    def _value(command, flag):
+        return command[command.index(flag) + 1]
+
+    def _install_commands(self, the_gates):
+        commands = []
+        for g in the_gates:
+            if g.name in self.INSTALL_GATES:
+                commands.extend(g.commands + ([g.cleanup] if g.cleanup else []))
+        return commands
+
+    def _fake_run_all(self, returncode=0, raise_inside=None):
+        """A `run_all` that runs only the install gates, with a stub runner.
+
+        The runner writes a file, a read-only one included, into the home each install
+        command names, which is what the real install leaves behind for cleanup to meet.
+        """
+        real_run_all = self._saved[1]
+        test = self
+
+        def runner(command, **_):
+            home = Path(command[command.index("--home") + 1])
+            if not home.is_absolute():
+                # Relative to the real checkout, which this class never writes into.
+                return _Done(returncode, "1 placed\n")
+            home.mkdir(parents=True, exist_ok=True)
+            placed = home / "placed.txt"
+            if not placed.exists():
+                placed.write_bytes(b"placed\n")
+                os.chmod(placed, 0o444)
+            return _Done(returncode, "1 placed\n")
+
+        def fake(the_gates, runner_, out, scope, log_dir):
+            the_gates = rc.gates() if the_gates is None else the_gates
+            commands = test._install_commands(the_gates)
+            test.seen.append(commands)
+            if raise_inside is not None:
+                for command in commands:
+                    if "--home" in command:
+                        runner(command)
+                raise raise_inside
+            subset = [g for g in the_gates if g.name in test.INSTALL_GATES]
+            return real_run_all(subset, runner, out, None, None)
+
+        return fake
+
+    def _run_main(self, **kwargs):
+        rc.run_all = self._fake_run_all(**kwargs)
+        buf = io.StringIO()
+        code = rc.main([], out=buf)
+        return code, buf.getvalue()
+
+    def _run_dirs(self, commands):
+        """The single run directory a run's install commands name, checked as it goes."""
+        dirs = set()
+        for command in commands:
+            self.assertIn("--home", command, command)
+            self.assertIn("--record", command, command)
+            home = Path(self._value(command, "--home"))
+            record = Path(self._value(command, "--record"))
+            self.assertTrue(home.is_absolute(), home)
+            self.assertTrue(record.is_absolute(), record)
+            self.assertEqual("home", home.name)
+            self.assertEqual("record.json", record.name)
+            self.assertEqual(home.parent, record.parent)
+            self.assertEqual(self.parent, home.parent.parent,
+                             f"{home} is not beneath {self.parent}")
+            self.assertTrue(home.parent.name.startswith("run-"), home)
+            dirs.add(home.parent)
+        self.assertEqual(1, len(dirs), f"one run named several directories: {dirs}")
+        return dirs.pop()
+
+    def test_two_runs_name_different_absolute_directories_beneath_zen_runs(self):
+        self._run_main()
+        self._run_main()
+        self.assertEqual(2, len(self.seen))
+        first, second = (self._run_dirs(commands) for commands in self.seen)
+        self.assertNotEqual(first, second)
+
+    def test_the_run_directory_is_removed_and_a_sibling_survives(self):
+        for returncode, expected in ((0, 0), (1, 1)):
+            with self.subTest(install_gate_returncode=returncode):
+                sibling = self.parent / "run-sibling" / "home"
+                sibling.mkdir(parents=True, exist_ok=True)
+                (sibling / "kept.txt").write_bytes(b"another run's\n")
+                self.seen.clear()
+                code, report = self._run_main(returncode=returncode)
+                self.assertEqual(expected, code, report)
+                run_dir = self._run_dirs(self.seen[0])
+                self.assertFalse(run_dir.exists(), f"{run_dir} was left behind")
+                self.assertTrue((sibling / "kept.txt").is_file(),
+                                "a sibling run's directory was removed")
+                self.assertTrue(self.parent.is_dir(), "the shared parent was removed")
+                self.assertNotIn("(cleanup did not complete)", report)
+
+    def test_an_interrupted_run_still_removes_its_directory(self):
+        with self.assertRaises(KeyboardInterrupt):
+            self._run_main(raise_inside=KeyboardInterrupt())
+        run_dir = self._run_dirs(self.seen[0])
+        self.assertFalse(run_dir.exists(), f"{run_dir} was left behind")
+
+    def test_a_removal_that_fails_is_reported_and_does_not_crash(self):
+        with mock.patch.object(rc.shutil, "rmtree",
+                               side_effect=PermissionError(13, "denied")):
+            code, report = self._run_main()
+        self.assertEqual(0, code, report)
+        self.assertIn("(cleanup did not complete)", report)
+
+    def test_a_linked_runs_parent_makes_the_install_gates_unrunnable(self):
+        outside = self.root / "outside"
+        outside.mkdir()
+        (outside / "kept.txt").write_bytes(b"not the run's\n")
+        self.parent.parent.mkdir(parents=True)
+        if not _link_dir(self.parent, outside):
+            self.skipTest("this platform cannot create a directory link")
+        try:
+            code, report = self._run_main()
+            self.assertEqual(2, code, report)
+            for name in self.INSTALL_GATES:
+                self.assertRegex(report, rf"unrunnable\s+{name}")
+            self.assertEqual(["kept.txt"], sorted(p.name for p in outside.iterdir()),
+                             "something was created or removed through the link")
+        finally:
+            _unlink_dir(self.parent)
 
 
 if __name__ == "__main__":

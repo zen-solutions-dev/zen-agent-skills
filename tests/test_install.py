@@ -3455,3 +3455,86 @@ class SetupPointerSelectionTests(_FixtureKit):
     def test_a_selection_with_it_gets_the_plain_pointer(self):
         _, out = self._main("--skills", "alpha,init-worktracking", "--dry-run")
         self.assertIn(SetupPointerTests.POINTER, out)
+
+
+class RecordFlagTests(_FixtureKit):
+    """bug-0133: `--record PATH` names the install record, and every record write is atomic.
+
+    `_FixtureKit` points the default record (`inst.MANIFEST`) at a temporary file, so "no
+    flag uses the default" is observed there and never in the checkout's own record.
+    """
+
+    def setUp(self):
+        super().setUp()
+        _meta_skill(self.skills, "alpha", "does alpha things when asked")
+        self.default = inst.MANIFEST
+
+    def _install_main(self, *argv, home=None):
+        home = self.home if home is None else home
+        return self._call(inst.main, ["--tools", "claude", "--mode", "copy",
+                                      "--profile", "core", "--home", str(home)] + list(argv))
+
+    @staticmethod
+    def _targets(record):
+        return [e["target"] for e in
+                json.loads(record.read_text(encoding="utf-8"))["entries"]]
+
+    def test_the_flag_reads_and_writes_only_the_named_record(self):
+        record = self.root / "run" / "record.json"
+        record.parent.mkdir()
+        code, out = self._install_main("--record", str(record))
+        self.assertEqual(0, code, out)
+        self.assertTrue(record.is_file(), "the named record was not written")
+        self.assertTrue(any("alpha" in t for t in self._targets(record)))
+        self.assertFalse(self.default.exists(), "the default record was written")
+
+        # A second install reads the named record, so it recognises its own targets
+        # rather than reporting them as a conflict.
+        code, out = self._install_main("--record", str(record))
+        self.assertEqual(0, code, out)
+        self.assertNotIn("CONFLICT", out)
+
+        # The uninstall can find what was placed only by reading that record.
+        placed = self.home / ".claude" / "skills" / "alpha"
+        self.assertTrue(placed.exists())
+        code, out = self._call(inst.main, ["--uninstall", "--home", str(self.home),
+                                           "--record", str(record)])
+        self.assertEqual(0, code, out)
+        self.assertFalse(placed.exists(), out)
+        self.assertEqual([], self._targets(record))
+        self.assertFalse(self.default.exists(), "the default record was written")
+
+    def test_without_the_flag_the_default_record_is_used(self):
+        record = self.root / "named.json"
+        code, out = self._install_main("--record", str(record))
+        self.assertEqual(0, code, out)
+        other_home = self.root / "other-home"
+        code, out = self._install_main(home=other_home)
+        self.assertEqual(0, code, out)
+        self.assertTrue(self.default.is_file(), "the default record was not written")
+        self.assertTrue(self._targets(self.default))
+        self.assertTrue(all("other-home" in t for t in self._targets(self.default)))
+        self.assertFalse(any("other-home" in t for t in self._targets(record)),
+                         "a run without the flag wrote the record an earlier run named")
+        self.assertEqual(self.default, inst.MANIFEST, "the flag leaked past its run")
+
+    def test_a_failure_between_write_and_replace_leaves_the_old_record(self):
+        old = json.dumps({"entries": [{"name": "kept", "target": str(self.root / "kept")}]},
+                         indent=2).encode("utf-8")
+        self.default.write_bytes(old)
+        before = sorted(p.name for p in self.default.parent.iterdir())
+        with mock.patch.object(inst.os, "replace", side_effect=OSError("injected")):
+            with self.assertRaises(OSError):
+                inst.save_manifest([{"name": "new", "target": str(self.root / "new")}],
+                                   False)
+        self.assertEqual(old, self.default.read_bytes())
+        self.assertEqual("kept", json.loads(self.default.read_text(encoding="utf-8"))
+                         ["entries"][0]["name"])
+        self.assertEqual(before, sorted(p.name for p in self.default.parent.iterdir()),
+                         "the temporary file was left beside the record")
+
+    def test_a_record_write_replaces_the_record_whole_with_lf_endings(self):
+        inst.save_manifest([{"name": "new", "target": str(self.root / "new")}], False)
+        self.assertEqual(["new"], [e["name"] for e in json.loads(
+            self.default.read_text(encoding="utf-8"))["entries"]])
+        self.assertNotIn(b"\r\n", self.default.read_bytes())
