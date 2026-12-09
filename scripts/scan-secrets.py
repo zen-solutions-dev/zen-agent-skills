@@ -21,6 +21,12 @@ A finding names the file, the line and the kind of credential, never the matched
 the report cannot itself leak what it found. A line that must carry a credential-shaped
 example says `secret-scan: allow` on the same line.
 
+When the private term list described below is configured, a finding's path and the text
+of a `could not run` message are printed with every term masked, as that mode does
+(`bug-0134`); the list is read only when there is something to print. With a list
+configured but unreadable, each finding keeps its line and kind and its path is withheld,
+with the reason stated; the exit code is unchanged.
+
 The second mode: private terms
 ------------------------------
     python scripts/scan-secrets.py --private-terms
@@ -273,7 +279,27 @@ def private_terms_main(root, runner, out, env, home) -> int:
     return 1 if findings else 0
 
 
-def main(argv=None, root=REPO_ROOT, runner=None, out=None, env=None, home=None) -> int:
+def _path_masker(env, home):
+    """`(shown, withheld)` for the credential half's output (`bug-0134`).
+
+    `shown` maps a text that may hold a path to what may print: every private term masked
+    with `mask_terms`, as the private terms half does, or the text unchanged when no list
+    is configured (a list is optional). `withheld` is None, or, when a list is configured
+    but cannot be read, the reason a path is withheld instead: `CannotRun`'s message,
+    which names the list's source, never its path or contents. Called only when there is
+    something to print, so a broken list cannot disturb a clean run. Paths are
+    slash-normalised, so a term holding a backslash never matches; the private terms
+    half shares that limit.
+    """
+    try:
+        terms, _ = term_list(env, home)
+    except CannotRun as exc:
+        return None, f"withheld: {exc}"
+    terms = terms or []
+    return (lambda text: mask_terms(text, terms)), None
+
+
+def main(argv=None,root=REPO_ROOT, runner=None, out=None, env=None, home=None) -> int:
     """`argv` None means no arguments, so a test calling this under unittest never reads
     unittest's own command line."""
     out = sys.stdout if out is None else out
@@ -286,13 +312,22 @@ def main(argv=None, root=REPO_ROOT, runner=None, out=None, env=None, home=None) 
         out.write(f"could not run: unknown arguments {argv}; the only option is "
                   f"{PRIVATE_TERMS_FLAG}.\n")
         return 2
+    env = os.environ if env is None else env
+    home = Path.home() if home is None else home
     try:
         findings, scanned, skipped = scan(root, runner)
     except Exception as exc:  # report, never crash silently
-        out.write(f"could not run: {type(exc).__name__}: {exc}\n")
+        shown, withheld = _path_masker(env, home)
+        text = f": {shown(str(exc))}" if withheld is None else f" (message {withheld})"
+        out.write(f"could not run: {type(exc).__name__}{text}\n")
         return 2
+    if findings:
+        shown, withheld = _path_masker(env, home)
+        if withheld is not None:
+            out.write(f"Paths {withheld}.\n")
     for rel, line, kind in findings:
-        out.write(f"{rel}:{line}: looks like a {kind}. Remove it and rotate the credential; "
+        where = shown(rel) if withheld is None else "<path withheld>"
+        out.write(f"{where}:{line}: looks like a {kind}. Remove it and rotate the credential; "
                   f"mark a deliberate example with '{ALLOW_MARKER}' on the same line.\n")
     out.write(f"Scanned {scanned} file(s) for {len(PATTERNS)} credential shape(s), skipped "
               f"{skipped} binary or oversized; {len(findings)} finding(s). Fixed-prefix "
