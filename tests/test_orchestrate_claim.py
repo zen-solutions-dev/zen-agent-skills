@@ -22,6 +22,7 @@ the machine running the suite cannot change a verdict.
 import importlib.util
 import json
 import os
+import re
 import shutil
 import stat
 import subprocess
@@ -624,12 +625,13 @@ class AgeAndHandoverTests(unittest.TestCase):
     def test_s023_age_is_whole_units_never_negative(self):
         """S-023: `2d 3h 5m`, `1d 5m`, `0m` and `0m`, read by `status` over live claims.
 
-        `started` is set a few seconds past each boundary so the run's own duration cannot
-        carry the age over a minute, with one exception: the 40-seconds-ago claim is 20
-        seconds from its next minute, which a loaded machine can spend between planting the
-        claim and reading it (chore-0133 made it read `1m` with a 22.6-second gap). That
-        case is timed, and the age asserted is the one the measured span allows; see
-        `_assert_whole_minutes_within`. A fast run still has to read exactly `0m`.
+        Every past claim is timed, and the age asserted is the one the measured span allows.
+        The 40-seconds-ago claim is 20 seconds from its next minute, which a loaded machine
+        can spend between planting the claim and reading it (chore-0133 made it read `1m`
+        with a 22.6-second gap); see `_assert_whole_minutes_within`. The two day-long claims
+        sit five seconds past a minute, so a run slower than 55 seconds reads the next one
+        (chore-0138); see `_assert_canonical_age_within`. A fast run still has to read
+        exactly `2d 3h 5m`, `1d 5m` and `0m`.
         """
         box = Sandbox(self)
         work = box.checkout()
@@ -646,6 +648,8 @@ class AgeAndHandoverTests(unittest.TestCase):
                 self.assertEqual(code, 1, out + err)
                 if offset == -40:
                     self._assert_whole_minutes_within(labelled(out)["age"], 40, elapsed)
+                elif offset < 0:
+                    self._assert_canonical_age_within(labelled(out)["age"], -offset, elapsed)
                 else:
                     self.assertEqual(labelled(out)["age"], expected)
 
@@ -664,6 +668,36 @@ class AgeAndHandoverTests(unittest.TestCase):
         high = int((seconds_ago + 1 + elapsed) // 60)
         self.assertTrue(low <= int(age[:-1]) <= high,
                         f"age {age!r} outside {low}m to {high}m for a {elapsed:.2f}s run")
+
+    AGE_UNITS = (("d", 24 * 60), ("h", 60), ("m", 1))
+
+    def _assert_canonical_age_within(self, age, seconds_ago, elapsed):
+        """`age` is S-023's canonical `Nd Nh Nm` form, and no more than the delay allows.
+
+        The form is parsed strictly rather than loosened: one space between units, units in
+        day, hour, minute order and each at most once, no leading zero, no zero unit, hours
+        under 24 and minutes under 60. Its total minutes are then bounded exactly as
+        `_assert_whole_minutes_within` bounds a bare `Nm`, so a fast run is held to the one
+        exact age and a slow run is widened by exactly what the clock says it took.
+        """
+        total, last = 0, -1
+        for part in age.split(" "):
+            match = re.fullmatch(r"([1-9]\d*)([dhm])", part)
+            self.assertIsNotNone(match, f"age {age!r}: {part!r} is not a non-zero whole unit")
+            units = [unit for unit, _ in self.AGE_UNITS]
+            position = units.index(match.group(2))
+            self.assertGreater(position, last, f"age {age!r}: units out of order or repeated")
+            last = position
+            count, per = int(match.group(1)), self.AGE_UNITS[position][1]
+            if position:
+                self.assertLess(count * per, self.AGE_UNITS[position - 1][1],
+                                f"age {age!r}: {part!r} should carry into the larger unit")
+            total += count * per
+        low = seconds_ago // 60
+        high = int((seconds_ago + 1 + elapsed) // 60)
+        self.assertTrue(low <= total <= high,
+                        f"age {age!r} ({total} minutes) outside {low} to {high} minutes "
+                        f"for a {elapsed:.2f}s run")
 
     def test_s023_age_format_for_fixed_spans(self):
         """S-023 at the function, for spans no live run can hold still."""

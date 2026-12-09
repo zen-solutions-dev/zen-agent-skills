@@ -2291,6 +2291,17 @@ class ObservatoryServer(ThreadingHTTPServer):
         self.address_family = family
         super().__init__(address, handler)
 
+    # A client closing its connection mid-response is the normal end of a request, as the
+    # event stream already treats it, not a fault worth a traceback (chore-0138). Exactly
+    # these three: a broad OSError would also hide a store read failure.
+    CLOSED_CLIENT_ERRORS = (ConnectionAbortedError, ConnectionResetError, BrokenPipeError)
+
+    def handle_error(self, request, client_address):
+        """Stay silent when the client hung up; report anything else as the default does."""
+        if isinstance(sys.exc_info()[1], self.CLOSED_CLIENT_ERRORS):
+            return
+        super().handle_error(request, client_address)
+
 
 class ObservatoryHandler(BaseHTTPRequestHandler):
     """One GET-only handler. Every route reads; none of them writes anything, anywhere."""
