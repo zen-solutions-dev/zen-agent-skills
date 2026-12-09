@@ -2,7 +2,7 @@
 id: chore-0140
 title: Round 8's close-round fixes, from the verifiers and the close review
 type: chore
-status: open
+status: done
 priority: P2
 parent: "ROADMAP Campaign G: rollout (round 8 plan, docs/reviews/2026-12-08-kit-r8-plan.md)"
 depends_on: []
