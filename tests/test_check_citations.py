@@ -791,5 +791,28 @@ class RealCorpusTests(unittest.TestCase):
                 self.assertEqual([], anchor.findall(matrix.read_text(encoding="utf-8")))
 
 
+class UnindexedDirectoryTests(unittest.TestCase):
+    """`.checks` holds `run-checks.py`'s kept gate logs and is never indexed (chore-0135).
+
+    A log there can carry any basename a matrix also names, and two holders of one basename
+    leave that citation unresolved. The fixture plants its own `.checks/` in a temporary root
+    rather than reading this repository's, which concurrent runs write to.
+    """
+
+    def test_a_file_under_checks_is_not_indexed(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp).resolve()
+            (root / "scripts").mkdir()
+            (root / ".checks" / "run-1").mkdir(parents=True)
+            kept = root / "scripts" / "planted.py"
+            kept.write_text("x = 1\n", encoding="utf-8")
+            (root / ".checks" / "run-1" / "planted.py").write_text("log\n", encoding="utf-8")
+            (root / ".checks" / "run-1" / "only-a-log.log").write_text("log\n", encoding="utf-8")
+            index = cc._index_by_basename(root)
+        # The control: the same basename outside `.checks` is indexed, so the walk ran.
+        self.assertEqual([kept], index.get("planted.py"))
+        self.assertNotIn("only-a-log.log", index)
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -19,6 +19,7 @@ a loopback server this suite starts and stops itself, so nothing here reaches a 
 
 from __future__ import annotations
 
+import contextlib
 import http.client
 import io
 import ipaddress
@@ -3334,6 +3335,48 @@ class BindGuardCasingTests(unittest.TestCase):
                 with self.assertRaises(serve.NotLoopback):
                     serve.loopback_address(spelling)
                 self.assertFalse(serve.host_is_loopback(spelling))
+
+
+class TestAbortedConnectionIsNotReported(ServeTestCase):
+    """A client closing its connection is the normal end of a request, not an error (chore-0138).
+
+    The default `handle_error` prints a traceback for any exception a request raises, so a
+    browser or a test client hanging up mid-response printed `ConnectionAbortedError` noise
+    into the suite's output. These tests call `handle_error` directly from inside an `except`
+    block, as `socketserver` itself does, so they hold on every operating system rather than
+    on whichever one happens to raise the error over a real socket.
+    """
+
+    def setUp(self):
+        super().setUp()
+        self.server = serve.make_server(self.store, serve.DEFAULT_HOST, 0, quiet=True,
+                                        registry=self.registry, corpus=self.corpus)
+        self.addCleanup(self.server.server_close)
+
+    def reported(self, error):
+        captured = io.StringIO()
+        with contextlib.redirect_stderr(captured):
+            try:
+                raise error
+            except type(error):
+                self.server.handle_error(None, ("127.0.0.1", 1))
+        return captured.getvalue()
+
+    def test_a_closed_client_prints_nothing(self):
+        for error in (ConnectionAbortedError(10053, "aborted"),
+                      ConnectionResetError(10054, "reset"),
+                      BrokenPipeError(32, "broken pipe")):
+            with self.subTest(error=type(error).__name__):
+                self.assertEqual(self.reported(error), "")
+
+    def test_any_other_error_is_still_reported(self):
+        # The negative case. Swallowing a broad OSError would hide a store read failure, so
+        # anything outside the three closed-client errors must still reach the default.
+        for error in (RuntimeError("a real fault"), OSError(5, "a store read failed")):
+            with self.subTest(error=type(error).__name__):
+                output = self.reported(error)
+                self.assertIn(type(error).__name__, output)
+                self.assertIn("Traceback", output)
 
 
 if __name__ == "__main__":
