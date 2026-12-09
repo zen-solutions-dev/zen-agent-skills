@@ -2,7 +2,7 @@
 id: chore-0138
 title: Silence the observatory server's aborted-connection traceback, time two claim-age subtests, and test the citation audit's .checks exclusion
 type: chore
-status: open
+status: done
 priority: P2
 parent: "ROADMAP Campaign G: rollout (round 8 plan, docs/reviews/2026-12-08-kit-r8-plan.md)"
 depends_on: []
@@ -19,9 +19,9 @@ created: 2026-12-08
 
 Three small items from round 7's owed list, each re-read at the base (`1b797b6`):
 
-1. **Noise traceback.** The test suite prints `ConnectionAbortedError: [WinError 10053]` from the observatory server when a client closes a connection (`docs/reviews/2026-12-08-test-suite-flake-diagnosis.md`, its remedy 2). [`scripts/observatory/serve.py`](../scripts/observatory/serve.py)'s event stream already treats a closed client as the normal exit (`except (BrokenPipeError, ConnectionResetError, OSError, ValueError): pass`), but the server's default `handle_error` prints a traceback for a close anywhere else.
+1. **Noise traceback.** The test suite prints `ConnectionAbortedError: [WinError 10053]` from the observatory server when a client closes a connection (`docs/reviews/2026-12-08-test-suite-flake-diagnosis.md`, its remedy 2). [`scripts/observatory/serve.py`](../../scripts/observatory/serve.py)'s event stream already treats a closed client as the normal exit (`except (BrokenPipeError, ConnectionResetError, OSError, ValueError): pass`), but the server's default `handle_error` prints a traceback for a close anywhere else.
 2. **Two subtests still assume a fast run.** In `tests/test_orchestrate_claim.py`, `test_s023_age_is_whole_units_never_negative` plants its `2d 3h 5m` and `1d 5m` cases five seconds past a minute boundary (`-(2 * 86400 + 3 * 3600 + 5 * 60) - 5`), so a run slower than 55 seconds between planting and `status` reads the next minute. `chore-0135` timed only the `(-40, "0m")` case.
-3. **An exclusion nothing tests.** [`scripts/check-citations.py`](../scripts/check-citations.py) adds `.checks` to `UNINDEXED` (`chore-0135`), and no test in `tests/test_check_citations.py` would fail if it were removed.
+3. **An exclusion nothing tests.** [`scripts/check-citations.py`](../../scripts/check-citations.py) adds `.checks` to `UNINDEXED` (`chore-0135`), and no test in `tests/test_check_citations.py` would fail if it were removed.
 
 ## Scope
 
