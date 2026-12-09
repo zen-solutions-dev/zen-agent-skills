@@ -3141,11 +3141,28 @@ class RenamedSkillTests(_FixtureKit):
         self.assertIn("edited since placed", out)
         self.assertNotIn("retired", out)
 
+    def test_a_recorded_placement_whose_target_is_gone_is_retired(self):
+        # Removed by hand since it was placed: nothing is left to keep, so only the record
+        # entry goes, and the run does not call a missing copy edited.
+        target = self._place_under_the_old_name("copy")
+        shutil.rmtree(target)
+        code, out = self._install()
+        self.assertEqual(code, 0, out)
+        self.assertRegex(out, r"retired\s+claude\s+new-task")
+        self.assertNotIn("edited since placed", out)
+        self.assertNotIn(str(target), self._recorded_targets())
+
     def test_check_names_the_rename_for_a_placement_under_the_old_name(self):
         self._place_under_the_old_name("copy")
         code, out = self._call(inst.check, self.home)
         self.assertEqual(code, 2, out)
         self.assertIn("renamed 'new-quest'", out)
+        # Since `chore-0142` a placing run keeps an edited copy, so the hint says which
+        # copy it retires rather than promising to retire this one.
+        flat = " ".join(out.split())
+        self.assertIn("retires this copy if it is unedited", flat)
+        self.assertIn("keeps it if it was edited since it was placed", flat)
+        self.assertNotIn("retires this one", flat)
 
     def test_a_run_that_does_not_place_the_successor_keeps_the_old_placement(self):
         _meta_skill(self.skills, "zeta", "does zeta things when asked")

@@ -14,7 +14,9 @@ The defect each group protects against:
   base        - the board compares against the wrong branch and says nothing (S-009, S-039)
   changes     - a closed task reads as updated, or an update as nothing (S-011)
 """
+import contextlib
 import importlib.util
+import io
 import os
 import shutil
 import stat
@@ -225,6 +227,74 @@ class OldTrackerNameTests(unittest.TestCase):
         self.assertIn("3 files", moved[0])
         self.assertIn("v0.3.0", moved[0])
         self.assertNotIn("no task tracking", board["notices"])
+
+    def _old_tasks(self, repo):
+        repo.write(".tasks/feat-0001-asks.md", task_text("feat-0001", self.OPEN_QUESTION))
+        repo.write(".tasks/feat-0002-waits.md",
+                   task_text("feat-0002").replace("depends_on: []", "depends_on: [feat-0001]"))
+
+    def _assert_not_known_with_the_old_tracker_notice(self, board):
+        for name in ("waiting on you", "blocked"):
+            with self.subTest(figure=name):
+                figure = self._figure(board, name)
+                self.assertIsNone(figure["value"], figure)
+                self.assertEqual(figure["tier"], "white", figure)
+        self.assertFalse([n for n in board["notices"] if n.startswith("both .quests/")],
+                         board["notices"])
+        moved = [n for n in board["notices"] if "git mv .tasks .quests" in n]
+        self.assertEqual(len(moved), 1, board["notices"])
+        self.assertIn("2 files", moved[0])
+        return moved[0]
+
+    def test_a_quests_scaffold_with_no_task_file_beside_the_old_directory_is_not_known(self):
+        """S-042 as amended: `.quests/` holding only a README is not a tracker the board read."""
+        repo = ThrowawayRepo(self)
+        repo.write(".quests/README.md", "# Quests\n")
+        self._old_tasks(repo)
+        repo.commit()
+        board = sitrep.build_board(repo.dir)
+        self._assert_not_known_with_the_old_tracker_notice(board)
+
+    def test_a_tracked_quests_link_to_the_old_directory_is_not_known_and_named(self):
+        """S-042 as amended: a `.quests` link to `.tasks/`, which git lists as one entry.
+
+        The link is written straight into the index as a symbolic-link entry (mode 120000),
+        so the test sees what git reports on every platform, whether or not this one can make
+        a link on disk. The advice names the link first, since `git mv .tasks .quests` cannot
+        succeed while it is there.
+        """
+        repo = ThrowawayRepo(self)
+        self._old_tasks(repo)
+        run_git(repo.dir, "add", "-A")
+        blob = subprocess.run(["git", "hash-object", "-w", "--stdin"], cwd=repo.dir, check=True,
+                              capture_output=True, text=True, input=".tasks").stdout.strip()
+        run_git(repo.dir, "update-index", "--add", "--cacheinfo", f"120000,{blob},.quests")
+        run_git(repo.dir, "commit", "-q", "-m", "link the new name to the old directory")
+        self.assertIn(".quests", run_git(repo.dir, "ls-files", "--", ".quests").splitlines())
+        board = sitrep.build_board(repo.dir)
+        notice = self._assert_not_known_with_the_old_tracker_notice(board)
+        self.assertIn("link", notice)
+        self.assertIn("git rm .quests", notice)
+        self.assertLess(notice.index("git rm .quests"), notice.index("git mv .tasks .quests"))
+
+    def test_the_printed_board_says_not_known_rather_than_zero(self):
+        """The text output carries the White figures as words, never as a count of 0."""
+        repo = ThrowawayRepo(self)
+        self._old_tasks(repo)
+        repo.commit()
+        here = os.getcwd()
+        self.addCleanup(os.chdir, here)
+        os.chdir(repo.dir)
+        printed = io.StringIO()
+        with contextlib.redirect_stdout(printed):
+            self.assertEqual(sitrep.main([]), 0)
+        lines = printed.getvalue().splitlines()
+        for name in ("waiting on you", "blocked"):
+            with self.subTest(figure=name):
+                self.assertIn(f"{name} (not known)", lines)
+                self.assertTrue(any(line.startswith(f"  {name}: not known  [White]")
+                                    for line in lines), lines)
+                self.assertNotIn(f"{name} (0)", lines)
 
     def test_both_directories_read_only_the_new_one_and_count_what_went_unread(self):
         repo = ThrowawayRepo(self)
