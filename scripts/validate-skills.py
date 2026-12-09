@@ -1162,10 +1162,20 @@ _BLOCK_START = "|".join((
     r"(?i:<(?:script|pre|style|textarea)(?:[ \t>]|\n|$))",        # HTML type 1
     rf"(?i:</?(?:{_HTML_BLOCK_TAGS})(?:[ \t>]|/>|\n|$))",         # HTML type 6
 ))
+# A GitHub Flavored Markdown table (GFM spec 0.29, section 4.10) is the one block outside
+# CommonMark that GFM renderers let interrupt a paragraph (bug-0132). It starts at a header
+# row, which is any line directly followed by a delimiter row: cells of dashes, each with an
+# optional colon at either end, split by at least one pipe (a pipeless "---" is a setext
+# underline, above). A `|` in prose with no delimiter row under it is paragraph text, so a
+# line that merely starts with `|` is still a wrap. Cell counts are not compared.
+_TABLE_CELL = r"[ \t]*:?-+:?[ \t]*"
+_TABLE_DELIMITER = (rf"(?=[^\n]*\|)\|?(?:{_TABLE_CELL}\|)*{_TABLE_CELL}\|?[ \t]*(?:\n|$)")
 # A guard outside a blockquote also ends at a quote line. One inside a quote wraps onto the
 # quote's next line, so there the markers are skipped and the other block starts still count.
-_GUARD_STOP = rf"\n[ \t]*(?:>|{_BLOCK_START})"
-_QUOTED_GUARD_STOP = rf"\n(?:[ \t]*>)*[ \t]*(?:{_BLOCK_START})"
+_GUARD_STOP = (rf"\n[ \t]*(?:>|{_BLOCK_START}|{_TABLE_DELIMITER}"
+               rf"|[^\n]+\n[ \t]*{_TABLE_DELIMITER})")
+_QUOTED_GUARD_STOP = (rf"\n(?:[ \t]*>)*[ \t]*(?:{_BLOCK_START}|{_TABLE_DELIMITER}"
+                      rf"|[^\n]+\n(?:[ \t]*>)*[ \t]*{_TABLE_DELIMITER})")
 _GUARD_OPEN = (r"\bIf\s+`([a-z0-9][a-z0-9-]*)`\s+is\s+installed,\s+read\s+and\s+follow"
                r"\s+its?\b")
 GUARD_OPEN_RE = re.compile(

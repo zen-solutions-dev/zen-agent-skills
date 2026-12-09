@@ -37,12 +37,14 @@ before the commit that would publish it.
 It scans each file's repository-relative path as well as its contents, the path of a skipped
 binary or oversized file included. A finding names the file, the line, and the term's line
 number in the list, never the term, the matching line, or the list's path (a home directory
-names its owner). A file whose path holds a term is named by a placeholder instead, since its
-path would echo the term. The list may be saved with a byte order mark. With no list, or a
-list holding no terms, it says `not checked: ...` and passes, so adopters and CI are
-unaffected. A `ZEN_PRIVATE_TERMS` naming a file that does not exist could not run (exit 2):
-a person who set it meant a list to be read. There is no allow marker here: a private term
-has no legitimate place in a tracked file.
+names its owner). A path that holds a term is shown with each occurrence of every term, in
+any case, replaced by `***`, as is the text of a `could not run` message, since either would
+echo the term; the owner, who knows the terms, can still find the file. The list may be
+saved with a byte order mark. With no list, or a list holding no terms, it says
+`not checked: ...` and passes, so adopters and CI are unaffected. A `ZEN_PRIVATE_TERMS`
+naming a file that does not exist could not run (exit 2): a person who set it meant a list
+to be read. There is no allow marker here: a private term has no legitimate place in a
+tracked file.
 
 Exit codes: 0 nothing found, 1 at least one finding, 2 the scan could not run.
 
@@ -62,8 +64,8 @@ ALLOW_MARKER = "secret-scan: allow"
 PRIVATE_TERMS_FLAG = "--private-terms"
 PRIVATE_TERMS_ENV = "ZEN_PRIVATE_TERMS"
 DEFAULT_TERMS = (".config", "zen", "private-terms")
-PATH_PLACEHOLDER = "a file whose path holds a private term"
-SKIP_DIRS = {".git", "__pycache__", ".tmp", "node_modules", ".venv", "venv"}
+TERM_MASK = "***"
+SKIP_DIRS = {".git", "__pycache__", ".tmp", "node_modules", ".venv", "venv", ".checks"}
 
 # Each pattern is a credential with a fixed, documented prefix. Built from parts so this
 # file does not contain a match for its own patterns.
@@ -180,13 +182,45 @@ def term_list(env, home):
     return terms, source
 
 
+def mask_terms(text, terms):
+    """`text` with every occurrence of every term replaced by `TERM_MASK`.
+
+    Matches as the scan does, on casefolded text, so a term in any case is masked. Each
+    character is mapped to the span its casefold occupies, so a fold that changes length
+    (such as a sharp s to "ss") still masks the right characters; a character only partly
+    covered by a match is masked whole. A run of masked characters becomes one mask, so
+    the output does not reveal a term's length.
+    """
+    folded, owner = [], []
+    for index, char in enumerate(text):
+        fold = char.casefold()
+        folded.append(fold)
+        owner.extend([index] * len(fold))
+    haystack = "".join(folded)
+    hidden = [False] * len(text)
+    for _, term in terms:
+        needle = term.casefold()
+        start = haystack.find(needle) if needle else -1
+        while start != -1:
+            for position in range(start, start + len(needle)):
+                hidden[owner[position]] = True
+            start = haystack.find(needle, start + 1)
+    shown = []
+    for index, char in enumerate(text):
+        if not hidden[index]:
+            shown.append(char)
+        elif index == 0 or not hidden[index - 1]:
+            shown.append(TERM_MASK)
+    return "".join(shown)
+
+
 def scan_terms(root, runner, terms):
     """`(findings, scanned, skipped)` where findings is `[(path, line, list_line)]`.
 
     The relative path is scanned as well as the contents, a skipped binary or oversized
     file's path included; a term in the path is a finding whose line is None. A file whose
-    path holds any term is reported as `PATH_PLACEHOLDER`, never by its path, since the
-    path would echo the term.
+    path holds any term is reported with every term in its path masked (`mask_terms`),
+    never verbatim, since the path would echo the term.
     """
     folded = [(number, term.casefold()) for number, term in terms]
     findings, scanned = [], 0
@@ -194,8 +228,9 @@ def scan_terms(root, runner, terms):
 
     def path_findings(rel):
         in_path = [number for number, term in folded if term in rel.casefold()]
-        findings.extend((PATH_PLACEHOLDER, None, number) for number in in_path)
-        return PATH_PLACEHOLDER if in_path else rel
+        shown = mask_terms(rel, terms) if in_path else rel
+        findings.extend((shown, None, number) for number in in_path)
+        return shown
 
     for rel, text in texts:
         scanned += 1
@@ -225,7 +260,8 @@ def private_terms_main(root, runner, out, env, home) -> int:
     try:
         findings, scanned, skipped = scan_terms(root, runner, terms)
     except Exception as exc:  # report, never crash silently
-        out.write(f"could not run: {type(exc).__name__}: {exc}\n")
+        # An exception's text can carry a path, and so a term: mask it like a path.
+        out.write(f"could not run: {type(exc).__name__}: {mask_terms(str(exc), terms)}\n")
         return 2
     for rel, line, number in findings:
         where = f"{rel}: its path" if line is None else f"{rel}:{line}:"

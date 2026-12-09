@@ -27,6 +27,7 @@ import stat
 import subprocess
 import sys
 import tempfile
+import time
 import unittest
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
@@ -624,7 +625,11 @@ class AgeAndHandoverTests(unittest.TestCase):
         """S-023: `2d 3h 5m`, `1d 5m`, `0m` and `0m`, read by `status` over live claims.
 
         `started` is set a few seconds past each boundary so the run's own duration cannot
-        carry the age over a minute.
+        carry the age over a minute, with one exception: the 40-seconds-ago claim is 20
+        seconds from its next minute, which a loaded machine can spend between planting the
+        claim and reading it (chore-0133 made it read `1m` with a 22.6-second gap). That
+        case is timed, and the age asserted is the one the measured span allows; see
+        `_assert_whole_minutes_within`. A fast run still has to read exactly `0m`.
         """
         box = Sandbox(self)
         work = box.checkout()
@@ -634,10 +639,31 @@ class AgeAndHandoverTests(unittest.TestCase):
                  (10 * 60, "0m")]
         for offset, expected in cases:
             with self.subTest(expected=expected, offset=offset):
+                planted = time.monotonic()
                 box.well_formed(started=iso(offset))
                 code, out, err = box.run(work, "status")
+                elapsed = time.monotonic() - planted
                 self.assertEqual(code, 1, out + err)
-                self.assertEqual(labelled(out)["age"], expected)
+                if offset == -40:
+                    self._assert_whole_minutes_within(labelled(out)["age"], 40, elapsed)
+                else:
+                    self.assertEqual(labelled(out)["age"], expected)
+
+    def _assert_whole_minutes_within(self, age, seconds_ago, elapsed):
+        """`age` is whole minutes, never negative, and no more than the delay allows.
+
+        `iso()` truncates to the second, so `started` is between `seconds_ago` and
+        `seconds_ago + 1` seconds before the plant, and `status` reads its clock at most
+        `elapsed` seconds after it. The true age is therefore in
+        `[seconds_ago, seconds_ago + 1 + elapsed)`, and its whole minutes in the range
+        below. With no delay worth the name the range is `0` to `0`, as strict as S-023's
+        literal `0m`; a slow run widens it by exactly what the clock says it took.
+        """
+        self.assertRegex(age, r"^\d+m$", "the age is whole minutes, and never negative")
+        low = seconds_ago // 60
+        high = int((seconds_ago + 1 + elapsed) // 60)
+        self.assertTrue(low <= int(age[:-1]) <= high,
+                        f"age {age!r} outside {low}m to {high}m for a {elapsed:.2f}s run")
 
     def test_s023_age_format_for_fixed_spans(self):
         """S-023 at the function, for spans no live run can hold still."""

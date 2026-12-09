@@ -43,6 +43,18 @@ Cursor, VS Code or Copilot, and Codex use project-level adapters instead, and na
 
 `v0.2.0` was tagged on 2026-11-25 and carries the two Marjana rounds below. What has landed since, newest first, goes into the next release, cut on the maintainer's go as [`docs/RELEASING.md`](docs/RELEASING.md) describes.
 
+Kit round 7 (2026-12-08), planned in [the round 7 plan](docs/reviews/2026-12-08-kit-r7-plan.md):
+
+- **Spec approvals caught up.** Round 6's spec amendments are recorded as re-approved by the maintainer, and `domain-language` again says whether each fact came from `docs/agents/zen.md` or from its own discovery.
+- **Two checks hardened.** The `private terms` gate shows a file whose path holds a term with the term masked as `***`, so you can find it without the report repeating the term; the guard check in `validate-skills.py` ends a guard's sentence at a GitHub table.
+- **A failed gate keeps its output.** `run-checks.py` writes a failed or could-not-run gate's full output under a gitignored `.checks/` directory and prints the file's path, because nobody kept the output of the 2026-12-07 `test suite` failure, and [the diagnosis](docs/reviews/2026-12-08-test-suite-flake-diagnosis.md) could not reproduce it.
+
+Kit round 6 (2026-12-07), planned in [the round 6 plan](docs/reviews/2026-12-07-kit-r6-plan.md):
+
+- **`systematic-debugging` ships.** It was promoted from a draft after a second, independently checked run on a defect it did not choose; that run found a guard-check defect in `validate-skills.py`, now fixed.
+- **One orchestrator per repository.** `orchestrate` holds a claim on `origin` through `claim.py`, taken at the start of a round and released last, so two orchestrating sessions cannot run the same repository at once.
+- **Round 5's spec amendments re-approved**, and `sitrep`'s figure renamed "base branch"; the `.sitrep.json` key it reads is unchanged.
+
 Kit round 5 (2026-11-30), planned in [the round 5 plan](docs/reviews/2026-11-30-kit-r5-plan.md):
 
 - **Checks that fail instead of warn.** The citation audit fails on a stale quoted phrase; `validate-skills.py` fails a workflow step with no "Done when", a body past 250 lines with no reason, and a draft with no `metadata.drafted`; `.quests/validate.py` fails a closed quest no changelog line names and an open quest whose `parent` resolves nowhere. Each keeps an exception list that only shrinks.
@@ -50,7 +62,7 @@ Kit round 5 (2026-11-30), planned in [the round 5 plan](docs/reviews/2026-11-30-
 - **`sitrep` reads `zen-config`'s `base_branch`** when `.sitrep.json` names no integration branch, and shows the branch it used as a figure with its evidence tier.
 - **A wider re-check.** After one fix round, `house-review` also reads every change the round disclosed beyond its findings, and an undisclosed change is a finding; `orchestrate` has the adversarial read of a one-way door's shape and the relay rules from the round 2 retro.
 
-Also landed since `v0.2.0`, the 2026-11-27 promotions, planned in [the promotions plan](docs/reviews/2026-11-27-promotions-plan.md): `sitrep`, `vet-skill`, `research` and `orchestrate` are promoted from drafts, each refined from its real use first. They come with the plugin, and with the installer in `--profile all`. `agent-observatory` and `quest-tracker` stay drafts, extended until their core actions run on real work.
+Also landed since `v0.2.0`, the 2026-11-27 promotions, planned in [the promotions plan](docs/reviews/2026-11-27-promotions-plan.md): `sitrep`, `vet-skill`, `research` and `orchestrate` are promoted from drafts after real use: three were refined from it, and `vet-skill`'s needed no change (`feat-0113`). They come with the plugin, and with the installer in `--profile all`. `agent-observatory` and `quest-tracker` stay drafts, extended until their core actions run on real work.
 
 Shipped in `v0.2.0`, the 2026-11-25 Marjana round 2, planned in [the round 2 plan](docs/reviews/2026-11-25-marjana-r2-plan.md):
 
@@ -79,7 +91,7 @@ The 2026-11 overhaul before it, compared against Matt Pocock's skills and writte
 - **A router.** `zen` says which skill fits where you are.
 - **Lighter to carry.** Skills are slimmed, orchestrators a person starts by name no longer spend the agent's description budget, and any skill installs alone with `--skills`.
 
-Six of the new skills, `grill`, `domain-language`, `tdd`, `retro`, `improve-architecture` and `zen`, were promoted from drafts once each had been used on real work and refined from it; `systematic-debugging` was promoted on 2026-12-07 after its second, checked run (`feat-0063`), promoted by `feat-0128`, and this round's `orchestrate` and `research` were promoted on 2026-11-27, once each had been refined from real use. See [no skill ships cold](#no-skill-ships-cold). The full list, with status, is in [`docs/CATALOG.md`](docs/CATALOG.md).
+Six of the new skills, `grill`, `domain-language`, `tdd`, `retro`, `improve-architecture` and `zen`, were promoted from drafts once each had been used on real work and refined from it; `systematic-debugging` was promoted on 2026-12-07 after its second, checked run (`feat-0063`), promoted by `feat-0128`, and `orchestrate` and `research`, added by the first Marjana round, were promoted on 2026-11-27, once each had been refined from real use. See [no skill ships cold](#no-skill-ships-cold). The full list, with status, is in [`docs/CATALOG.md`](docs/CATALOG.md).
 
 ## Why it exists
 

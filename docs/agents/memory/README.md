@@ -7,6 +7,11 @@ line, marked. The layout and the lint are described in the `orchestrate` skill's
 
 ## Entries
 
+- 2026-12-08 [lesson] [Classify a round's door from A8's list](2026-12-08-classify-the-door-from-a8.md): round 7 called itself two-way; the close review showed it was one-way.
+- 2026-12-08 [lesson] [Re-read the code before writing a quest from a ledger note](2026-12-08-recheck-a-ledger-note-before-a-quest.md): `bug-0131`'s problem statement was stale at the base.
+- 2026-12-08 [lesson] [Land a child that merged the integration tip with --no-ff](2026-12-08-land-a-merged-child-with-no-ff.md): a fast-forward hid two orchestrator commits from the first-parent chain.
+- 2026-12-08 [lesson] [Closing a quest breaks every document that links its file](2026-12-08-moving-a-quest-breaks-links-to-it.md): five broken links, the changelog ratchet, and the backlog gate in one round.
+- 2026-12-08 [decision] [A spec with no approved digest blocks every verifier that reads it](2026-12-08-unbound-spec-blocks-the-verifier.md): `bug-0130` landed on the maintainer's word.
 - 2026-12-07 [decision] [The orchestrator claim is in use from round 6](2026-12-07-orchestrator-claim-in-use.md): claim at Step 1, release last; no timeout.
 - 2026-12-07 [lesson] [Ask build children to commit their red tests before the fix](2026-12-07-commit-red-tests-separately.md): a squash commit left a verifier nothing to check out red.
 - 2026-12-07 [lesson] [Read a one-way door's spec adversarially before the build, and cap the loop](2026-12-07-adversarial-spec-read-before-build.md): three rounds found 15, 7, then 2 findings.

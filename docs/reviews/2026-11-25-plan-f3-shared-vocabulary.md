@@ -1,6 +1,6 @@
 # Plan F3: one shared vocabulary across kit, website and courses
 
-Status: **plan only, nothing built.** Written 2026-11-25 for quest [`chore-0112`](../../.quests/chore-0112-plan-the-shared-vocabulary.md), Phase 3 of the [round 2 plan](2026-11-25-marjana-r2-plan.md). Decision F3 in [the decision record](2026-11-25-marjana-decisions.md): yes. The website repository is out of scope this round ([handoff](2026-11-25-round-2-handoff.md), section 3, and G9: "After the skills round"); this plan touches only what this repository would export.
+Status: **plan only, nothing built.** Written 2026-11-25 for quest [`chore-0112`](../../.quests/done/chore-0112-plan-the-shared-vocabulary.md), Phase 3 of the [round 2 plan](2026-11-25-marjana-r2-plan.md). Decision F3 in [the decision record](2026-11-25-marjana-decisions.md): yes. The website repository is out of scope this round ([handoff](2026-11-25-round-2-handoff.md), section 3, and G9: "After the skills round"); this plan touches only what this repository would export.
 
 ## Goal
 
@@ -43,6 +43,19 @@ Small to medium for this repository: the format fix and the export script with i
 ## Questions for the maintainer
 
 1. **Where should the one shared vocabulary be written?** (a) In this kit's `GLOSSARY.md`, exported to the website and courses, recommended: it already exists and `domain-language` keeps it; (b) in a separate vocabulary repository that the kit, the website and the courses all read; (c) on the website, with the kit copying from it.
+
+   **Answered 2026-12-08 by Hans Havlik in the round 7 decision round:** (a), this kit's `GLOSSARY.md`, exported to the website and the courses.
+
 2. **Which terms belong in the shared vocabulary?** (a) The terms the kit has decided, plus borrowed terms the kit uses, each credited to its author, recommended; (b) only the kit's own terms; (c) a full AI coding dictionary like Matt Pocock's.
+
+   **Answered 2026-12-08 by Hans Havlik in the round 7 decision round:** (a), the terms the kit has decided, plus the borrowed terms it uses, each credited to its author.
+
 3. **How should a term's web address be formed?** (a) A slug of the term, never changed once published, with an old slug kept as an alias after a rename, recommended; (b) a numeric id; (c) decide when the website is built.
+
+   **Answered 2026-12-08 by Hans Havlik in the round 7 decision round:** (a), a slug of the term, never changed once published, with an old slug kept as an alias after a rename.
+
 4. **Are the courses an existing place the vocabulary must reach?** (a) Not yet: plan for the website first and add courses when one exists, recommended; (b) yes, at a place you name.
+
+   **Answered 2026-12-08 by Hans Havlik in the round 7 decision round:** (a), not yet: plan for the website first, and add courses when one exists.
+
+**What the answers settle.** `GLOSSARY.md` stays the single source, holding the kit's decided terms and credited borrowed ones, and each term gets a permanent slug with aliases after renames; the export targets the website first, and courses wait until one exists. Recording the answers edits no glossary and writes no script: the format fix, the export script with its test, and the term batches each become their own quests in a later round.

@@ -1,6 +1,6 @@
 # Plan F5: sandboxed runs for untrusted code and skills
 
-Status: **plan only, nothing built.** Written 2026-11-25 for quest [`chore-0114`](../../.quests/chore-0114-plan-sandboxed-runs.md), Phase 3 of the [round 2 plan](2026-11-25-marjana-r2-plan.md). Decision F5 in [the decision record](2026-11-25-marjana-decisions.md): yes.
+Status: **plan only, nothing built.** Written 2026-11-25 for quest [`chore-0114`](../../.quests/done/chore-0114-plan-sandboxed-runs.md), Phase 3 of the [round 2 plan](2026-11-25-marjana-r2-plan.md). Decision F5 in [the decision record](2026-11-25-marjana-decisions.md): yes.
 
 ## Goal
 
@@ -55,6 +55,19 @@ Small to medium: one reference and one dogfood run (one quest); F4's reproductio
 ## Questions for the maintainer
 
 1. **Which runner should sandboxed runs use first?** (a) A claude.ai cloud session in a saved environment with no allowed hosts, no package registries and no repository attached, recommended: nothing runs on your computer and nothing persists; (b) a Docker or Podman container on your computer with no network; (c) a GitHub Actions job with no secrets.
+
+   **Answered 2026-12-08 by Hans Havlik in the round 7 decision round:** (a), a claude.ai cloud session in a saved environment with no allowed hosts, no package registries and no repository attached.
+
 2. **What may a sandboxed run execute?** (a) Only code that already passed `vet-skill` or `triage`, recommended: a run answers a question the reading left open; (b) any code a person points at.
+
+   **Answered 2026-12-08 by Hans Havlik in the round 7 decision round:** (a), only code that already passed `vet-skill` or `triage` (given together with question 3 as one combined answer).
+
 3. **What may come back out of a sandboxed run?** (a) Only a text report: the commands run and their output, recommended; (b) the report plus files the run produced, after a person reviews them.
+
+   **Answered 2026-12-08 by Hans Havlik in the round 7 decision round:** (a), only a text report comes back: the commands run and their output (given together with question 2 as one combined answer).
+
 4. **Should sandboxed runs be a step of `vet-skill` or a skill of their own?** (a) A reference inside `vet-skill`, recommended: its isolation rules are the floor and it is the first user; (b) a new draft skill both `vet-skill` and the issue-to-PR loop load.
+
+   **Answered 2026-12-08 by Hans Havlik in the round 7 decision round:** (a), a reference inside `vet-skill`.
+
+**What the answers settle.** A sandboxed run uses a locked-down claude.ai cloud session, executes only code that already passed `vet-skill` or `triage`, returns nothing but a text report, and is written as a reference inside `vet-skill` rather than a skill of its own. Recording the answers runs nothing and edits no skill: the reference and its dogfood run, then F4's reproduction step, each become their own quests in a later round.

@@ -174,7 +174,10 @@ TEST_DIR = "tests"
 # skill that carries a script (`sitrep.py`, feat-0116) made its basename ambiguous and
 # every citation of it unresolved. The source under `.agents/skills/` is what a matrix
 # cites; the copy is regenerated from it and checked current by the plugin tree gate.
-UNINDEXED = {".git", "__pycache__", ".tmp", "node_modules", ".venv", "venv"}
+#
+# `.checks` holds `run-checks.py`'s kept output of failed gates (chore-0135): gitignored
+# logs that no matrix cites, which accumulate until someone deletes them (chore-0136).
+UNINDEXED = {".git", "__pycache__", ".tmp", "node_modules", ".venv", "venv", ".checks"}
 UNINDEXED_PATHS = ((".claude", "worktrees"), (".claude-plugin", "plugin"))
 
 BUILTIN_NAMES = frozenset(dir(builtins))

@@ -1169,5 +1169,143 @@ class CheckGateWiringTests(unittest.TestCase):
         self.assertIn("read 2 files", buf.getvalue())
 
 
+class KeptOutputTests(unittest.TestCase):
+    """A failed or could-not-run gate leaves its full output in a file (chore-0135).
+
+    The 2026-12-07 `test suite` failure could not be diagnosed because nobody kept the
+    output `run-checks.py` printed (docs/reviews/2026-12-08-test-suite-flake-diagnosis.md).
+    Each test here gives `run_all` a scratch `log_dir`, so no test writes into the
+    repository's own `.checks/` while a real run may be using it.
+    """
+
+    MARKER = "full output: "
+
+    def setUp(self):
+        self.log_dir = Path(tempfile.mkdtemp(prefix="zen-run-checks-log-"))
+        self.addCleanup(shutil.rmtree, self.log_dir, ignore_errors=True)
+
+    def _run(self, gates_, runner=None):
+        buf = io.StringIO()
+        code = rc.run_all(gates_, runner, buf, log_dir=self.log_dir)
+        return code, buf.getvalue()
+
+    def _kept_paths(self, report):
+        """Every path the report names as a kept output, resolved against the repo root."""
+        paths = []
+        for line in report.splitlines():
+            line = line.strip()
+            if line.startswith(self.MARKER):
+                named = Path(line[len(self.MARKER):])
+                paths.append(named if named.is_absolute() else REPO_ROOT / named)
+        return paths
+
+    def _files(self):
+        return sorted(p for p in self.log_dir.rglob("*") if p.is_file())
+
+    def test_a_failing_gate_leaves_its_output_in_the_file_the_report_names(self):
+        failing = rc.Gate("test suite", [[rc.PY, "-c",
+                                          "print('line one'); print('FAIL: the_test');"
+                                          "import sys; sys.exit(1)"]])
+        code, report = self._run([failing])
+        self.assertEqual(1, code, report)
+        paths = self._kept_paths(report)
+        self.assertEqual(1, len(paths), report)
+        self.assertEqual([paths[0].resolve()], [p.resolve() for p in self._files()])
+        kept = paths[0].read_text(encoding="utf-8")
+        self.assertIn("line one", kept)
+        self.assertIn("FAIL: the_test", kept)
+
+    def test_the_path_is_printed_beside_that_gates_result(self):
+        # Beside its own result, not merely somewhere: with two gates, the path line sits
+        # in the failing gate's block, before the next gate's status line.
+        failing = rc.Gate("bad", [[rc.PY, "-c", "import sys; print('oops 1'); sys.exit(1)"]])
+        passing = rc.Gate("good", [[rc.PY, "-c", "print('ran 1 thing')"]])
+        _code, report = self._run([failing, passing])
+        lines_ = report.splitlines()
+        bad = next(i for i, l in enumerate(lines_) if l.startswith("failed") and "bad" in l)
+        good = next(i for i, l in enumerate(lines_) if l.startswith("ok") and "good" in l)
+        self.assertTrue(any(self.MARKER in l for l in lines_[bad + 1:good]), report)
+
+    def test_an_unrunnable_gate_leaves_its_output_too(self):
+        missing = rc.Gate("missing", [[rc.PY, "scripts/no-such-script-0135.py"]])
+        code, report = self._run([missing])
+        self.assertEqual(2, code, report)
+        paths = self._kept_paths(report)
+        self.assertEqual(1, len(paths), report)
+        self.assertIn("no-such-script-0135.py", paths[0].read_text(encoding="utf-8"))
+
+    def test_passing_gates_write_nothing(self):
+        passing = rc.Gate("good", [[rc.PY, "-c", "print('ran 1 thing')"]])
+        code, report = self._run([passing, gate("stub", "one")], stub_runner({}))
+        self.assertEqual(0, code, report)
+        self.assertEqual([], self._kept_paths(report))
+        self.assertEqual([], self._files())
+
+    def test_an_earlier_runs_file_is_never_this_runs(self):
+        # Same gate name, same directory, two runs: the second report must name a file
+        # holding the second run's output, never the first run's file.
+        first = rc.Gate("flaky", [[rc.PY, "-c", "import sys; print('first run'); sys.exit(1)"]])
+        second = rc.Gate("flaky", [[rc.PY, "-c", "import sys; print('second run'); sys.exit(1)"]])
+        _c, report_one = self._run([first])
+        _c, report_two = self._run([second])
+        (one,), (two,) = self._kept_paths(report_one), self._kept_paths(report_two)
+        self.assertNotEqual(one.resolve(), two.resolve())
+        kept = two.read_text(encoding="utf-8")
+        self.assertIn("second run", kept)
+        self.assertNotIn("first run", kept)
+
+    def test_no_log_dir_means_no_file_and_an_unchanged_report(self):
+        # The injected-gate tests above every other class run without a log_dir and must
+        # keep writing nothing, so they never touch the real `.checks/`.
+        failing = rc.Gate("bad", [[rc.PY, "-c", "import sys; sys.exit(1)"]])
+        buf = io.StringIO()
+        rc.run_all([failing], out=buf)
+        self.assertNotIn(self.MARKER, buf.getvalue())
+
+    def test_main_with_the_real_gate_set_keeps_output_in_the_checks_directory(self):
+        # chore-0136: kills "main keeps nothing". `run_all` is replaced so no real gate
+        # runs, and the scope is stubbed so the call never reads this checkout's state.
+        seen = {}
+
+        def fake_run_all(the_gates, runner, out, scope, log_dir):
+            seen["log_dir"] = log_dir
+            return 0
+
+        saved_run_all, saved_decide = rc.run_all, rc._change_scope.decide
+        rc.run_all = fake_run_all
+        rc._change_scope.decide = lambda *a, **k: ("full", "stubbed for the test")
+        try:
+            self.assertEqual(0, rc.main([]))
+        finally:
+            rc.run_all, rc._change_scope.decide = saved_run_all, saved_decide
+        self.assertEqual(rc.CHECKS_DIR, seen["log_dir"])
+
+    def test_a_log_dir_that_cannot_be_written_says_so_and_keeps_the_verdict(self):
+        # chore-0136: the write-failure branch. A file where the directory should be makes
+        # the write fail; the report says the output was not kept, and the verdict and the
+        # gate's own output are what they would have been.
+        blocked = self.log_dir / "not-a-directory"
+        blocked.write_text("", encoding="utf-8")
+        failing = rc.Gate("bad", [[rc.PY, "-c", "import sys; print('oops 1'); sys.exit(1)"]])
+        buf = io.StringIO()
+        code = rc.run_all([failing], None, buf, log_dir=blocked)
+        report = buf.getvalue()
+        self.assertEqual(1, code, report)
+        self.assertIn("full output not kept: ", report)
+        self.assertNotIn(self.MARKER, report)
+        self.assertIn("----- bad: failed -----", report)
+        self.assertIn("oops 1", report)
+        self.assertIn("0 passed, 1 failed, 0 could not run.", report)
+
+    def test_the_real_run_keeps_output_in_a_gitignored_directory(self):
+        self.assertEqual(REPO_ROOT / ".checks", rc.CHECKS_DIR)
+        if shutil.which("git") is None:
+            self.skipTest("git is not installed")
+        import subprocess
+        done = subprocess.run(["git", "check-ignore", "-q", ".checks/run/test-suite.log"],
+                              cwd=str(REPO_ROOT), capture_output=True)
+        self.assertEqual(0, done.returncode, ".checks/ is not gitignored")
+
+
 if __name__ == "__main__":
     unittest.main()

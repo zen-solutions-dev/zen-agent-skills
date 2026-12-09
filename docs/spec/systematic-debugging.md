@@ -56,9 +56,10 @@ are untouched. Adapted from Matt Pocock's `diagnosing-bugs`, recorded in the ski
 **Amended 2026-12-07 (`feat-0128`, the maintainer's decision of 2026-12-07 to fix the wording and
 then promote) from the skill's second run and its independent check
 (`docs/reviews/2026-12-07-dogfood/`): `S-021` and `S-022` are new, and the Proposed Surface's
-`regression_observable` content gains the candidate sibling symptoms.** This amendment is **pending
-the author's re-approval**, and `status` is left reading `approved` for the reason the 2026-08-29
-amendment gives. What it adds: a trial whose change happens to be the fix is still a trial, recorded
+`regression_observable` content gains the candidate sibling symptoms.** This amendment was
+**re-approved by Hans Havlik on 2026-12-08 in the round 7 decision round**, and `status` is left
+reading `approved` for the reason the 2026-08-29 amendment gives; the digest is the maintainer's to
+record. What it adds: a trial whose change happens to be the fix is still a trial, recorded
 as the one thing varied and what was observed, and the record carries no patch (`S-021`, which
 narrows how `S-005`'s refusal reads against `S-001`'s confirming trial rather than changing either);
 and once a cause that implicates code is confirmed, the other inputs the same cause would mis-handle

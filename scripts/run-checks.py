@@ -57,6 +57,10 @@ The counts themselves are not new. Every gate already prints one, each added by 
 that had just been burned by its absence; this command captured them and threw them away
 on any gate that passed. See `coverage_line()` for which line is chosen and why.
 
+A gate that failed or could not run also gets a third indented line, `full output: <path>`,
+naming a file under `.checks/` (gitignored) that holds the gate's whole output. A passing
+gate writes nothing. See `keep_output()` (chore-0135).
+
 Standard library only.
 """
 from __future__ import annotations
@@ -69,6 +73,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import time
 from pathlib import Path
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
@@ -87,6 +92,11 @@ from scripts import _skillmeta  # noqa: E402
 THROWAWAY_HOME = "./.tmp/zen-home"
 
 PY = sys.executable
+
+# Where a real run keeps each failed or could-not-run gate's full output (chore-0135).
+# Gitignored. Only `main()` over the real gate set passes it; an injected gate set, which
+# is a test of the aggregator, keeps nothing unless the test names a directory itself.
+CHECKS_DIR = REPO_ROOT / ".checks"
 
 # The gates a documentation-only change still runs: the ones whose subject is prose,
 # task files and links, plus the secret scan, since a pasted credential in a README is
@@ -948,13 +958,56 @@ def coverage_line(output):
     return lines[-1]
 
 
-def run_all(the_gates=None, runner=None, out=None, scope=None):
+def _slug(name):
+    """A gate name as a file name: `test suite` becomes `test-suite`."""
+    return re.sub(r"[^A-Za-z0-9]+", "-", name).strip("-").lower() or "gate"
+
+
+def _shown(path):
+    """A kept file's path as the report prints it: repository-relative when it can be."""
+    try:
+        return Path(path).resolve().relative_to(REPO_ROOT).as_posix()
+    except ValueError:
+        return str(path)
+
+
+def keep_output(log_dir, run_dir, name, status, output):
+    """Write one gate's full output to a file of this run. Returns (run_dir, path).
+
+    Why a file at all: the 2026-12-07 `test suite` failure printed its output and nobody
+    kept it, so the failing test's name and traceback were lost (chore-0133's diagnosis).
+    The printed report scrolls away; a file stays.
+
+    Why a directory per run rather than clearing `log_dir` at the start: a file from an
+    earlier run must never pass for this run's, and either design guarantees that for a
+    single run, but clearing does not survive two runs at once. chore-0133 ran eleven
+    concurrent runs on one machine, and a clearing run would delete the failure files of
+    the run beside it, which is the evidence this exists to keep. A fresh directory per
+    run (`mkdtemp`, so unique even for two runs in the same second) needs no lock, and the
+    report prints the exact file, so the reader never chooses between files. The cost is
+    that failed runs accumulate under the gitignored `log_dir` until someone deletes it;
+    passing runs add nothing, because the run directory is made only on the first failure.
+    """
+    if run_dir is None:
+        log_dir = Path(log_dir)
+        log_dir.mkdir(parents=True, exist_ok=True)
+        run_dir = Path(tempfile.mkdtemp(
+            prefix=time.strftime("%Y%m%dT%H%M%S-"), dir=str(log_dir)))
+    path = run_dir / f"{_slug(name)}.log"
+    with open(path, "w", encoding="utf-8", newline="\n") as handle:
+        handle.write(f"{status} {name}\n\n{output.rstrip()}\n")
+    return run_dir, path
+
+
+def run_all(the_gates=None, runner=None, out=None, scope=None, log_dir=None):
     """Run every gate in scope and report. Returns the exit code.
 
     `the_gates` and `runner` are injectable so the aggregation logic is reachable from a
     test without executing every real gate, which would make the failure and
     could-not-run branches untestable. `scope` is `(name, reason)` from
-    `_change_scope.decide()`; None means the full set, with no scope line.
+    `_change_scope.decide()`; None means the full set, with no scope line. `log_dir`, when
+    given, is where each failed or could-not-run gate's full output is kept (see
+    `keep_output`); None keeps nothing.
     """
     the_gates = gates() if the_gates is None else the_gates
     out = sys.stdout if out is None else out
@@ -964,6 +1017,7 @@ def run_all(the_gates=None, runner=None, out=None, scope=None):
 
     counts = {"ok": 0, "failed": 0, "unrunnable": 0, "skipped": 0}
     notes = []
+    run_dir = None
     for gate in the_gates:
         if docs_only and gate.name not in DOCS_GATES:
             counts["skipped"] += 1
@@ -979,6 +1033,14 @@ def run_all(the_gates=None, runner=None, out=None, scope=None):
         # bug-0045 found silent, and a status word alone cannot distinguish a gate that
         # checked the whole tree from one that found nothing to check and said so.
         out.write(f"{'':11} {coverage_line(output)}\n")
+        if log_dir is not None and status != "ok":
+            try:
+                run_dir, kept = keep_output(log_dir, run_dir, gate.name, status, output)
+                out.write(f"{'':11} full output: {_shown(kept)}\n")
+            except OSError as exc:
+                # Keeping the output is a convenience for the reader; a disk that refuses
+                # it must not change the verdict, which the gate already gave.
+                out.write(f"{'':11} full output not kept: {exc}\n")
         # A passing gate whose cleanup failed still needs its output shown, or the
         # leftover files are announced in one word and explained nowhere.
         if status != "ok" or not cleanup_ok:
@@ -1010,7 +1072,8 @@ def main(argv=None, the_gates=None, runner=None, out=None) -> int:
     # The scope is decided only for the real gate set. An injected set is a test of the
     # aggregation logic, which must not depend on the state of the checkout running it.
     scope = _change_scope.decide() if the_gates is None else None
-    return run_all(the_gates, runner, out, scope)
+    log_dir = CHECKS_DIR if the_gates is None else None
+    return run_all(the_gates, runner, out, scope, log_dir)
 
 
 if __name__ == "__main__":

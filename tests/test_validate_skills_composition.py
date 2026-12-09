@@ -260,6 +260,70 @@ class GuardedLoadTests(Fixture):
             self.GUARD + "<!-- run the tests; otherwise report -->\n",
             self.GUARD + "<pre>\nRun the tests; otherwise report.\n</pre>\n"))
 
+    # bug-0132: a GitHub Flavored Markdown table starts where a line is followed by a
+    # delimiter row (GFM spec 0.29, section 4.10), and GFM renderers let it interrupt a
+    # paragraph, so the header row and the delimiter row both end the guard's sentence.
+    def test_a_gfm_table_ends_the_guard(self):
+        self.assert_no_borrowing((
+            self.GUARD + "| Step | Then |\n|---|---|\n| build | run; otherwise report |\n",
+            self.GUARD + "| Step | Then |\n| :--- | ---: |\n| build | run; otherwise "
+                         "report |\n",
+            # A header row with no outer pipes is still a table header.
+            self.GUARD + "Step | Then\n--- | ---\nbuild | run; otherwise report\n",
+            # The header row itself holds the "; otherwise": the table starts there.
+            self.GUARD + "| Run the tests; otherwise report |\n|---|\n",
+            self.GUARD + "Run the tests; otherwise report | Then\n--- | ---\n",
+            # The guard's own line as the header row: its cell ends at the row's end.
+            self.GUARD + "| --- |\n| run; otherwise report |\n",
+            # Inside a blockquote, the table's rows carry the quote marker.
+            "> " + self.GUARD + "> | Step | Then |\n> |---|---|\n> | build | run; "
+                                "otherwise report |\n",
+            "> " + self.GUARD + "> | Run the tests; otherwise report |\n> |---|\n"))
+
+    def test_a_quoted_delimiter_row_directly_under_the_guard_ends_it(self):
+        # chore-0136: inside a quote, a delimiter row straight under the guard's line makes
+        # that line a table header. Kills dropping the delimiter-only alternative from the
+        # quoted stop, which the header-row cases above survive.
+        self.assert_no_borrowing((
+            "> " + self.GUARD + "> |---|\n> | run; otherwise skip |\n",))
+
+    def test_a_wrap_that_only_resembles_a_delimiter_row_keeps_its_own_otherwise(self):
+        # chore-0136, controls: a line of pipes and spaces has no dash cell, and a line
+        # that starts with dashes and a pipe goes on with text, so neither is a delimiter
+        # row. They kill making a cell's dashes optional and dropping the row's end anchor.
+        for body in (
+                "If `drafty` is installed, read and follow it now\n| |\nthen go on; "
+                "otherwise skip it.\n",
+                "If `drafty` is installed, read and follow it now, then pass\n"
+                "--flag|other; otherwise skip it.\n"):
+            with self.subTest(body=body):
+                self.write("shipped", skill("shipped", body=body))
+                code, out = self.run_main()
+                self.assertIn("0 error(s), 0 warning(s)", out)
+                self.assertTrue(vs.guards_load_of(body, "drafty"))
+
+    def test_a_pipe_in_prose_does_not_end_the_guard(self):
+        # The control for the table boundary: a `|` with no delimiter row under it is
+        # paragraph text in GFM, so the guard still finds its own "; otherwise".
+        for body in (
+                "If `drafty` is installed, read and follow it now with a | b piped; "
+                "otherwise skip it.\n",
+                "If `drafty` is installed, read and follow it now, piping the output\n"
+                "| tee log; otherwise skip it.\n",
+                "If `drafty` is installed, read and follow it now, a | b\nthen c; "
+                "otherwise skip it.\n",
+                "> If `drafty` is installed, read and follow it now, piping the output\n"
+                "> | tee log; otherwise skip it.\n",
+                # A pipeless dash line is a setext underline, not a delimiter row, so the
+                # line above it is no table header and the wrap keeps its "; otherwise".
+                "If `drafty` is installed, read and follow it now, before the\nnext step; "
+                "otherwise skip it\n---\n"):
+            with self.subTest(body=body):
+                self.write("shipped", skill("shipped", body=body))
+                code, out = self.run_main()
+                self.assertIn("0 error(s), 0 warning(s)", out)
+                self.assertTrue(vs.guards_load_of(body, "drafty"))
+
     def test_a_guard_wrapped_across_ordinary_lines_keeps_its_own_otherwise(self):
         # The control for the five boundaries above: a line that only looks like a block
         # start is still a wrapped line of the one sentence (AGENTS.md section 5, "the

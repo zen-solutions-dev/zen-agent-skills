@@ -84,13 +84,19 @@ one the file does not set, so each reader's discovery clause covers it. `status`
 the digest is the maintainer's to record. On 2026-12-07 (`chore-0126`) `sitrep` renamed the figure
 it shows for this key to "base branch"; the Readers row below says so.
 
-**Amended 2026-12-07 by `feat-0127`** (the Readers row for `orchestrate` only), as the approved
+**Amended 2026-12-07 by `feat-0127`, re-approved by Hans Havlik on 2026-12-08 in the round 7
+decision round** (the Readers row for `orchestrate` only), as the approved
 [`orchestrate`](orchestrate.md) contract's Open Question 11 recommends: `orchestrate` now also reads
 `integration_prefix`, to name the claim branch that holds its orchestrator claim,
 `<integration_prefix>orchestrator-claim`. A usable block without the key, or with `none`, or no
 usable block, gives the branch `orchestrator-claim`; a prefix that makes no valid branch name stops
-the command instead of falling back. No key, scenario or validator rule changes. **This amendment
-is pending the author's re-approval**: the maintainer's, with the round 6 pull request.
+the command instead of falling back. No key, scenario or validator rule changes. `status` is left
+as it is; the digest is the maintainer's to record.
+
+**Noted 2026-12-08, approved by Hans Havlik on 2026-12-08 in the round 7 decision round** (round 6's
+doc-sync finding D-003): the Readers table below no longer labels `orchestrate` and `sitrep` "(a
+draft)", since both ship. The dated notes above keep the label as written; `triage` keeps it, since
+it is still a draft. No key, scenario or reader's obligation changes.
 
 The path and the block format become a one-way door once an adopter
 configures a repository against them, which is why this contract exists before anyone outside this
@@ -718,9 +724,9 @@ amendment.
 | `spec-author` | `spec_dir` |
 | `new-quest` | `acceptance`, `glossary`, `default_mode`; and `publish`, to decide whether to load the `triage` draft's publishing (round 2 close) |
 | `triage` (a draft), from `feat-0106` | every `role.*` key, `publish_repo`; and, through its `scripts/publish.py` (moved from `new-quest` at the round 2 close), `publish`, `publish_repo`, `spec_dir`, `base_branch` |
-| `orchestrate` (a draft), noted at the round 2 close; `integration_prefix` added by the amendment of 2026-12-07 (`feat-0127`, pending re-approval) | `merge_policy` (the `self-merge-sampled` opt-in only), `base_branch`, as rule `A8` reads them: absent means off, never discovered; and `integration_prefix`, through its `scripts/claim.py`, to name the claim branch `<integration_prefix>orchestrator-claim`. Absent, `none`, or no usable block gives `orchestrator-claim`; a prefix that makes no valid branch name stops the command, with no fallback |
+| `orchestrate`, noted at the round 2 close; `integration_prefix` added by the amendment of 2026-12-07 (`feat-0127`, re-approved 2026-12-08) | `merge_policy` (the `self-merge-sampled` opt-in only), `base_branch`, as rule `A8` reads them: absent means off, never discovered; and `integration_prefix`, through its `scripts/claim.py`, to name the claim branch `<integration_prefix>orchestrator-claim`. Absent, `none`, or no usable block gives `orchestrator-claim`; a prefix that makes no valid branch name stops the command, with no fallback |
 | The autonomy lens (`.agents/rules/autonomy.md`, rule `A8`), from `feat-0102` | `merge_policy` (the `self-merge-sampled` opt-in only), `base_branch` |
-| `sitrep` (a draft), from `feat-0111`, listed by the amendment of 2026-12-06 (re-approved 2026-12-07) | `base_branch`, for the base branch its board compares against when `.sitrep.json` names none. `none` means the repository has no base branch. A value naming neither a remote-tracking branch of `origin` nor a local branch is reported, and the base branch is then discovered (`sitrep`'s own reading, not "treated as absent"). It keeps its own copy of the block parser; `tests/test_sitrep_zen_config_agreement.py` in the Zen Agent Skills repository holds it to `validate.py`'s, and asserts the one difference by design: an unknown key, which `sitrep` ignores and the validator reports |
+| `sitrep`, from `feat-0111`, listed by the amendment of 2026-12-06 (re-approved 2026-12-07) | `base_branch`, for the base branch its board compares against when `.sitrep.json` names none. `none` means the repository has no base branch. A value naming neither a remote-tracking branch of `origin` nor a local branch is reported, and the base branch is then discovered (`sitrep`'s own reading, not "treated as absent"). It keeps its own copy of the block parser; `tests/test_sitrep_zen_config_agreement.py` in the Zen Agent Skills repository holds it to `validate.py`'s, and asserts the one difference by design: an unknown key, which `sitrep` ignores and the validator reports |
 
 **Publishing**, from `feat-0106`: `scripts/publish.py` mirrors the tracker one way. Since the
 round 2 close it lives in the `triage` draft, which `new-quest` loads, guarded, when `publish` is

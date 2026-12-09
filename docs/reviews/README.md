@@ -1,6 +1,6 @@
 # Reviews, plans and audits
 
-Dated reports about this kit, one per pass. None is loaded into a session unasked; task files and changelog lines link into them, so they stay where they are. Status is as of 2026-11-25: **historical** means a record of a finished pass, **live** means work still executes against it.
+Dated reports about this kit, one per pass. None is loaded into a session unasked; task files and changelog lines link into them, so they stay where they are. Status is as of each row's last change (most recently 2026-12-08): **historical** means a record of a finished pass, **live** means work still executes against it.
 
 | Report | Date | Status | What it produced |
 |---|---|---|---|
@@ -22,15 +22,18 @@ Dated reports about this kit, one per pass. None is loaded into a session unaske
 | [Round 2 handoff](2026-11-25-round-2-handoff.md) | 2026-11-25 | live | The brief the round 2 orchestrating session starts from |
 | [Rollout, first adopter](2026-11-25-rollout-first-adopter.md) | 2026-11-25 | live | Campaign G's first slice in the Zen product app, and eight findings for the kit |
 | [Rollout round 3: plan](2026-11-25-rollout-r3-plan.md) | 2026-11-25 | live | The answers, children and doors for the round after the first adopter run; its skills are in [the dogfood record](2026-11-26-dogfood/rollout-r3.md) |
-| [Plan F1: daily improvement loop](2026-11-25-plan-f1-improvement-loop.md) | 2026-11-25 | live | Plan only (`chore-0110`): a scheduled `improve-architecture` run opening one pull request; asks which repositories |
-| [Plan F2: knowledge wiki](2026-11-25-plan-f2-knowledge-wiki.md) | 2026-11-25 | live | Plan only (`chore-0111`): a private wiki fed by the maintainer's channels, outside this repository |
-| [Plan F3: shared vocabulary](2026-11-25-plan-f3-shared-vocabulary.md) | 2026-11-25 | live | Plan only (`chore-0112`): `GLOSSARY.md` as the one vocabulary for kit, website and courses |
-| [Plan F4: issue-to-PR loop](2026-11-25-plan-f4-issue-to-pr.md) | 2026-11-25 | live | Plan only (`chore-0113`): labelled issues on public repositories become draft pull requests |
-| [Plan F5: sandboxed runs](2026-11-25-plan-f5-sandboxed-runs.md) | 2026-11-25 | live | Plan only (`chore-0114`): running untrusted code and skills with no secrets, network or write path |
+| [Plan F1: daily improvement loop](2026-11-25-plan-f1-improvement-loop.md) | 2026-11-25 | live | Plan only (`chore-0110`): a scheduled `improve-architecture` run opening one pull request; asks which repositories; its questions answered 2026-12-08, nothing built yet |
+| [Plan F2: knowledge wiki](2026-11-25-plan-f2-knowledge-wiki.md) | 2026-11-25 | live | Plan only (`chore-0111`): a private wiki fed by the maintainer's channels, outside this repository; its questions answered 2026-12-08, nothing built yet |
+| [Plan F3: shared vocabulary](2026-11-25-plan-f3-shared-vocabulary.md) | 2026-11-25 | live | Plan only (`chore-0112`): `GLOSSARY.md` as the one vocabulary for kit, website and courses; its questions answered 2026-12-08, nothing built yet |
+| [Plan F4: issue-to-PR loop](2026-11-25-plan-f4-issue-to-pr.md) | 2026-11-25 | live | Plan only (`chore-0113`): labelled issues on public repositories become draft pull requests; its questions answered 2026-12-08, nothing built yet |
+| [Plan F5: sandboxed runs](2026-11-25-plan-f5-sandboxed-runs.md) | 2026-11-25 | live | Plan only (`chore-0114`): running untrusted code and skills with no secrets, network or write path; its questions answered 2026-12-08, nothing built yet |
 | [Rollout campaign map](2026-11-25-plan-rollout-campaign.md) | 2026-11-25 | live | Plan only (`chore-0115`): installing and proving the kit in each of the maintainer's repositories, the Zen product app first |
 | [Draft promotions, 2026-11-27: plan](2026-11-27-promotions-plan.md) | 2026-11-27 | live | The promotion review of twelve drafts, the maintainer's answers, and the children |
 | [Kit round 5: plan](2026-11-30-kit-r5-plan.md) | 2026-11-30 | live | The maintainer's answers, children, doors and record for the gates-and-seams round |
 | [Research refresh](2026-12-01-research-refresh.md) | 2026-12-01 | live | What the people Hans follows published 2026-11-25 to 2026-12-01: Matt Pocock's 11 commits since `d653911` and the other creators' posts, with a recommendation per item and six questions |
+| [Kit round 6: plan](2026-12-07-kit-r6-plan.md) | 2026-12-07 | historical | The maintainer's answers, children and record for the round that promoted `systematic-debugging` and added the orchestrator claim; its dogfood records are under [`2026-12-07-dogfood/`](2026-12-07-dogfood/) |
+| [Kit round 7: plan](2026-12-08-kit-r7-plan.md) | 2026-12-08 | live | The maintainer's answers, children and record for the round of re-approvals, three bug fixes, the flake hunt and the F1 to F5 answers |
+| [`test suite` flake diagnosis](2026-12-08-test-suite-flake-diagnosis.md) | 2026-12-08 | historical | `chore-0133`'s `systematic-debugging` record: the 2026-12-07 gate failure not reproducible in 11 concurrent runs; its follow-ups became `chore-0135` |
 
 Dogfood records for the Marjana workstreams are under [`2026-11-24-dogfood/`](2026-11-24-dogfood/).
 
