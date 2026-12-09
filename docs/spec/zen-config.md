@@ -98,6 +98,17 @@ doc-sync finding D-003): the Readers table below no longer labels `orchestrate` 
 draft)", since both ship. The dated notes above keep the label as written; `triage` keeps it, since
 it is still a draft. No key, scenario or reader's obligation changes.
 
+**Amended 2026-12-09 by `chore-0142`**, under maintainer decision R2-10 (v0.2.0 warns, v0.3.0
+removes the old names, confirmed by the maintainer on 2026-12-08). `tasks` leaves the `tracker`
+set. The validator reports `tracker: tasks` by name, "`tracker: tasks` was renamed `quests` and
+removed in v0.3.0; change the value", in place of the error a value outside the set gets (S-043 as
+amended, S-008), and a validator still in `.tasks/` reports the move as an error (S-043,
+Constraints). Publishing mirrors only `tracker: quests`, so `tracker: tasks` with `publish: github`
+leaves publishing off (S-050, the `publish` row), and the configure step names only `quests` (S-033,
+the `tracker` row). S-043's earlier Then, "reports nothing about `tracker`", was already
+contradicted from 2026-11-25 by `feat-0103`'s warning on `tracker: tasks`; this amendment replaces
+both.
+
 The path and the block format become a one-way door once an adopter
 configures a repository against them, which is why this contract exists before anyone outside this
 repository reads the file.
@@ -158,8 +169,9 @@ fact is in a given repository.
 - The file is Markdown: prose for people, plus one fenced block whose info string is `zen-config`,
   the same placement idea the kit's provenance blocks use.
 - The check runs in the validator `init-worktracking` installs at every tier, `.quests/validate.py`
-  (`feat-0091` scope; `.tasks/validate.py` in a repository scaffolded before `feat-0101`), so every repository the walkthrough configures already carries it, whichever
-  tracker it names.
+  (`feat-0091` scope; a copy still in `.tasks/`, the directory before `feat-0101`, reports the move
+  as an error since v0.3.0), so every repository the walkthrough configures already carries it,
+  whichever tracker it names.
 - The parser uses the Python standard library only, and decides the same way on Windows, macOS and
   Linux.
 - The walkthrough is a step of `init-worktracking`, which already explores the repository and
@@ -222,7 +234,8 @@ fact is in a given repository.
 
 ### Scenario S-008: a value outside a closed set fails
 
-- **Given** a `tracker` outside `quests`, `tasks`, `github`, `gitlab`, `other`, or a `default_mode` outside
+- **Given** a `tracker` outside `quests`, `github`, `gitlab`, `other` (other than `tasks`, which S-043
+  names), or a `default_mode` outside
   `afk`, `hitl`
 - **When** the shipped `validate.py` runs
 - **Then** it reports an error naming the key, the value and the allowed values, and exits non-zero.
@@ -400,7 +413,7 @@ fact is in a given repository.
 
 ### Scenario S-033: a tracker without labels gets no label command
 
-- **Given** a confirmed configuration with `tracker: quests` (or its alias `tasks`) or `tracker: other`
+- **Given** a confirmed configuration with `tracker: quests` or `tracker: other`
 - **When** the configure step finishes
 - **Then** its reply prints no label command.
 
@@ -470,14 +483,17 @@ fact is in a given repository.
 - **Then** it reports an error naming the key and asking for a normalised path, and exits non-zero,
   whether or not the path would resolve to a file that exists.
 
-### Scenario S-043: the old tracker name is accepted
+### Scenario S-043: the old tracker name is a named error
 
-Added 2026-11-25 by `feat-0101`.
+Added 2026-11-25 by `feat-0101`. Amended 2026-12-09 by `chore-0142`.
 
-- **Given** a configuration written before the rename to quests, with `tracker: tasks`, and its
-  validator in `.tasks/validate.py`
-- **When** the shipped `validate.py` runs, from `.tasks/` or from `.quests/`
-- **Then** it reports nothing about `tracker` and exits as it would for `tracker: quests`.
+- **Given** a configuration written before the rename to quests, with `tracker: tasks`
+- **When** the shipped `validate.py` runs
+- **Then** it reports the error "`tracker: tasks` was renamed `quests` and removed in v0.3.0; change
+  the value", in place of the error S-008 reports, and exits non-zero.
+- **And when** the validator runs from `.tasks/validate.py`
+- **Then** it reports an error naming the move, `git mv .tasks .quests` (removing a `.quests` link
+  to `.tasks/` first, when there is one), still checks the rest of the tree, and exits non-zero.
 
 ### Scenario S-044: a self-merge opt-in is read with its rate
 
@@ -548,7 +564,7 @@ Added 2026-11-25 by `feat-0106`, as are S-048 to S-059.
 
 ### Scenario S-050: publishing mirrors only the local tracker
 
-- **Given** `publish: github` with a `tracker` other than `quests` or `tasks`
+- **Given** `publish: github` with a `tracker` other than `quests`
 - **When** the shipped `validate.py` runs
 - **Then** it reports an error saying publishing mirrors the local tracker, and exits non-zero.
 
@@ -689,7 +705,7 @@ leading `./`. Each segment must match the name on disk in letter case.
 | Key | Value |
 |---|---|
 | `config_version` | Required. ASCII digits with no sign and no leading zero; this contract defines `1` |
-| `tracker` | `quests` (the kit's `.quests/`), `tasks` (the old name of `quests`, an alias, still accepted; it means `.tasks/` in a repository that has not moved), `github`, `gitlab`, or `other`; for `other`, prose in the same file says how to create, read, label and close an item |
+| `tracker` | `quests` (the kit's `.quests/`), `github`, `gitlab`, or `other`; for `other`, prose in the same file says how to create, read, label and close an item. `tasks`, the old name of `quests`, was removed in v0.3.0 and is reported by name (S-043) |
 | `role.ready-agent`, `role.ready-human`, `role.needs-info`, `role.blocked`, `role.out-of-scope` | The external tracker's label for that role; any non-empty text. The validator accepts them with any tracker; the walkthrough asks for them only for `github`, `gitlab` and `other` |
 | `glossary` | The project glossary, a file |
 | `memory` | The file where an orchestrating session keeps its dated log of decisions, a file |
@@ -700,7 +716,7 @@ leading `./`. Each segment must match the name on disk in letter case.
 | `merge_policy` | One line of prose: who merges what into where. Split on spaces, tabs and `;`, empty pieces dropped: when the first token is exactly `self-merge-sampled` (case-sensitive), the repository opts into sampled self-merge of verified two-way doors (S-044); if the next token starts with a digit it is the sampling rate and must be exactly `1/N`, N an integer from 1 to 20 with no leading zero, else the opt-in is off (S-045); with no such token N is 5. The opt-in also needs an explicit `base_branch` (not absent, not empty, not `none`) and a merge method that creates a new commit, else it is off (S-045). A merged pull request is sampled when its merge commit's full sha, as a hexadecimal integer, is divisible by N. Any other value leaves it off |
 | `session_logs` | The directory where the harness keeps session transcripts for this repository: one of the outside spellings defined under Paths (not checked), a repository path (checked), or `none` |
 | `default_mode` | `afk` (runs with nobody watching) or `hitl` (a person stays in the loop), for a task whose `mode` is empty; `hitl` when this key is absent |
-| `publish` | `github` or `none`, from `feat-0106`. `github` opts into mirroring the local tracker to GitHub issues (Publishing, below); absent or `none` is off. Valid only with `tracker` absent, `quests` or `tasks` (S-050) |
+| `publish` | `github` or `none`, from `feat-0106`. `github` opts into mirroring the local tracker to GitHub issues (Publishing, below); absent or `none` is off. Valid only with `tracker` absent or `quests` (S-050) |
 | `publish_repo` | The repository the issues go to, `owner/name`, or `none`; required when `publish` is `github` (S-048). Named rather than left to `gh`, which may pick a fork's upstream |
 
 **Validator**: `.quests/validate.py` checks the file whenever it exists, in its default run and with

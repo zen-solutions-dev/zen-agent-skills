@@ -29,7 +29,7 @@ A skills library, not an application: the deliverables are the skills and the to
 
 ## 3. Work lifecycle
 
-Altitudes: a **Campaign** and its **Quest chains** live in `ROADMAP.md`; a **Quest** is `.quests/<id>.md`, whose `parent:` links back up; a quest in no chain is a **Side quest**, whose `parent:` names the Campaign. Acceptance is the quest file's mechanical criteria. Decompose a Quest chain into quest files only when it is about to be built. Ids keep their kind prefixes (`feat-`, `bug-`, `chore-`). The terms, with their old names Epic, Feature and Task, are in [`GLOSSARY.md`](GLOSSARY.md); an adopter's `.tasks/` is still read as `.quests/`.
+Altitudes: a **Campaign** and its **Quest chains** live in `ROADMAP.md`; a **Quest** is `.quests/<id>.md`, whose `parent:` links back up; a quest in no chain is a **Side quest**, whose `parent:` names the Campaign. Acceptance is the quest file's mechanical criteria. Decompose a Quest chain into quest files only when it is about to be built. Ids keep their kind prefixes (`feat-`, `bug-`, `chore-`). The terms, with their old names Epic, Feature and Task, are in [`GLOSSARY.md`](GLOSSARY.md); an adopter's `.tasks/` is no longer read since v0.3.0, and `git mv .tasks .quests` moves it.
 
 Lifecycle `open -> in_progress -> done`. On completion:
 

@@ -1,7 +1,7 @@
 ---
 name: new-quest
 description: >-
-  Writes agent-ready quest files (formerly new-task) for a .quests/ tracker, or its old name .tasks/:
+  Writes agent-ready quest files (formerly new-task) for a .quests/ tracker:
   each sized to one fresh context window, sliced vertically, with honest touched_files, a real
   parent, resolved depends_on, and a literal acceptance command, checked with validate.py. Use for
   "write a quest (or task) for X", "break this into quests", or decomposing an approved spec.
@@ -94,10 +94,10 @@ When the input is a spec, four obligations hold inside the normal procedure:
 
 ### 1. Confirm the system and learn its state
 
-1. Confirm `.quests/` exists, or `.tasks/`, the tracker's name before the rename to quests: a
-   repository that has `.tasks/` keeps it, and every `.quests/` path below means `.tasks/` there.
-   Do not move it; that is the person's call. If neither exists, point the person to
-   `init-worktracking` and stop.
+1. Confirm `.quests/` exists. If the repository has only `.tasks/`, the tracker's name before the
+   rename to quests, which v0.3.0 stopped reading, stop and name the move, `git mv .tasks .quests`;
+   moving it is the person's call, and a quest written beside it would start a second tracker. If
+   neither exists, point the person to `init-worktracking` and stop.
 2. Note whether `ROADMAP.md` exists. Its absence is the lite tier, a valid state that changes what
    `parent` may name (step 4); do not offer to create one.
 3. Read `AGENTS.md` (its acceptance command, quality bar and conventions), `.quests/_TEMPLATE.md`,
@@ -107,7 +107,7 @@ When the input is a spec, four obligations hold inside the normal procedure:
    its allowed set, is discovered instead, and so is a path it names that does not exist, saying
    that the configured path was missing. Ask the person when discovery finds several candidates.
    When the block does not parse or names a newer `config_version`, use none of it and say that
-   `python .quests/validate.py` (`.tasks/validate.py` where the tracker keeps its old name) shows why.
+   `python .quests/validate.py` shows why.
 4. Find the next id per type: take the higher of `.quests/.scaffold.json` `id_high_water` and the
    highest `NNNN` per type in `.quests/` and `.quests/done/`. Ids are never reused.
 5. Read any roadmap Quest chain or existing quest the input names, noting whether each dependency is in

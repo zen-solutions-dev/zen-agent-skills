@@ -51,8 +51,7 @@ say so. Say once whether each fact came from `docs/agents/zen.md` or from discov
 does not set, or sets to a value outside its allowed set, is discovered instead, and so is a path it
 names that does not exist, saying that the configured path was missing. Ask the person when
 discovery finds several candidates. When the block does not parse or names a newer `config_version`,
-use none of it and say that `python .quests/validate.py` (`.tasks/validate.py` where the tracker
-keeps its old name) shows why. The glossary may be `GLOSSARY.md`, `docs/glossary.md`, a
+use none of it and say that `python .quests/validate.py` shows why. The glossary may be `GLOSSARY.md`, `docs/glossary.md`, a
 "Terminology" section of a README or `AGENTS.md`, or a glossary per bounded context with a map file
 at the root. Decision records may be `docs/adr/`, `docs/decisions/`, `adr/`, a numbered series under
 another name, or no directory at all: many repositories record decisions in each quest file's

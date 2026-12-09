@@ -95,6 +95,18 @@ refusing the replace while another process holds the file, after a short retry) 
 plain message naming the record and exit 2, the previous record unchanged; the `Exit code` row
 says so.
 
+**Amended 2026-12-09 (`chore-0142`), under maintainer decision R2-10 (v0.2.0 warns, v0.3.0 removes
+the old names) and the shape the maintainer approved on 2026-12-09, pending the maintainer's
+re-approval.** `S-030` changes in two places. Its first Then: `--skills` naming `new-task` anywhere
+in its list now refuses the whole run before placing anything, with exit 2 and a message naming
+`new-quest` and v0.3.0, where v0.2.0 warned and placed `new-quest`. The retire rule gains the
+edited-copy case: a placing run that places `new-quest` retires a recorded `new-task` placement only
+when it is unedited (its files match the recorded digests), is a link to the recorded source, or
+has no recorded digests (a v0.1.x record); any other is kept with its record and reported
+`kept (edited since placed)`, the maintainer's choice on 2026-12-09. The table of old and new names
+stays, read by the retire rule and by `--check`'s hint, which is unchanged. `status` is left as it
+is.
+
 **Amended 2026-07-28 (`bug-0003`) and re-approved by the author on 2026-07-28.** S-007 was scoped to
 the home it was given and S-012 was added. The original wording, "remove the recorded targets and empty the record",
 was satisfied by an implementation that removed every recorded target from every home ever installed
@@ -513,20 +525,27 @@ overwritten exists only as a branch.
   `S-005`, since it never named an install; and a key the tool does not recognise leaves a record
   valid, so a record written by a later version is not mistaken for damage.
 
-### Scenario S-030: a renamed skill's old name is an alias
+### Scenario S-030: a renamed skill's old name is refused, and its old placement retired
 
-Added 2026-11-25 by `feat-0101`.
+Added 2026-11-25 by `feat-0101`. Amended 2026-12-09 by `chore-0142`, pending the maintainer's
+re-approval.
 
 - **Given** a skill that was renamed, recorded in the tool's table of old and new names
-  (`new-task`, now `new-quest`)
-- **When** `--skills` names the old name
-- **Then** the tool warns that the skill was renamed, that the old name is an alias (v0.2.0 warns;
-  v0.3.0 removes the old names), and which name to use, and places the new one, with its closure, as if the
-  new name had been given.
+  (`new-task`, now `new-quest`), whose old name v0.3.0 removed
+- **When** `--skills` names the old name, anywhere in its list
+- **Then** the tool places nothing, says that the skill was renamed, that v0.3.0 removed the old
+  name, and which name to use (`--skills new-quest`), and exits 2, rather than reporting that no
+  skill has that name.
 - **And when** a placing run finds a target this tool recorded under the old name, in a tool
-  directory where the same run placed the new name
+  directory where the same run placed the new name, and the target is unedited: its files match the
+  digests the record holds, it is a link to the source the record names, or the record holds no
+  digests for it (a v0.1.x record)
 - **Then** it removes that target and its entry in the record, and reports it as `retired`, naming
   the new name; a target under the old name that the record does not name is left alone.
+- **And when** such a target was edited since it was placed: its files differ from the recorded
+  digests, or it is a link to somewhere other than the recorded source
+- **Then** it leaves the target and its record untouched and reports it as
+  `kept (edited since placed)`.
 - **And when** the run does not place the new name in that tool directory (a profile or `--skills`
   selection without it, or a conflict at its target)
 - **Then** it leaves the old target and its record untouched and reports it as `kept`, saying the

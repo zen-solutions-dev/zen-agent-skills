@@ -51,10 +51,11 @@ lite, strike every reference to the absent files as you write them:
    to step 6, whether or not a manifest exists. Otherwise, when `.quests/.scaffold.json` exists,
    this is a re-run: go to step 5.
 3. Note which of `AGENTS.md`, `.quests/`, `ROADMAP.md`, `CHANGELOG.md`, `CLAUDE.md` exist. A
-   `.tasks/` holding `validate.py` is this scaffold under its name before the rename to quests: treat
-   it as `.quests/` in every step below, and keep it where it is. Moving it is the person's choice,
-   offered once in the report as `git mv .tasks .quests` with `tracker: quests`; both names stay
-   valid either way.
+   `.tasks/` holding `validate.py` is this scaffold under its name before the rename to quests,
+   which v0.3.0 stopped reading: stop, and name the move, `git mv .tasks .quests`, with
+   `tracker: quests` where `docs/agents/zen.md` sets `tracker: tasks`. Never scaffold `.quests/`
+   beside it, which would leave two trackers, and never write `tracker: tasks`. Moving it is the
+   person's choice; run again once it is moved.
 4. Look for a tracker under another name or shape: `TODO.md`, `BACKLOG.md`, `TASKS.md`, `PLAN.md`,
    changelog equivalents (`HISTORY.md`, `NEWS.md`), a `tasks/` or `issues/` directory, a "TODO",
    "Backlog" or "Roadmap" heading inside the README or docs, and out-of-repository trackers
@@ -141,7 +142,8 @@ Skills repository; `templates/zen.md.tmpl` is the file shape. Offer this step at
 fresh scaffold; the person may decline it.
 
 1. **Explore, read-only.** `git remote -v` (GitHub or GitLab), `.quests/` (the `quests` tracker;
-   write `quests` on a first run, and keep `tasks`, its alias, where a block already sets it), an
+   write `quests`, and where a block still sets `tasks`, its old name removed in v0.3.0, propose
+   `quests` in its place), an
    existing `docs/agents/zen.md` and its block, the glossary, a decision-record directory, a spec
    directory, the standards documents (the conventions section of `AGENTS.md`, a style guide), the
    acceptance command from step 3, the default branch (`git symbolic-ref refs/remotes/origin/HEAD`),
@@ -179,7 +181,7 @@ fresh scaffold; the person may decline it.
 6. **Labels**: for each `role.` label a `github` or `gitlab` tracker lacks, print
    `gh label create '<label>'` or `glab label create --name '<label>'`, writing each `'` in a label
    as `'\''`. When the label list could not be read, print one for every configured label other
-   than `none` and say why. Print none for `quests` (or its alias `tasks`) or `other`, and run
+   than `none` and say why. Print none for `quests` or `other`, and run
    none.
 
 Done when the person confirmed or declined the draft; on confirmation, `validate.py` reports no error

@@ -130,14 +130,15 @@ RULES_DIR = REPO_ROOT / ".agents" / "rules"
 HOOKS_DIR = REPO_ROOT / ".agents" / "hooks"
 MANIFEST = REPO_ROOT / "scripts" / ".install-manifest.json"
 
-# A skill's old name mapped to its current one. The old name is an alias: `--skills`
-# accepts it, and a run retires a placement this tool recorded under it, which would
-# otherwise point at a source that no longer exists. `new-task` became `new-quest` in the
-# rename from tasks to quests (feat-0101).
+# A skill's old name mapped to its current one. `new-task` became `new-quest` in the rename
+# from tasks to quests (feat-0101). v0.2.0 accepted the old name with a warning; v0.3.0
+# removed it (maintainer decision R2-10, `chore-0142`), so `--skills` refuses it and names
+# the new one. The table stays for its two other readers: a placing run retires an unedited
+# placement this tool recorded under the old name, which would otherwise point at a source
+# that no longer exists, and `--check` names the rename for one it meets first.
 RENAMED_SKILLS = {"new-task": "new-quest"}
-# When an old name stops being accepted (maintainer decision R2-10, the versions named at
-# the round 2 close): v0.2.0 carries the warning, v0.3.0 removes the aliases.
-ALIAS_EXPIRY = "The old name is an alias: v0.2.0 warns; v0.3.0 removes the old names."
+# The release that removed the old names.
+REMOVED_IN = "v0.3.0"
 
 TOOL_SUBPATHS = {
     "claude": Path(".claude") / "skills",
@@ -929,6 +930,14 @@ def install(tools, mode, home: Path, dry: bool, profile: str = DEFAULT_PROFILE,
                       f"this run does not place; add it, e.g. --skills {new}, to retire "
                       f"{old})")
                 continue
+            if not _unedited_placement(retired, entries[_canon(retired)]):
+                # The maintainer's choice (2026-12-09, `chore-0142`): a copy edited since
+                # it was placed is the person's work, and the record entry stays with it so
+                # `--check` and `--uninstall` still know it.
+                print(f"{tag}{'kept':9} {tool:8} {old}  (edited since placed: {retired}; "
+                      f"renamed {new}, which this run placed; remove {old} yourself once "
+                      f"nothing in it is needed)")
+                continue
             if not dry and (retired.is_symlink() or retired.exists()):
                 _rm(retired)
             del entries[_canon(retired)]
@@ -1143,6 +1152,29 @@ def _place(src: Path, target: Path, mode: str, dry: bool, manifest) -> str:
         else:
             _copy(src, target)
     return "linked" if mode == "symlink" else "copied"
+
+
+def _unedited_placement(target: Path, entry) -> bool:
+    """Whether a recorded placement is still exactly what this tool put there.
+
+    Read before retiring a placement recorded under a skill's old name (`chore-0142`). True
+    for a link that points at the source the record names; for a copy whose files match the
+    recorded digests; for a copy whose record holds no digests, as a v0.1.x record wrote,
+    since nothing can say it was edited; and for a target already gone, which holds nothing
+    to keep. False for anything else: a link pointing elsewhere, or a copy changed since.
+    """
+    if target.is_symlink():
+        try:
+            points_to = target.resolve()
+        except OSError:
+            points_to = None
+        return _recorded_link(target, points_to, {"entries": [entry]})
+    if not target.exists():
+        return True
+    recorded = entry.get("digests")
+    if not recorded:
+        return True
+    return digest_tree(target) == recorded
 
 
 def _recorded_link(target: Path, points_to, manifest) -> bool:
@@ -1942,13 +1974,15 @@ def _run(args) -> int:
         if not only:
             print("--skills was given no skill names.")
             return 2
-        # A warning, not a refusal (R2-10, feat-0103): the old name keeps working until
-        # the aliases are removed, and the person learns when that is before it happens.
-        for old in [n for n in only if n in RENAMED_SKILLS]:
-            print(f"warning: {old!r} was renamed {RENAMED_SKILLS[old]!r}; placing "
-                  f"{RENAMED_SKILLS[old]!r}. {ALIAS_EXPIRY} Use "
-                  f"--skills {RENAMED_SKILLS[old]}.")
-        only = list(dict.fromkeys(RENAMED_SKILLS.get(n, n) for n in only))
+        # A tombstone, not the generic "no skill is named" (R2-10, `chore-0142`): v0.2.0
+        # warned and placed the new name; v0.3.0 refuses the whole run before placing
+        # anything, and says which name to use instead.
+        retired = [n for n in only if n in RENAMED_SKILLS]
+        if retired:
+            for old in retired:
+                print(f"{old!r} was renamed {RENAMED_SKILLS[old]!r} and removed in "
+                      f"{REMOVED_IN}; use --skills {RENAMED_SKILLS[old]}")
+            return 2
     profile = args.profile or DEFAULT_PROFILE
     if profile not in PROFILE_SEEDS:
         print(f"Unknown profile: {profile!r}. Choose from {list(PROFILE_SEEDS)}.")

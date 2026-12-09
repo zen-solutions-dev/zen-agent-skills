@@ -156,8 +156,9 @@ def _repo_root(path, cwd):
         return cwd
     current = os.path.dirname(os.path.abspath(path))
     while True:
-        # `.tasks` is the tracker's name before the rename to quests, still in adopters' trees.
-        markers = (".git", "AGENTS.md", ".quests", ".tasks")
+        # Not `.tasks`, the tracker's name before the rename to quests: v0.3.0 removed it
+        # (R2-10, `chore-0142`), and the kit's tools no longer read a tree that still has it.
+        markers = (".git", "AGENTS.md", ".quests")
         if any(os.path.exists(os.path.join(current, m)) for m in markers):
             return current
         parent = os.path.dirname(current)

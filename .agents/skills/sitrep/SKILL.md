@@ -46,8 +46,10 @@ repository declares, each with its tier.
    Done when every quest the board printed is in your report with its file, its reason, and every
    figure's tier.
 3. If it printed a notice, report the notice. `no task tracking` means the repository has no tracked
-   `.quests/` directory, nor `.tasks/`, its name before the rename to quests, which the board reads
-   the same way; it does not mean that nothing is waiting.
+   `.quests/` directory; it does not mean that nothing is waiting. A notice that task files under
+   `.tasks/` went unread means the tracker still has its name before the rename to quests, which
+   v0.3.0 stopped reading: report the count and the fix it names, `git mv .tasks .quests`, and with
+   no `.quests/` beside it report waiting on you and blocked as not known, never as zero.
    Done when every notice the board printed is in your report in its own words, and no gap it
    names is filled from memory.
 

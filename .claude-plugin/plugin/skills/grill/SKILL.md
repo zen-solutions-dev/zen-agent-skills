@@ -59,7 +59,7 @@ repository has that file and sets them; for a path no key gives, look for `GLOSS
 does not set, or sets to a value outside its allowed set, is discovered instead, and so is a path it
 names that does not exist, saying that the configured path was missing. Ask the person when
 discovery finds several candidates. When the block does not parse or names a newer `config_version`,
-use none of it and say that `python .quests/validate.py` (`.tasks/validate.py` where the tracker keeps its old name) shows why. Use the glossary's terms in every
+use none of it and say that `python .quests/validate.py` shows why. Use the glossary's terms in every
 question.
 
 **Explore before the first question.** Finish this reading, including any lookup you sent to a
