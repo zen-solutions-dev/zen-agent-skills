@@ -43,6 +43,13 @@ Cursor, VS Code or Copilot, and Codex use project-level adapters instead, and na
 
 `v0.2.0` was tagged on 2026-11-25 and carries the two Marjana rounds below. What has landed since, newest first, goes into the next release, cut on the maintainer's go as [`docs/RELEASING.md`](docs/RELEASING.md) describes.
 
+Kit round 8 (2026-12-08 to 2026-12-09), planned in [the round 8 plan](docs/reviews/2026-12-08-kit-r8-plan.md):
+
+- **Concurrent acceptance runs stop colliding.** Each run of `run-checks.py` installs into its own directory under `.tmp/zen-runs/`, with an install record of its own, removed when the run ends; `install.py` gains `--record PATH`, and its record is written atomically. A test that wrote into the checkout itself now works on a copy.
+- **One change for adopters.** `.quests/validate.py`, and the copy `init-worktracking` scaffolds, refuse an argument they do not know, or `--strict` with `--links`, with exit 2 instead of silently running a weaker check. A CI step that passes anything else now fails: use exactly `--strict`, or `--links <globs>`.
+- **The secret scan masks private terms** in the file paths it prints, as the private terms gate already did.
+- **Planned, not built:** the daily improvement loop's first slice, and a "Ready to share: v0.3.0" chain in `ROADMAP.md`.
+
 Kit round 7 (2026-12-08), planned in [the round 7 plan](docs/reviews/2026-12-08-kit-r7-plan.md):
 
 - **Spec approvals caught up.** Round 6's spec amendments are recorded as re-approved by the maintainer, and `domain-language` again says whether each fact came from `docs/agents/zen.md` or from its own discovery.
