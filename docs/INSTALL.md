@@ -42,7 +42,7 @@ claude plugin marketplace update zen-agent-skills
 claude plugin update zen-agent-skills@zen-agent-skills
 ```
 
-To pin a branch or tag instead of the default branch, add `#ref`: `claude plugin marketplace add zen-solutions-dev/zen-agent-skills#v0.1.0`. The only tag today is `v0.1.0`; check `git tag` or the repository's releases for newer ones.
+To pin a branch or tag instead of the default branch, add `#ref`: `claude plugin marketplace add zen-solutions-dev/zen-agent-skills#v0.2.0`. Check `git tag` or the repository's releases for the current tags.
 
 **Your edits to a lens do not survive an update.** The plugin is a cache the update replaces whole, so it cannot keep a rules file you rewrote. If you want to own a lens, use the installer below, which preserves your edits and reports them.
 
@@ -301,7 +301,7 @@ Inside this repository Codex reads `.agents/skills/` directly, and no sidecar is
 
 ### Skill names shared with Matt Pocock's skills
 
-This kit and Matt Pocock's skills (`mattpocock/skills`) use some of the same skill names: `tdd`, `research` and `retro`, by the inventory of his skills in [the 2026-11-25 coverage map](reviews/2026-11-25-skills-coverage-map.md), and `teach`, `prototype` and `wayfinder` once this kit's planned drafts of those names land. A harness keys a skill by its directory name, so with both kits installed at the same scope one copy replaces the other, or the harness loads whichever it finds first. `install.py` refuses to overwrite a directory it did not place and reports it as a conflict, so the first kit installed keeps the name. To keep both, install one of them at the other scope (one per user, one per project), or pass `--skills` to install only the skills whose names do not clash. The Claude Code plugin avoids the clash, since a plugin skill carries the `zen-agent-skills:` prefix.
+This kit and Matt Pocock's skills (`mattpocock/skills`) use some of the same skill names: `tdd`, `research` and `retro`, by the inventory of his skills in [the 2026-11-25 coverage map](reviews/2026-11-25-skills-coverage-map.md), and `teach`, `prototype` and `wayfinder`, which are drafts here, placed only with `--include-drafts`. A harness keys a skill by its directory name, so with both kits installed at the same scope one copy replaces the other, or the harness loads whichever it finds first. `install.py` refuses to overwrite a directory it did not place and reports it as a conflict, so the first kit installed keeps the name. To keep both, install one of them at the other scope (one per user, one per project), or pass `--skills` to install only the skills whose names do not clash. The Claude Code plugin avoids the clash, since a plugin skill carries the `zen-agent-skills:` prefix.
 
 ## Integration by harness
 
