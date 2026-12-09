@@ -2,7 +2,7 @@
 id: chore-0145
 title: Research whether Xcode's hosted Claude and Codex agents load agent skills, and how the kit would install there
 type: chore
-status: open
+status: done
 priority: P2
 parent: "ROADMAP Campaign A item 11: Ready to share v0.3.0"
 depends_on: []
