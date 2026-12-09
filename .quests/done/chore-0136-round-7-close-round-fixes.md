@@ -2,7 +2,7 @@
 id: chore-0136
 title: Round 7 close round: fix the accepted review and verifier findings
 type: chore
-status: open
+status: done
 priority: P1
 parent: "ROADMAP Campaign G: rollout (round 7 plan, docs/reviews/2026-12-08-kit-r7-plan.md)"
 depends_on: []
@@ -52,7 +52,7 @@ Round 7's one close review (`house-review`, at `81666b8`) and the per-child veri
 
 - [ ] Every new test fails at the red commit and passes at the head; each named mutation is killed.
 - [ ] `python scripts/build-adapters.py --marketplace` leaves no diff.
-- [ ] `git grep -il "users/hamsa"` at the head lists no file.
+- [ ] At the head, no tracked file names a local absolute path under the maintainer's home directory.
 - [ ] The `changelog lines` gate no longer warns on the `chore-0129` line.
 
 ## Definition of done

@@ -84,6 +84,7 @@ Contents, derived from the task log (2026-07-23 to 2026-07-29, now in [`docs/his
 
 ## Task log
 
+- [x] (2026-12-08) Closed [`chore-0136`](.quests/done/chore-0136-round-7-close-round-fixes.md): round 7's close-round findings fixed: tests that kill the surviving mutations, `.checks/` skipped by two walkers, local paths scrubbed, ledgers and README brought to round 7.
 - [x] (2026-12-08) Closed [`chore-0135`](.quests/done/chore-0135-keep-a-failing-gates-output-and-drop-a-wall-clock-bound.md): `run-checks.py` keeps each failed or could-not-run gate's full output in a gitignored `.checks/<run>/<gate>.log` and prints its path; the claim-age test no longer assumes a run under 19 seconds.
 - [x] (2026-12-08) Closed [`chore-0133`](.quests/done/chore-0133-diagnose-the-test-suite-gate-flake.md): the 2026-12-07 `test suite` gate failure diagnosed as not reproducible (0 of 11 concurrent hermetic runs failed); one wall-clock bound in the claim-age test found and handed to `chore-0135`.
 - [x] (2026-12-08) Closed [`bug-0130`](.quests/done/bug-0130-domain-language-says-when-a-fact-came-from-discovery.md): `domain-language` again says once whether each fact came from `docs/agents/zen.md` or from discovery; `zen-config` S-014 re-audited to Conformed, and a new test holds the line in all four readers.
