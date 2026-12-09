@@ -34,6 +34,7 @@ Dated reports about this kit, one per pass. None is loaded into a session unaske
 | [Kit round 6: plan](2026-12-07-kit-r6-plan.md) | 2026-12-07 | historical | The maintainer's answers, children and record for the round that promoted `systematic-debugging` and added the orchestrator claim; its dogfood records are under [`2026-12-07-dogfood/`](2026-12-07-dogfood/) |
 | [Kit round 7: plan](2026-12-08-kit-r7-plan.md) | 2026-12-08 | live | The maintainer's answers, children and record for the round of re-approvals, three bug fixes, the flake hunt and the F1 to F5 answers |
 | [`test suite` flake diagnosis](2026-12-08-test-suite-flake-diagnosis.md) | 2026-12-08 | historical | `chore-0133`'s `systematic-debugging` record: the 2026-12-07 gate failure not reproducible in 11 concurrent runs; its follow-ups became `chore-0135` |
+| [Kit round 8: plan](2026-12-08-kit-r8-plan.md) | 2026-12-08 | live | The maintainer's answers, children, doors and record for the round that gives each acceptance run its own install home |
 
 Dogfood records for the Marjana workstreams are under [`2026-11-24-dogfood/`](2026-11-24-dogfood/).
 
