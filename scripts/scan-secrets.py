@@ -23,7 +23,9 @@ example says `secret-scan: allow` on the same line.
 
 When the private term list described below is configured, a finding's path and the text
 of a `could not run` message are printed with every term masked, as that mode does
-(`bug-0134`); the list is read only when there is something to print. With a list
+(`bug-0134`); the list is read only when there is something to print. One message is
+not masked: `could not run: unknown arguments ...`, which echoes only the caller's own
+command line. With a list
 configured but unreadable, each finding keeps its line and kind and its path is withheld,
 with the reason stated; the exit code is unchanged.
 
@@ -299,7 +301,7 @@ def _path_masker(env, home):
     return (lambda text: mask_terms(text, terms)), None
 
 
-def main(argv=None,root=REPO_ROOT, runner=None, out=None, env=None, home=None) -> int:
+def main(argv=None, root=REPO_ROOT, runner=None, out=None, env=None, home=None) -> int:
     """`argv` None means no arguments, so a test calling this under unittest never reads
     unittest's own command line."""
     out = sys.stdout if out is None else out

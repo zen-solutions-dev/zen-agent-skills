@@ -376,7 +376,9 @@ class ScanSecretsTests(_Case):
 
     def _scan(self, runner):
         stream = _StrictStream()
-        code = ss.main(root=self.root, runner=runner, out=stream.stream)
+        # bug-0134: a finding reads the term list, so inject both, never the real ones.
+        code = ss.main(root=self.root, runner=runner, out=stream.stream, env={},
+                       home=self.root)
         return code, stream.text()
 
     def test_a_planted_key_is_still_reported_by_the_tree_walk(self):
