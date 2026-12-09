@@ -157,3 +157,10 @@ Reversible by reverting one commit. Nothing depends on the check existing.
 - [ ] Conventions in AGENTS.md's conventions section followed.
 - [ ] `doc-sync` run over the reader-facing documents and its findings applied or dismissed with a reason.
 - [ ] File moved to `.quests/done/`, `status: done`; one dated line added to `CHANGELOG.md` referencing this task id.
+
+## Status at `28479ae` (2026-12-09)
+
+Re-checked after round 8 merged (pull request #127), against the code at `developer` `28479ae`. This note supersedes anything above it that it contradicts; the text above is kept as written.
+
+- Still true: nothing reads `docs/spec/README.md`'s table. Its figures moved: 14 specs and 317 scenario headings, not eleven and 160, and six cells sit below their spec's heading count (build-adapters, house-review, install, sitrep, spec-author, validate-skills), which the README's prose now explains as "amended since".
+- `chore-0072` chose an in-process gate and recorded "extract this one to a script first" before a second; that bears on where this check would run.

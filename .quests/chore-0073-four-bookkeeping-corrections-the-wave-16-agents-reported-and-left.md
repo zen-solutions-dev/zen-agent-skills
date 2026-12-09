@@ -138,3 +138,10 @@ Reversible by reverting one commit. No contract changes, so no re-approval is af
 - [ ] Conventions in AGENTS.md's conventions section followed.
 - [ ] `doc-sync` run over the reader-facing documents and its findings applied or dismissed with a reason.
 - [ ] File moved to `.quests/done/`, `status: done`; one dated line added to `CHANGELOG.md` referencing this task id.
+
+## Status at `28479ae` (2026-12-09)
+
+Re-checked after round 8 merged (pull request #127), against the code at `developer` `28479ae`. This note supersedes anything above it that it contradicts; the text above is kept as written.
+
+- Items 1 (`chore-0091`) and 4 are done. Items 2 and 3 remain: `tests/test_validate_skills.py` still tags `feat-0048`, and `docs/spec/validate-skills.conformance.md` still says "still open" and "covering four sets rather than three".
+- Its `parent` resolves only in `docs/history/roadmap-2026.md`, through an entry in `PARENT_EXCEPTIONS` in `.quests/validate.py`; re-parenting it would let that entry go. `README.md` and `house-style.md` in `touched_files` need no edit once items 1 and 4 are struck.

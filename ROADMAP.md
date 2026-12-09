@@ -31,7 +31,8 @@ Run by an orchestrating session with `orchestrate` from the Claude desktop app, 
 - The maintainer's re-approval of `bug-0133`'s amendments to `docs/spec/install.md` (with `chore-0140`'s exit-code addition) and `docs/spec/cloud-executable.md`, and recording `approved_digest` for every approved spec, `zen-config`'s status, and his private term list: the approval sheet lists each.
 - Small items from `chore-0140`'s verifier: a dropped space in `scripts/run-checks.py`; `install.py`'s plain record error always advises closing the file, and `uninstall` can hide an earlier removal error behind it.
 - The "Ready to share: v0.3.0" chain (Campaign A item 11): owed approvals, verified installs in Codex (`chore-0083`), VS Code with Copilot and on a Mac, a start-here page, then the release.
-- F1 slice 1's quests `feat-0129` and `feat-0130`, written when about to be built; `chore-0115` (the rollout campaign plan) is still unanswered.
+- F1 slice 1's quests `feat-0129` and `feat-0130`, written when about to be built; `chore-0115` (the rollout campaign plan) is partly answered (`W-01` and round 3's R3 answers), with Q2 and Q4 still open (re-checked 2026-12-09).
+- An open-quest audit at `28479ae` (2026-12-09) found none obsolete; eleven quests carry a dated status note for what moved.
 
 ## 2026-12-08 Kit round 7: owed decisions and hardening
 

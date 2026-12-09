@@ -145,3 +145,10 @@ Reversible by reverting one commit.
 - [ ] Conventions in AGENTS.md's conventions section followed.
 - [ ] `doc-sync` run over the reader-facing documents and its findings applied or dismissed with a reason.
 - [ ] File moved to `.quests/done/`, `status: done`; one dated line added to `CHANGELOG.md` referencing this task id.
+
+## Status at `28479ae` (2026-12-09)
+
+Re-checked after round 8 merged (pull request #127), against the code at `developer` `28479ae`. This note supersedes anything above it that it contradicts; the text above is kept as written.
+
+- Partly overtaken. `AGENTS.md` section 4 now states "supporting files (`templates/`, `references/`) one level deep", without a citation or reason. `chore-0116` made the 250-line body rule a validator error; the 500-line rule is still a warning, and there is still no depth or table-of-contents check (0 files nested deeper than one level today; 6 references over 100 lines).
+- The skill count is no longer twenty (37 directories), and the wave clash with `chore-0069` is moot: that quest is done.
