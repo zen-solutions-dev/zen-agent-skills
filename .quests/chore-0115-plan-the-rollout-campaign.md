@@ -40,3 +40,9 @@ Phase 3 of the [round 2 handoff](../docs/reviews/2026-11-25-round-2-handoff.md) 
 - [ ] Conventions in AGENTS.md's conventions section followed.
 - [ ] The maintainer has answered the plan's questions, and the answers are recorded in the plan or the decision record.
 - [ ] File moved to `.quests/done/`, `status: done`; one dated line added to `CHANGELOG.md` referencing this quest id (by the integration owner, `feat-0109`).
+
+## Status at `28479ae` (2026-12-09)
+
+Re-checked after round 8 merged (pull request #127), against the code at `developer` `28479ae`. This note supersedes anything above it that it contradicts; the text above is kept as written.
+
+- Partly answered elsewhere. The plan file still says "none yet" for its tickets, but `W-01` was answered on 2026-11-25 (ROADMAP, Campaign G: the Zen product app and this kit first), and the rollout round 3 plan's R3-1 to R3-7 effectively answer Q3 (the cloud environment) and Q5 (the first quest). Still open: Q2 (profile and drafts) and Q4 (what counts as proven).

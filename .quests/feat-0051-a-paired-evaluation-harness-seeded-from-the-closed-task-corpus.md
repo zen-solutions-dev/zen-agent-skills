@@ -193,3 +193,9 @@ Reversible by deleting the added files.
 - [ ] Conventions in AGENTS.md's conventions section followed.
 - [ ] `doc-sync` run over the reader-facing documents and its findings applied or dismissed with a reason.
 - [ ] File moved to `.quests/done/`, `status: done`; one dated line added to `CHANGELOG.md` referencing this task id.
+
+## Status at `28479ae` (2026-12-09)
+
+Re-checked after round 8 merged (pull request #127), against the code at `developer` `28479ae`. This note supersedes anything above it that it contradicts; the text above is kept as written.
+
+- Partly settled. [The `feat-0051` decisions record](../docs/reviews/2026-11-feat-0051-decisions.md) (2026-11-23) fixes the cadence (on demand), the gate (none yet), the location (a root `evals/` directory, never under `tests/`) and the runner, and splits the work into three quests. `touched_files: tests/` above contradicts that location; fix it when the quests are written. An unmerged slice branch, `zen/eval-slice-71f3d5`, exists.

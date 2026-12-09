@@ -136,3 +136,9 @@ tests), so the rule fires.
 - [ ] Conventions in AGENTS.md's conventions section followed.
 - [ ] `doc-sync` run over the reader-facing documents and its findings applied or dismissed with a reason. Updating `CHANGELOG.md` and the task file is not documenting the change: a feature only a maintainer can find out about has not shipped for anyone else.
 - [ ] File moved to `.quests/done/`, `status: done`; one dated line added to `CHANGELOG.md` referencing this task id.
+
+## Status at `28479ae` (2026-12-09)
+
+Re-checked after round 8 merged (pull request #127), against the code at `developer` `28479ae`. This note supersedes anything above it that it contradicts; the text above is kept as written.
+
+- Still true: `.quests/validate.py` has no ready listing and `fix-batch` never sets `in_progress`; the orchestrator claim (`feat-0127`) is per repository, not per quest. Two statements above are outdated: `sitrep` is shipped (`feat-0116`), and `chore-0059` is done.

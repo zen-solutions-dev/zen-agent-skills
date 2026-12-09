@@ -94,3 +94,10 @@ one defect, and gives back exactly the silence A5 forbids.
 - [ ] Conventions in AGENTS.md's conventions section followed.
 - [ ] `doc-sync` run over the reader-facing documents and its findings applied or dismissed with a reason. Updating `CHANGELOG.md` and the task file is not documenting the change: a feature only a maintainer can find out about has not shipped for anyone else.
 - [ ] File moved to `.quests/done/`, `status: done`; one dated line added to `CHANGELOG.md` referencing this task id.
+
+## Status at `28479ae` (2026-12-09)
+
+Re-checked after round 8 merged (pull request #127), against the code at `developer` `28479ae`. This note supersedes anything above it that it contradicts; the text above is kept as written.
+
+- Still true: the diagnosis record in `docs/spec/systematic-debugging.md` has 10 fields and no place for an incidental defect. The observatory defect that prompted this quest is fixed (`7a9558f`).
+- It declares a spec with older amendments still pending the maintainer's re-approval; the field-or-sentence choice is his.

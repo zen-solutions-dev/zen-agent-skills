@@ -124,3 +124,9 @@ Reversible by reverting one commit.
 - [ ] Conventions in AGENTS.md's conventions section followed.
 - [ ] `doc-sync` run over the reader-facing documents and its findings applied or dismissed with a reason.
 - [ ] File moved to `.quests/done/`, `status: done`; one dated line added to `CHANGELOG.md` referencing this task id.
+
+## Status at `28479ae` (2026-12-09)
+
+Re-checked after round 8 merged (pull request #127), against the code at `developer` `28479ae`. This note supersedes anything above it that it contradicts; the text above is kept as written.
+
+- Partly overtaken. `chore-0117` added `parent_resolves` in `.quests/validate.py`, a narrow check that a `parent` names a Campaign or a real path, and `.quests/_TEMPLATE.md` now shows `ROADMAP Campaign X #N chain-slug`. Still missing: a feature-level vocabulary and a consumer of it. There are now 88 distinct `parent` values, not 41, several naming `docs/reviews/` plans.

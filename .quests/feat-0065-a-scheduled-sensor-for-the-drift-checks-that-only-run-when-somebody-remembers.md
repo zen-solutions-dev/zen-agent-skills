@@ -9,7 +9,7 @@ depends_on: []
 touched_files:
   - .github/workflows/
   - SECURITY.md
-  - AGENTS.md
+  - CONTRIBUTING.md
 created: 2026-09-01
 ---
 
@@ -141,7 +141,7 @@ them, and the acceptance bar below is what decides whether it was worth building
       forcing is described.
 - [ ] The workflow's output reaches a person by a stated mechanism, and the closeout names what was
       rejected and why.
-- [ ] `SECURITY.md`'s "It runs only when you run it" claim and `AGENTS.md`'s "Run it on demand" claim are
+- [ ] `SECURITY.md`'s "It runs only when you run it" claim and `CONTRIBUTING.md`'s "on demand" claim are
       both corrected in the same change, and neither states anything the workflow falsifies.
 - [ ] `grep -c "runs only when you run it" SECURITY.md` returns 0.
 - [ ] `run-checks.py` still exits 0 with every gate passing, and the required CI matrix is unchanged.
@@ -158,3 +158,9 @@ them, and the acceptance bar below is what decides whether it was worth building
       the audited set includes `SECURITY.md`, `AGENTS.md`, and `README.md` at minimum.
 - [ ] File moved to `.quests/done/`, `status: done`, with its relative links re-anchored for the extra
       directory level; one dated line added to `CHANGELOG.md` referencing this task id.
+
+## Status at `28479ae` (2026-12-09)
+
+Re-checked after round 8 merged (pull request #127), against the code at `developer` `28479ae`. This note supersedes anything above it that it contradicts; the text above is kept as written.
+
+- Still true: no scheduled workflow exists. The "run it on demand" provenance sentence moved from `AGENTS.md` to `CONTRIBUTING.md`; `touched_files` and the criterion that named `AGENTS.md` now name `CONTRIBUTING.md` (changed in this same edit).

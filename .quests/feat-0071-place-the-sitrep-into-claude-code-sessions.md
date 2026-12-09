@@ -100,3 +100,9 @@ registers it.
 - [ ] Conventions in AGENTS.md's conventions section followed, including no co-author trailer.
 - [ ] `doc-sync` run over the reader-facing documents and its findings applied or dismissed with a reason.
 - [ ] File moved to `.quests/done/`, `status: done`; one dated line added to `CHANGELOG.md` referencing this task id.
+
+## Status at `28479ae` (2026-12-09)
+
+Re-checked after round 8 merged (pull request #127), against the code at `developer` `28479ae`. This note supersedes anything above it that it contradicts; the text above is kept as written.
+
+- Still blocked on `feat-0070`, which is open. Its runbook rationale that "a draft is placed by no install profile" no longer applies: `sitrep` was promoted to shipped by `feat-0116`.
