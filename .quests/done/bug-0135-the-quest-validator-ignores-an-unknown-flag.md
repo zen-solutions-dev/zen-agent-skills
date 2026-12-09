@@ -2,7 +2,7 @@
 id: bug-0135
 title: Refuse an unknown flag in the quest validator instead of running a silently weaker check
 type: bug
-status: open
+status: done
 priority: P2
 parent: "ROADMAP Campaign G: rollout (round 8 plan, docs/reviews/2026-12-08-kit-r8-plan.md)"
 depends_on: []
@@ -17,7 +17,7 @@ created: 2026-12-08
 
 ## Problem
 
-At the base (`1b797b6`), [`.quests/validate.py`](validate.py)'s `main()` reads its options by membership:
+At the base (`1b797b6`), [`.quests/validate.py`](../validate.py)'s `main()` reads its options by membership:
 
     strict = "--strict" in args
 
