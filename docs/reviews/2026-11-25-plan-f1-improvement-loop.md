@@ -70,3 +70,5 @@ Medium: one reference file and one dogfood run (one quest), then one scheduled j
    **Answered 2026-12-08 by Hans Havlik in the round 7 decision round:** (a), daily, skipping any day an earlier loop pull request is still open.
 
 **What the answers settle.** The loop's first slice runs on this repository, from a claude.ai scheduled task, once a day with at most one loop pull request open at a time, and every pull request it opens waits for the maintainer to merge it; `merge_policy` stays unchanged until ten reviewed pull requests reopen question 3. Recording these answers schedules and builds nothing: the reference file, its dogfood run and the scheduled job each become their own quests in a later round.
+
+**Slice 1 planned 2026-12-08** (`chore-0139`, round 8): [the slice 1 plan](2026-12-08-plan-f1-first-slice.md) reserves `feat-0129` (the loop brief beside `improve-architecture`) and `feat-0130` (one run by hand in a claude.ai cloud session), with the maintainer's four answers.
