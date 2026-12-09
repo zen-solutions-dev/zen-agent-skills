@@ -2089,5 +2089,124 @@ class ParentResolvesTests(LedgerRatchetCase):
         self.assertLessEqual({tid for tid, _ in tv.PARENT_EXCEPTIONS}, {"chore-0073"})
 
 
+class UnknownArgumentTests(TasksRootTestCase):
+    """`bug-0135`: an argument `main()` does not know is refused, not ignored.
+
+    Options were read by membership (`strict = "--strict" in args`) and every other
+    argument was dropped, so a typo such as `--strcit` ran the lenient check and exited
+    0: a CI step that mistyped its flag passed while checking less than it said.
+    Measured at the base on 2026-12-08, `--bogus` exited 0. A refusal exits 2, the
+    "could not run" convention `scripts/scan-secrets.py` already uses.
+    """
+
+    def _write_task_naming_a_missing_file(self):
+        # A warning by default and an error under --strict, so the exit code tells a
+        # lenient run from a strict one.
+        (self.tasks / "feat-0099-test.md").write_text(
+            TASK.format(external="").replace("  - README.md", "  - no-such-file.md"),
+            encoding="utf-8")
+
+    def _main(self, argv):
+        buf = io.StringIO()
+        with contextlib.redirect_stdout(buf):
+            code = self.module.main(argv)
+        return code, buf.getvalue()
+
+    def _refusals(self, out):
+        return [line for line in out.splitlines() if line.startswith("could not run:")]
+
+    def test_an_unknown_flag_is_refused_and_named(self):
+        self._write_task_naming_a_missing_file()
+        code, out = self._main(["--bogus"])
+        self.assertEqual(code, 2, out)
+        refusals = self._refusals(out)
+        self.assertEqual(len(refusals), 1, out)
+        self.assertIn("'--bogus'", refusals[0])
+        self.assertIn("--strict", refusals[0])
+        self.assertIn("--links", refusals[0])
+
+    def test_a_typo_of_strict_is_refused_rather_than_run_lenient(self):
+        self._write_task_naming_a_missing_file()
+        code, out = self._main(["--strcit"])
+        self.assertEqual(code, 2, out)
+        self.assertIn("'--strcit'", out)
+
+    def test_an_abbreviation_of_strict_is_refused(self):
+        # The reason the arguments are parsed by hand: argparse's prefix matching
+        # would accept `--str` as `--strict`.
+        code, out = self._main(["--str"])
+        self.assertEqual(code, 2, out)
+        self.assertIn("'--str'", out)
+
+    def test_an_unknown_argument_beside_strict_is_refused(self):
+        self._write_task_naming_a_missing_file()
+        code, out = self._main(["--strict", "extra"])
+        self.assertEqual(code, 2, out)
+        self.assertIn("'extra'", out)
+
+    def test_a_newline_in_the_argument_cannot_split_the_line(self):
+        code, out = self._main(["--bo\ngus"])
+        self.assertEqual(code, 2, out)
+        self.assertEqual(len(out.splitlines()), 1, out)
+        self.assertIn("'--bo\\ngus'", out)
+
+    def test_no_argument_runs_the_lenient_check(self):
+        self._write_task_naming_a_missing_file()
+        code, out = self._main([])
+        self.assertEqual(code, 0, out)
+        self.assertIn("no-such-file.md", out)
+
+    def test_strict_promotes_the_warning_to_a_failure(self):
+        self._write_task_naming_a_missing_file()
+        code, out = self._main(["--strict"])
+        self.assertEqual(code, 1, out)
+        self.assertIn("no-such-file.md", out)
+
+    def test_links_with_a_glob_runs_the_link_check(self):
+        (self.root / "CHANGELOG.md").write_text(
+            "See [the readme](README.md).\n", encoding="utf-8")
+        code, out = self._main(["--links", "*.md"])
+        self.assertEqual(code, 0, out)
+        self.assertIn("checked 2 documents, 0 broken link(s)", out)
+
+    def test_a_glob_starting_with_a_dash_is_still_a_glob(self):
+        # Everything after --links is a glob, so a pattern that looks like an option is
+        # not refused as one; it fails only by matching nothing, as at the base.
+        code, out = self._main(["--links", "-weird*.md"])
+        self.assertEqual(code, 1, out)
+        self.assertIn("no document matched: -weird*.md", out)
+        self.assertEqual(self._refusals(out), [], out)
+
+    def test_strict_with_links_is_refused(self):
+        code, out = self._main(["--strict", "--links", "*.md"])
+        self.assertEqual(code, 2, out)
+        refusals = self._refusals(out)
+        self.assertEqual(len(refusals), 1, out)
+        # The refusal says why, not only that (chore-0140): a refusal reworded to
+        # something else, an unknown-argument line say, no longer passes.
+        self.assertIn("cannot be combined", refusals[0])
+
+    def test_strict_after_links_is_refused_too(self):
+        code, out = self._main(["--links", "*.md", "--strict"])
+        self.assertEqual(code, 2, out)
+        self.assertEqual(len(self._refusals(out)), 1, out)
+
+    def test_an_unknown_argument_before_links_is_refused(self):
+        code, out = self._main(["--bogus", "--links", "*.md"])
+        self.assertEqual(code, 2, out)
+        self.assertIn("'--bogus'", out)
+
+    def test_links_with_no_glob_still_fails_as_at_the_base(self):
+        code, out = self._main(["--links"])
+        self.assertEqual(code, 1, out)
+        self.assertIn("no pattern given", out)
+
+
+class TemplateUnknownArgumentTests(UnknownArgumentTests):
+    """`bug-0135`, over the copy `init-worktracking` scaffolds."""
+
+    module = tvt
+
+
 if __name__ == "__main__":
     unittest.main()

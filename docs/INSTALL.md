@@ -42,7 +42,7 @@ claude plugin marketplace update zen-agent-skills
 claude plugin update zen-agent-skills@zen-agent-skills
 ```
 
-To pin a branch or tag instead of the default branch, add `#ref`: `claude plugin marketplace add zen-solutions-dev/zen-agent-skills#v0.1.0`. The only tag today is `v0.1.0`; check `git tag` or the repository's releases for newer ones.
+To pin a branch or tag instead of the default branch, add `#ref`: `claude plugin marketplace add zen-solutions-dev/zen-agent-skills#v0.2.0`. Check `git tag` or the repository's releases for the current tags.
 
 **Your edits to a lens do not survive an update.** The plugin is a cache the update replaces whole, so it cannot keep a rules file you rewrote. If you want to own a lens, use the installer below, which preserves your edits and reports them.
 
@@ -86,7 +86,7 @@ python scripts/install.py --tools claude
 python scripts/install.py --tools opencode
 ```
 
-The installer writes its copy-mode manifest to `scripts/.install-manifest.json` so it can recognize and update files it previously created. It reports a conflict instead of overwriting an unmanaged file, including a same-named symlink that points anywhere other than this kit and that the manifest does not record as the installer's own. The manifest also records a SHA256 for every file it places, which is what makes the staleness check below possible.
+The installer writes its copy-mode manifest to `scripts/.install-manifest.json` so it can recognize and update files it previously created. It reports a conflict instead of overwriting an unmanaged file, including a same-named symlink that points anywhere other than this kit and that the manifest does not record as the installer's own. The manifest also records a SHA256 for every file it places, which is what makes the staleness check below possible. `--record PATH` names a different record to read and write instead, for a throwaway home whose record should stay apart from your real one; pass the same `--record` to every later `--check` or `--uninstall` of that home. Every write of the record replaces the file whole, so an interrupted run leaves the previous record intact.
 
 If `~/.claude/rules/` already exists and the installer did not create it, the kit's lens files are placed into it one by one. A file already there under a lens's name is yours: it is reported as a conflict and left exactly as it is, and the skills that compose that lens read your version. Every other file in the directory is never read. `--uninstall` removes only the files the installer placed and that you have not edited since, and leaves the directory.
 
@@ -301,7 +301,7 @@ Inside this repository Codex reads `.agents/skills/` directly, and no sidecar is
 
 ### Skill names shared with Matt Pocock's skills
 
-This kit and Matt Pocock's skills (`mattpocock/skills`) use some of the same skill names: `tdd`, `research` and `retro`, by the inventory of his skills in [the 2026-11-25 coverage map](reviews/2026-11-25-skills-coverage-map.md), and `teach`, `prototype` and `wayfinder` once this kit's planned drafts of those names land. A harness keys a skill by its directory name, so with both kits installed at the same scope one copy replaces the other, or the harness loads whichever it finds first. `install.py` refuses to overwrite a directory it did not place and reports it as a conflict, so the first kit installed keeps the name. To keep both, install one of them at the other scope (one per user, one per project), or pass `--skills` to install only the skills whose names do not clash. The Claude Code plugin avoids the clash, since a plugin skill carries the `zen-agent-skills:` prefix.
+This kit and Matt Pocock's skills (`mattpocock/skills`) use some of the same skill names: `tdd`, `research` and `retro`, by the inventory of his skills in [the 2026-11-25 coverage map](reviews/2026-11-25-skills-coverage-map.md), and `teach`, `prototype` and `wayfinder`, which are drafts here, placed only with `--include-drafts`. A harness keys a skill by its directory name, so with both kits installed at the same scope one copy replaces the other, or the harness loads whichever it finds first. `install.py` refuses to overwrite a directory it did not place and reports it as a conflict, so the first kit installed keeps the name. To keep both, install one of them at the other scope (one per user, one per project), or pass `--skills` to install only the skills whose names do not clash. The Claude Code plugin avoids the clash, since a plugin skill carries the `zen-agent-skills:` prefix.
 
 ## Integration by harness
 
@@ -347,7 +347,7 @@ python scripts/run-checks.py
 
 It exits `0` when every gate passed, `1` when a gate ran and failed, and `2` when a gate could not run at all. A `2` outranks a `1`, for the same reason `--check` above uses that precedence: an incomplete report is a different claim from a bad change. Every gate runs even after one fails, so a single run tells you everything that is wrong rather than only the first thing. CI runs Linux, macOS, and Windows across the supported Python range, so passing locally is necessary but not sufficient.
 
-The gates that place files use a throwaway home under `./.tmp/`, so a real installation of your own is never touched. While you are iterating, running one gate directly is a faster loop, for instance `python scripts/install.py --dry-run --home ./.tmp/zen-home` while you are reworking the installer. That is a convenience and not a substitute, because the acceptance command is what decides.
+The gates that place files use a throwaway home and an install record of their own, in a fresh directory beneath `./.tmp/zen-runs/` for each run that is removed when the run ends, so a real installation of your own and its record are never touched, and two runs started together do not collide in the install gates. While you are iterating, running one gate directly is a faster loop, for instance `python scripts/install.py --dry-run --home ./.tmp/zen-home` while you are reworking the installer. That is a convenience and not a substitute, because the acceptance command is what decides.
 
 The scripts and the test suite use only the Python standard library, so there is no package installation step. The suite under [`tests/`](../tests/) covers the kit's own tooling, derived from the specifications in [`spec/`](spec/); the kit has no runtime application to test. The contribution rules themselves, including what the skill schema requires of a skill's frontmatter, live in [`CONTRIBUTING.md`](../CONTRIBUTING.md).
 

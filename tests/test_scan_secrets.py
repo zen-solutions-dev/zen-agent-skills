@@ -8,6 +8,7 @@ import io
 import tempfile
 import unittest
 from pathlib import Path
+from unittest import mock
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
 _spec = importlib.util.spec_from_file_location(
@@ -56,7 +57,7 @@ class ScanTests(unittest.TestCase):
             Path(tmp, "README.md").write_text(
                 f"# x\n\nexport TOKEN={SAMPLES['Anthropic API key']}\n", encoding="utf-8")
             buf = io.StringIO()
-            code = ss.main(root=Path(tmp), runner=no_git, out=buf)
+            code = ss.main(root=Path(tmp), runner=no_git, out=buf, env={}, home=Path(tmp))
             self.assertEqual(1, code)
             self.assertIn("README.md:3: looks like a Anthropic API key", buf.getvalue())
             self.assertNotIn(SAMPLES["Anthropic API key"], buf.getvalue())
@@ -66,7 +67,8 @@ class ScanTests(unittest.TestCase):
             Path(tmp, "a.md").write_text("nothing here\n", encoding="utf-8")
             Path(tmp, "b.bin").write_bytes(b"\0\1\2")
             buf = io.StringIO()
-            self.assertEqual(0, ss.main(root=Path(tmp), runner=no_git, out=buf))
+            self.assertEqual(0, ss.main(root=Path(tmp), runner=no_git, out=buf, env={},
+                                        home=Path(tmp)))
             self.assertIn("Scanned 1 file(s)", buf.getvalue())
             self.assertIn("skipped 1 binary or oversized; 0 finding(s)", buf.getvalue())
 
@@ -311,6 +313,151 @@ class PrivateTermsTests(unittest.TestCase):
         code, out = self.run_terms(argv=())
         self.assertEqual(0, code)
         self.assertIn("credential shape(s)", out)
+
+
+class CredentialPathMaskingTests(unittest.TestCase):
+    """bug-0134: the credential half masks a private term in the paths it prints.
+
+    Every test passes its own environment and home, so the developer's real term list is
+    never read here.
+    """
+
+    def setUp(self):
+        self._tmp = tempfile.TemporaryDirectory()
+        base = Path(self._tmp.name)
+        self.root = base / "repo"
+        self.home = base / "home"
+        self.root.mkdir()
+        self.home.mkdir()
+
+    def tearDown(self):
+        self._tmp.cleanup()
+
+    def default_list(self, data):
+        path = self.home / ".config" / "zen" / "private-terms"
+        path.parent.mkdir(parents=True)
+        path.write_bytes(data.encode("utf-8") if isinstance(data, str) else data)
+        return path
+
+    def plant(self, *parts):
+        path = Path(self.root, *parts)
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_bytes(f"token = {SAMPLES['GitHub token']}\n".encode("utf-8"))
+        return "/".join(parts)
+
+    def run_scan(self, env=None, runner=no_git):
+        buf = io.StringIO()
+        code = ss.main(root=self.root, runner=runner, out=buf,
+                       env={} if env is None else env, home=self.home)
+        return code, buf.getvalue()
+
+    def assert_no_term_in_any_case(self, out, *terms):
+        for term in terms:
+            with self.subTest(leaked=term):
+                self.assertNotIn(term.casefold(), out.casefold())
+
+    def test_a_credential_in_a_path_holding_a_term_is_reported_with_the_term_masked(self):
+        self.default_list(f"{TERM_A}\n{TERM_B}\n")
+        self.plant("docs", TERM_B.upper(), "notes.md")
+        code, out = self.run_scan()
+        self.assertEqual(1, code, out)
+        self.assertIn("docs/***/notes.md:1: looks like a GitHub token", out)
+        self.assertIn("1 finding(s)", out)
+        self.assert_no_term_in_any_case(out, TERM_A, TERM_B)
+
+    def test_with_no_term_list_a_finding_path_prints_verbatim(self):
+        rel = self.plant("docs", TERM_B, "notes.md")
+        code, out = self.run_scan()
+        self.assertEqual(1, code, out)
+        self.assertIn(f"{rel}:1: looks like a GitHub token", out)
+        self.assertNotIn("withheld", out)
+
+    def test_a_list_that_cannot_be_read_withholds_the_path_but_still_reports(self):
+        # Not UTF-8: a lone 0xff byte before the terms. Its contents must not print.
+        malformed = b"\xff" + f"{TERM_A}\n{TERM_B}\n".encode("utf-8")
+        cases = {
+            "named list missing": ({ss.PRIVATE_TERMS_ENV: str(Path(self._tmp.name, "gone"))},
+                                   None, "does not exist"),
+            "default list not UTF-8": ({}, malformed, "could not be read"),
+        }
+        for label, (env, data, reason) in cases.items():
+            with self.subTest(label):
+                if data is not None:
+                    self.default_list(data)
+                rel = self.plant("docs", TERM_B, "notes.md")
+                code, out = self.run_scan(env=env)
+                self.assertEqual(1, code, out)
+                self.assertIn(":1: looks like a GitHub token", out)
+                self.assertIn("withheld", out)
+                self.assertIn(reason, out)
+                self.assertIn("1 finding(s)", out)
+                self.assertNotIn(rel, out)
+                self.assertNotIn("notes.md", out)
+                self.assertNotIn(self._tmp.name, out)
+                self.assert_no_term_in_any_case(out, TERM_A, TERM_B)
+
+    def test_a_broken_list_does_not_disturb_a_clean_run(self):
+        Path(self.root, "a.md").write_text("nothing here\n", encoding="utf-8")
+        code, out = self.run_scan(env={ss.PRIVATE_TERMS_ENV: str(Path(self._tmp.name, "x"))})
+        self.assertEqual(0, code, out)
+        self.assertNotIn("withheld", out)
+        self.assertNotIn("could not", out)
+
+    def test_a_term_in_a_could_not_run_message_is_masked(self):
+        self.default_list(f"{TERM_B}\n")
+
+        def broken(command, **_):
+            raise ValueError(f"cannot list docs/{TERM_B.upper()}/notes.md")
+
+        code, out = self.run_scan(runner=broken)
+        self.assertEqual(2, code, out)
+        self.assertIn("could not run: ValueError: cannot list docs/***/notes.md", out)
+        self.assert_no_term_in_any_case(out, TERM_B)
+
+    def test_a_could_not_run_message_is_withheld_when_the_list_cannot_be_read(self):
+        def broken(command, **_):
+            raise ValueError(f"cannot list docs/{TERM_B}/notes.md")
+
+        code, out = self.run_scan(
+            env={ss.PRIVATE_TERMS_ENV: str(Path(self._tmp.name, "gone"))}, runner=broken)
+        self.assertEqual(2, code, out)
+        self.assertIn("could not run: ValueError", out)
+        self.assertIn("does not exist", out)
+        self.assertNotIn("notes.md", out)
+        self.assert_no_term_in_any_case(out, TERM_B)
+
+    def test_any_failure_reading_the_list_withholds_rather_than_crashing(self):
+        # chore-0140: not only CannotRun. Whatever reading the list raises, the paths and
+        # the could-not-run text are withheld, and the exception's own text, which may
+        # carry the list's path, is never printed.
+        self.default_list(f"{TERM_B}\n")
+
+        def unexpected(env, home):
+            raise RuntimeError(f"failed at {self._tmp.name}/{TERM_B}")
+
+        def broken(command, **_):
+            raise ValueError(f"cannot list docs/{TERM_B}/notes.md")
+
+        with mock.patch.object(ss, "term_list", side_effect=unexpected):
+            with self.subTest("a finding"):
+                rel = self.plant("docs", TERM_B, "notes.md")
+                code, out = self.run_scan()
+                self.assertEqual(1, code, out)
+                self.assertIn(":1: looks like a GitHub token", out)
+                self.assertIn("withheld", out)
+                self.assertIn("1 finding(s)", out)
+                self.assertNotIn(rel, out)
+                self.assertNotIn(self._tmp.name, out)
+                self.assertNotIn("Traceback", out)
+                self.assert_no_term_in_any_case(out, TERM_B)
+            with self.subTest("a could-not-run message"):
+                code, out = self.run_scan(runner=broken)
+                self.assertEqual(2, code, out)
+                self.assertIn("could not run: ValueError", out)
+                self.assertIn("withheld", out)
+                self.assertNotIn("notes.md", out)
+                self.assertNotIn(self._tmp.name, out)
+                self.assert_no_term_in_any_case(out, TERM_B)
 
 
 if __name__ == "__main__":

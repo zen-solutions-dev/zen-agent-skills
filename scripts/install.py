@@ -11,6 +11,8 @@ copied targets are treated as unmanaged and reported CONFLICT (symlink mode
 recognizes its own links directly and does not have this dependency). If it is
 present but structurally damaged, every command stops at exit 2 naming the file
 and the offending entry, rather than acting on a record it cannot read.
+`--record PATH` names a different record to read and write (bug-0133), and every
+write of a record replaces it whole, so an interrupted run leaves the old one intact.
 
     python scripts/install.py --dry-run          # preview
     python scripts/install.py                     # install (copy on Windows, symlink on POSIX)
@@ -107,6 +109,8 @@ import os
 import re
 import shutil
 import sys
+import tempfile
+import time
 from pathlib import Path
 
 # `_textio` is a sibling module in this directory, imported through the repository root so
@@ -477,13 +481,66 @@ def report_unreadable_manifest(exc: ManifestError, consequence: str) -> int:
 def save_manifest(entries, dry):
     if dry:
         return
-    # `newline=""` disables newline translation, so the manifest holds exactly the
-    # newlines in the string rather than the platform default, which is CRLF on Windows.
+    # Written as bytes, so the manifest holds exactly the newlines in the string rather
+    # than the platform default, which is CRLF on Windows.
     # The manifest is gitignored, so nothing is broken today; the point is that `--check`
     # compares digests of bytes read off disk, and a writer whose line endings vary by
     # platform is the shape that makes such a comparison answer differently per platform.
-    MANIFEST.write_text(json.dumps({"entries": entries}, indent=2),
-                        encoding="utf-8", newline="")
+    #
+    # Atomic (bug-0133): the bytes go to a temporary file in the record's own directory,
+    # which is then moved over the record in one `os.replace`. A record that fails to
+    # parse is read as empty (see `load_manifest`), so a torn in-place write could erase
+    # every other installation the record names; a run interrupted here leaves the old
+    # record whole instead. Same directory, so the replace never crosses a filesystem.
+    data = json.dumps({"entries": entries}, indent=2).encode("utf-8")
+    MANIFEST.parent.mkdir(parents=True, exist_ok=True)
+    handle, temporary = tempfile.mkstemp(prefix=MANIFEST.name + ".", suffix=".tmp",
+                                         dir=str(MANIFEST.parent))
+    try:
+        with os.fdopen(handle, "wb") as out:
+            out.write(data)
+        _replace_record(temporary)
+    except BaseException:
+        try:
+            os.unlink(temporary)
+        except OSError:
+            pass
+        raise
+
+
+# Windows refuses to replace a file another process holds open (5, access denied; 32,
+# sharing violation): a second run reading the record, or a virus scanner. Both usually
+# clear within moments, so the replace is retried briefly, as run-checks.py retries the
+# removal of its run directory (R8-03).
+_REPLACE_RETRY_ERRORS = (5, 32)
+_REPLACE_ATTEMPTS = 5
+_REPLACE_PAUSE = 0.2
+
+
+class ManifestWriteError(OSError):
+    """The install record could not be written. `main()` reports it in plain words."""
+
+
+def _replace_record(temporary):
+    """Move `temporary` over the record, retrying a brief Windows refusal.
+
+    Raises `ManifestWriteError` naming the record when the move still fails, so the
+    person reads which file could not be written rather than a traceback. The old record
+    is untouched either way; the caller removes the temporary file.
+    """
+    for attempt in range(_REPLACE_ATTEMPTS):
+        try:
+            os.replace(temporary, MANIFEST)
+            return
+        except OSError as exc:
+            retry = getattr(exc, "winerror", None) in _REPLACE_RETRY_ERRORS
+            if not retry or attempt + 1 == _REPLACE_ATTEMPTS:
+                raise ManifestWriteError(
+                    f"Could not write the install record at {MANIFEST}: {exc}. The "
+                    f"previous record, if there was one, is unchanged, so this run's "
+                    f"changes on disk are not recorded in it. Close whatever holds the "
+                    f"file open and run the same command again.") from exc
+            time.sleep(_REPLACE_PAUSE)
 
 
 def _canon(target) -> str:
@@ -1332,10 +1389,10 @@ def _rm(target: Path):
 def _beneath(target: str, home: Path) -> bool:
     """True when a recorded target lies under `home`.
 
-    One manifest serves every home installed to from this checkout, because
-    `install` merges into the existing record rather than replacing it. Reversal
-    is therefore scoped here, per S-007 and S-012: without this, uninstalling a
-    throwaway home also removes the user's real installation.
+    One manifest serves every home installed to from this checkout, unless `--record`
+    names another, because `install` merges into the existing record rather than
+    replacing it. Reversal is therefore scoped here, per S-007 and S-012: without
+    this, uninstalling a throwaway home also removes the user's real installation.
 
     Both sides are normalised first (bug-0009), because `is_relative_to` compares
     components as spelled. S-007 scopes reversal to a directory, not to one spelling
@@ -1792,6 +1849,11 @@ def main(argv=None) -> int:
         # and is the distinction install.py --check and check-provenance.py already draw.
         print(f"Cannot read a file this run needs: {exc}", file=sys.stderr)
         return 2
+    except ManifestWriteError as exc:
+        # Exit 2 as well: the run could not finish recording what it did, which is not a
+        # verdict on the install. Printed where the record's other reports print.
+        print(str(exc))
+        return 2
 
 
 def _main(argv=None) -> int:
@@ -1827,7 +1889,27 @@ def _main(argv=None) -> int:
                          "preserved and reported)")
     ap.add_argument("--home", default=None,
                     help="override the base home dir (for testing/unusual setups)")
+    ap.add_argument("--record", default=None, metavar="PATH",
+                    help="the install record to read and write instead of "
+                         "scripts/.install-manifest.json (for a throwaway home whose "
+                         "record must stay apart from the real one)")
     args = ap.parse_args(argv)
+    if args.record is None:
+        return _run(args)
+    # bug-0133: the record is a module global every reader and writer already uses, so
+    # the flag swaps it for this run and puts it back, and an in-process caller passing
+    # no flag on its next call gets the default again.
+    global MANIFEST
+    saved = MANIFEST
+    MANIFEST = Path(args.record).expanduser().resolve()
+    try:
+        return _run(args)
+    finally:
+        MANIFEST = saved
+
+
+def _run(args) -> int:
+    """The body of `_main` once the arguments are parsed and the record is chosen."""
 
     home = Path(args.home).expanduser().resolve() if args.home else Path.home()
 

@@ -70,6 +70,15 @@ that set on 2026-11-30: a private name leaks through prose first, and an edit to
 alone can remove the section `VERSION` needs. No other scenario changes. `status` is left reading
 `approved` per the convention in [`README.md`](README.md); the digest is the maintainer's to record.
 
+**Amended 2026-12-08 (`bug-0133`), under the round 8 plan the maintainer approved that day.
+Pending the author's re-approval.** The Proposed Surface's `Throwaway home` row changes: the home is
+no longer the one shared `./.tmp/zen-home`, but one directory per run beneath `./.tmp/zen-runs/`,
+holding that run's home and its own install record, and removed when the run ends. A run never
+reads or writes the checkout's `scripts/.install-manifest.json`. Two runs started together from one
+checkout had shared one home and one record, so one run could tear the record or remove what the
+other was installing. `S-004` is unchanged and now holds for concurrent runs as well. `status` is
+left reading `approved`.
+
 **Noted 2026-11-25: rename-only edit, `feat-0101`, no behaviour change.** The rename from tasks to quests changed words and paths here; no scenario, surface element or guard changed.
 
 ## Problem
@@ -368,7 +377,7 @@ have caught, and then has no command to catch it with either.
 | Acceptance command | `python scripts/run-checks.py`, no flags |
 | Scope | `full` or `docs`, decided from the changed paths by one module, [`_change_scope.py`](../../scripts/_change_scope.py), which the command reads in every caller. `ZEN_CHECKS_SCOPE=full` in the environment forces `full` |
 | Gate set | Every gate that decides whether a change here is acceptable, as enumerated by `gates()` in [`run-checks.py`](../../scripts/run-checks.py). Membership is the term of this contract and the size of the set is not, so a gate added or retired needs no amendment here |
-| Throwaway home | `./.tmp/zen-home`, the location the existing CI steps already use |
+| Throwaway home | One directory per run, `./.tmp/zen-runs/run-<random>/`, made when the run starts and holding the run's home (`home/`) and its own install record (`record.json`), passed to the install gates as `--home` and `--record`. The run removes its own directory when it ends, never the shared parent or another run's, and never touches the checkout's install record. A parent that resolves outside the repository makes the install gates unable to run. Amended 2026-12-08 (`bug-0133`), pending the author's re-approval; it read `./.tmp/zen-home`, the location the CI steps used |
 | Exit code | 0 every gate passed, 1 at least one gate failed, 2 at least one gate could not run; 2 outranks 1, as in `install.py --check` and `check-provenance.py` |
 | Output | A scope line naming the scope and the reason; one line per gate naming it and its outcome, `skipped` for a gate the scope does not run; beneath each gate, one further line accounting for what that gate examined, in the gate's own words or naming its silence; the failing gate's own output where one failed; then a summary carrying the counts and the operating system and Python version the run used |
 | CI wiring | One workflow step invoking the command, replacing the seven that restate it |

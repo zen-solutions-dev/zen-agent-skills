@@ -3455,3 +3455,152 @@ class SetupPointerSelectionTests(_FixtureKit):
     def test_a_selection_with_it_gets_the_plain_pointer(self):
         _, out = self._main("--skills", "alpha,init-worktracking", "--dry-run")
         self.assertIn(SetupPointerTests.POINTER, out)
+
+
+class RecordFlagTests(_FixtureKit):
+    """bug-0133: `--record PATH` names the install record, and every record write is atomic.
+
+    `_FixtureKit` points the default record (`inst.MANIFEST`) at a temporary file, so "no
+    flag uses the default" is observed there and never in the checkout's own record.
+    """
+
+    def setUp(self):
+        super().setUp()
+        _meta_skill(self.skills, "alpha", "does alpha things when asked")
+        self.default = inst.MANIFEST
+
+    def _install_main(self, *argv, home=None):
+        home = self.home if home is None else home
+        return self._call(inst.main, ["--tools", "claude", "--mode", "copy",
+                                      "--profile", "core", "--home", str(home)] + list(argv))
+
+    @staticmethod
+    def _targets(record):
+        return [e["target"] for e in
+                json.loads(record.read_text(encoding="utf-8"))["entries"]]
+
+    def test_the_flag_reads_and_writes_only_the_named_record(self):
+        record = self.root / "run" / "record.json"
+        record.parent.mkdir()
+        code, out = self._install_main("--record", str(record))
+        self.assertEqual(0, code, out)
+        self.assertTrue(record.is_file(), "the named record was not written")
+        self.assertTrue(any("alpha" in t for t in self._targets(record)))
+        self.assertFalse(self.default.exists(), "the default record was written")
+
+        # A second install reads the named record, so it recognises its own targets
+        # rather than reporting them as a conflict.
+        code, out = self._install_main("--record", str(record))
+        self.assertEqual(0, code, out)
+        self.assertNotIn("CONFLICT", out)
+
+        # The uninstall can find what was placed only by reading that record.
+        placed = self.home / ".claude" / "skills" / "alpha"
+        self.assertTrue(placed.exists())
+        code, out = self._call(inst.main, ["--uninstall", "--home", str(self.home),
+                                           "--record", str(record)])
+        self.assertEqual(0, code, out)
+        self.assertFalse(placed.exists(), out)
+        self.assertEqual([], self._targets(record))
+        self.assertFalse(self.default.exists(), "the default record was written")
+
+    def test_without_the_flag_the_default_record_is_used(self):
+        record = self.root / "named.json"
+        code, out = self._install_main("--record", str(record))
+        self.assertEqual(0, code, out)
+        other_home = self.root / "other-home"
+        code, out = self._install_main(home=other_home)
+        self.assertEqual(0, code, out)
+        self.assertTrue(self.default.is_file(), "the default record was not written")
+        self.assertTrue(self._targets(self.default))
+        self.assertTrue(all("other-home" in t for t in self._targets(self.default)))
+        self.assertFalse(any("other-home" in t for t in self._targets(record)),
+                         "a run without the flag wrote the record an earlier run named")
+        self.assertEqual(self.default, inst.MANIFEST, "the flag leaked past its run")
+
+    def test_a_failure_between_write_and_replace_leaves_the_old_record(self):
+        old = json.dumps({"entries": [{"name": "kept", "target": str(self.root / "kept")}]},
+                         indent=2).encode("utf-8")
+        self.default.write_bytes(old)
+        before = sorted(p.name for p in self.default.parent.iterdir())
+        with mock.patch.object(inst.os, "replace", side_effect=OSError("injected")):
+            with self.assertRaises(OSError):
+                inst.save_manifest([{"name": "new", "target": str(self.root / "new")}],
+                                   False)
+        self.assertEqual(old, self.default.read_bytes())
+        self.assertEqual("kept", json.loads(self.default.read_text(encoding="utf-8"))
+                         ["entries"][0]["name"])
+        self.assertEqual(before, sorted(p.name for p in self.default.parent.iterdir()),
+                         "the temporary file was left beside the record")
+
+    def test_a_record_write_replaces_the_record_whole_with_lf_endings(self):
+        inst.save_manifest([{"name": "new", "target": str(self.root / "new")}], False)
+        self.assertEqual(["new"], [e["name"] for e in json.loads(
+            self.default.read_text(encoding="utf-8"))["entries"]])
+        self.assertNotIn(b"\r\n", self.default.read_bytes())
+
+    @staticmethod
+    def _sharing_violation(winerror):
+        error = OSError(13, "being used by another process")
+        error.winerror = winerror
+        return error
+
+    def test_a_replace_refused_once_by_a_sharing_violation_is_retried(self):
+        # chore-0140 (R8-03): on Windows a reader holding the record open makes
+        # os.replace fail with WinError 5 or 32 for a moment; one such refusal must not
+        # lose the write.
+        real_replace = os.replace
+        for winerror in (5, 32):
+            with self.subTest(winerror=winerror):
+                calls = []
+
+                def flaky(src, dst, *args, **kwargs):
+                    calls.append(dst)
+                    if len(calls) == 1:
+                        raise self._sharing_violation(winerror)
+                    return real_replace(src, dst, *args, **kwargs)
+
+                with mock.patch.object(inst.os, "replace", side_effect=flaky), \
+                        mock.patch("time.sleep"):
+                    inst.save_manifest([{"name": f"w{winerror}",
+                                         "target": str(self.root / "new")}], False)
+                self.assertEqual(2, len(calls), calls)
+                self.assertEqual([f"w{winerror}"], [e["name"] for e in json.loads(
+                    self.default.read_text(encoding="utf-8"))["entries"]])
+                self.assertEqual([self.default.name],
+                                 [p.name for p in self.default.parent.iterdir()
+                                  if p.name.startswith(self.default.name)],
+                                 "a temporary file was left beside the record")
+
+    def test_a_replace_that_keeps_failing_is_a_plain_error_naming_the_record(self):
+        old = json.dumps({"entries": [{"name": "kept", "target": str(self.root / "kept")}]},
+                         indent=2).encode("utf-8")
+        self.default.write_bytes(old)
+        with mock.patch.object(inst.os, "replace",
+                               side_effect=self._sharing_violation(32)), \
+                mock.patch("time.sleep"):
+            code, out = self._install_main()
+        self.assertEqual(2, code, out)
+        self.assertIn("install record", out)
+        self.assertIn(str(self.default), out)
+        self.assertNotIn("Traceback", out)
+        self.assertEqual(old, self.default.read_bytes(), "the old record was changed")
+        self.assertEqual([self.default.name],
+                         [p.name for p in self.default.parent.iterdir()
+                          if p.name.startswith(self.default.name)],
+                         "the temporary file was left beside the record")
+
+    def test_the_record_and_its_temporary_file_are_both_gitignored(self):
+        # chore-0140 (R8-02): the atomic write's temporary file sits beside the record
+        # until the replace, so an interrupted run must not leave it for `git add`.
+        if shutil.which("git") is None:
+            self.skipTest("git is not available")
+        names = ["scripts/.install-manifest.json",
+                 "scripts/.install-manifest.json.k3j9x2.tmp"]
+        for name in names:
+            with self.subTest(name=name):
+                result = subprocess.run(["git", "check-ignore", "-q", "--no-index", name],
+                                        cwd=REPO_ROOT, capture_output=True, text=True)
+                if result.returncode == 128:
+                    self.skipTest(f"not a git checkout: {result.stderr.strip()}")
+                self.assertEqual(0, result.returncode, f"{name} is not gitignored")

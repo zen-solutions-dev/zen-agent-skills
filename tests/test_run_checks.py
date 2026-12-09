@@ -17,9 +17,11 @@ import json
 import platform
 import re
 import shutil
+import stat
 import tempfile
 import unittest
 from pathlib import Path
+from unittest import mock
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
 
@@ -29,6 +31,12 @@ _spec = importlib.util.spec_from_file_location(
     "run_checks", REPO_ROOT / "scripts" / "run-checks.py")
 rc = importlib.util.module_from_spec(_spec)
 _spec.loader.exec_module(rc)
+
+# A run directory for tests that read the gate set's shape (bug-0133). `gates()` only
+# names it; nothing here creates it, which is the property `main()` keeps for itself.
+PINNED_RUN = REPO_ROOT / ".tmp" / "zen-runs" / "run-pinned"
+PINNED_INSTALL = ["--home", str(PINNED_RUN / "home"),
+                  "--record", str(PINNED_RUN / "record.json")]
 
 
 class _Done:
@@ -104,15 +112,15 @@ class GateSetTests(unittest.TestCase):
          [["scripts/build-adapters.py", "--marketplace", "--check"]],
          None),
         ("install dry run",
-         [["scripts/install.py", "--dry-run", "--home", "./.tmp/zen-home"]],
+         [["scripts/install.py", "--dry-run", *PINNED_INSTALL]],
          None),
         # `--with-hooks` added by chore-0067. The cleanup deliberately does not carry it:
         # `install.py`'s uninstall branch returns before it ever reads the flag, and the
         # reversal is driven by the recorded manifest entry instead.
         ("install cycle",
-         [["scripts/install.py", "--with-hooks", "--home", "./.tmp/zen-home"],
-          ["scripts/install.py", "--with-hooks", "--home", "./.tmp/zen-home"]],
-         ["scripts/install.py", "--uninstall", "--home", "./.tmp/zen-home"]),
+         [["scripts/install.py", "--with-hooks", *PINNED_INSTALL],
+          ["scripts/install.py", "--with-hooks", *PINNED_INSTALL]],
+         ["scripts/install.py", "--uninstall", *PINNED_INSTALL]),
         ("doc links",
          [[".quests/validate.py", "--links", "*.md", ".github/**/*.md", "docs/**/*.md"]],
          None),
@@ -162,7 +170,7 @@ class GateSetTests(unittest.TestCase):
         # false of the thing it pins. That is the same count-shaped staleness the
         # cloud-executable `Gate set` element was amended to remove on the same date, and
         # a test name is read far more often than the list beneath it.
-        actual = [self._shape(g) for g in rc.gates()]
+        actual = [self._shape(g) for g in rc.gates(PINNED_RUN)]
         self.assertEqual(self.EXPECTED, actual,
                          "the gate set changed; if that was deliberate, update this list "
                          "and checks.yml's expectations together")
@@ -171,7 +179,7 @@ class GateSetTests(unittest.TestCase):
         # The pin above records `roadmap bookkeeping` as carrying no commands, which is
         # also exactly what a gate whose `check` was deleted would look like. This is the
         # half of its shape the pin cannot express.
-        roadmap = next(g for g in rc.gates() if g.name == "roadmap bookkeeping")
+        roadmap = next(g for g in rc.gates(PINNED_RUN) if g.name == "roadmap bookkeeping")
         self.assertEqual([], roadmap.commands)
         self.assertTrue(callable(roadmap.check),
                         "an empty command list with no check is a gate that never runs")
@@ -179,7 +187,7 @@ class GateSetTests(unittest.TestCase):
     def test_no_gate_carries_both_commands_and_a_check(self):
         # Two gate kinds, and `run_gate` dispatches on the check first, so a gate carrying
         # both would silently never run its commands.
-        for gate_ in rc.gates():
+        for gate_ in rc.gates(PINNED_RUN):
             with self.subTest(gate=gate_.name):
                 self.assertFalse(gate_.commands and gate_.check is not None,
                                  "a gate carries commands or a check, never both")
@@ -189,7 +197,7 @@ class GateSetTests(unittest.TestCase):
         # table and reads like a copy-paste mistake to anyone tidying up. Re-running the
         # install is what proves a second run recognises its own targets rather than
         # reporting a conflict against its own work (install.md S-003).
-        cycle = next(g for g in rc.gates() if g.name == "install cycle")
+        cycle = next(g for g in rc.gates(PINNED_RUN) if g.name == "install cycle")
         self.assertEqual(2, len(cycle.commands),
                          "the second install run is the idempotence proof, not a typo")
         self.assertEqual(cycle.commands[0], cycle.commands[1])
@@ -197,13 +205,24 @@ class GateSetTests(unittest.TestCase):
     def test_only_the_install_cycle_cleans_up_after_itself(self):
         # The cleanup is what makes S-004 hold when a gate fails midway. If another gate
         # grows one, that is a design change worth noticing rather than absorbing.
-        with_cleanup = [g.name for g in rc.gates() if g.cleanup is not None]
+        with_cleanup = [g.name for g in rc.gates(PINNED_RUN) if g.cleanup is not None]
         self.assertEqual(["install cycle"], with_cleanup)
 
     def test_the_install_cycle_reverses_what_it_placed(self):
-        cycle = next(g for g in rc.gates() if g.name == "install cycle")
+        cycle = next(g for g in rc.gates(PINNED_RUN) if g.name == "install cycle")
         self.assertIn("--uninstall", cycle.cleanup)
-        self.assertIn(rc.THROWAWAY_HOME, cycle.cleanup)
+        self.assertEqual(PINNED_INSTALL, cycle.cleanup[-4:],
+                         "the uninstall must name the same home and record as the installs")
+
+    def test_without_a_run_directory_the_install_gates_cannot_run(self):
+        # bug-0133: `gates()` makes nothing, so with no directory from `main()` the
+        # install gates are refused rather than pointed at a shared default.
+        for gate_ in rc.gates():
+            if gate_.name in ("install dry run", "install cycle"):
+                with self.subTest(gate=gate_.name):
+                    status, output, _ = rc.run_gate(gate_, runner=lambda *a, **k: 1 / 0)
+                    self.assertEqual("unrunnable", status)
+                    self.assertIn("could not run: no per-run directory", output)
 
     def test_the_install_cycle_exercises_the_hook_placement_path(self):
         # Called out separately from the pin above for the same reason the duplicate run
@@ -215,7 +234,7 @@ class GateSetTests(unittest.TestCase):
         # The component tests in tests/test_install.py cover placement in-process and in
         # copy mode; this gate is what covers it through the real CLI in whichever mode
         # the platform defaults to, which is symlink on macOS and Linux.
-        cycle = next(g for g in rc.gates() if g.name == "install cycle")
+        cycle = next(g for g in rc.gates(PINNED_RUN) if g.name == "install cycle")
         for command in cycle.commands:
             with self.subTest(command=command):
                 self.assertIn("--with-hooks", command,
@@ -490,7 +509,7 @@ class RealSubprocessTests(unittest.TestCase):
     def test_every_real_gate_names_a_script_that_exists(self):
         # Guards the whole table against the same class: a gate whose script was renamed
         # would report unrunnable at exit 2 on every run.
-        for g in rc.gates():
+        for g in rc.gates(PINNED_RUN):
             for command in g.commands + ([g.cleanup] if g.cleanup else []):
                 script = rc._script_of(command)
                 if script is not None:
@@ -510,7 +529,7 @@ class ReleaseMetadataGateTests(unittest.TestCase):
                  "### v0.1.0 (2026-07-29)\n\nFirst release.\n\n## Task log\n")
 
     def _run_against(self, version):
-        real = next(g for g in rc.gates() if g.name == "release metadata")
+        real = next(g for g in rc.gates(PINNED_RUN) if g.name == "release metadata")
         with tempfile.TemporaryDirectory() as tmp:
             Path(tmp, "VERSION").write_bytes(f"{version}\n".encode("utf-8"))
             Path(tmp, "CHANGELOG.md").write_bytes(self.CHANGELOG.encode("utf-8"))
@@ -549,7 +568,7 @@ class HermeticHomeTests(unittest.TestCase):
         return rc.Gate("probe", [[rc.PY, "-c", code]], hermetic_home=True)
 
     def test_the_test_suite_gate_is_hermetic(self):
-        suite = [g for g in rc.gates() if g.name == "test suite"]
+        suite = [g for g in rc.gates(PINNED_RUN) if g.name == "test suite"]
         self.assertEqual(len(suite), 1)
         self.assertTrue(suite[0].hermetic_home)
 
@@ -606,7 +625,7 @@ class HermeticHomeTests(unittest.TestCase):
     def test_the_private_terms_gate_is_not_hermetic(self):
         # The opposite choice, on purpose: the gate's whole subject is the list in the
         # person's real home.
-        terms = next(g for g in rc.gates() if g.name == "private terms")
+        terms = next(g for g in rc.gates(PINNED_RUN) if g.name == "private terms")
         self.assertFalse(terms.hermetic_home)
 
     def test_a_gate_that_does_not_ask_inherits_the_environment(self):
@@ -681,7 +700,7 @@ class WorkflowWiringTests(unittest.TestCase):
         # gate table rather than hand-listed, so a gate added later is covered without
         # anyone remembering to come back here.
         markers = set()
-        for gate_ in rc.gates():
+        for gate_ in rc.gates(PINNED_RUN):
             for command in gate_.commands + ([gate_.cleanup] if gate_.cleanup else []):
                 script = rc._script_of(command)
                 if script:
@@ -704,7 +723,7 @@ class WorkflowWiringTests(unittest.TestCase):
         # Guards the guard. The rewritten test above is only as strong as the markers it
         # derives, and a gate whose command names neither a script nor a `-m` module would
         # contribute no marker and be silently unprotected.
-        for gate_ in rc.gates():
+        for gate_ in rc.gates(PINNED_RUN):
             with self.subTest(gate=gate_.name):
                 # An in-process gate (chore-0072) names no command, so there is nothing
                 # checks.yml could restate and nothing for a marker to protect. The
@@ -764,7 +783,7 @@ class DocsScopeTests(unittest.TestCase):
 
     def test_every_documentation_gate_names_a_real_gate(self):
         # A typo here would make the docs scope skip a gate it meant to keep, silently.
-        self.assertLessEqual(rc.DOCS_GATES, {g.name for g in rc.gates()})
+        self.assertLessEqual(rc.DOCS_GATES, {g.name for g in rc.gates(PINNED_RUN)})
 
     def test_the_secret_scan_runs_in_both_scopes(self):
         self.assertIn("secret scan", rc.DOCS_GATES)
@@ -1267,7 +1286,7 @@ class KeptOutputTests(unittest.TestCase):
         # runs, and the scope is stubbed so the call never reads this checkout's state.
         seen = {}
 
-        def fake_run_all(the_gates, runner, out, scope, log_dir):
+        def fake_run_all(the_gates, runner, out, scope, log_dir, **kwargs):
             seen["log_dir"] = log_dir
             return 0
 
@@ -1305,6 +1324,378 @@ class KeptOutputTests(unittest.TestCase):
         done = subprocess.run(["git", "check-ignore", "-q", ".checks/run/test-suite.log"],
                               cwd=str(REPO_ROOT), capture_output=True)
         self.assertEqual(0, done.returncode, ".checks/ is not gitignored")
+
+
+def _link_dir(link, target):
+    """Make `link` a directory symlink, or a junction on Windows, to `target`.
+
+    Returns False when the platform or account can make neither, so the caller skips.
+    """
+    try:
+        os.symlink(str(target), str(link), target_is_directory=True)
+        return True
+    except (OSError, NotImplementedError):
+        pass
+    if os.name == "nt":
+        try:
+            import _winapi
+            _winapi.CreateJunction(str(target), str(link))
+            return True
+        except (ImportError, AttributeError, OSError):
+            pass
+    return False
+
+
+def _unlink_dir(link):
+    """Remove a directory link without following it into its target."""
+    if os.name == "nt":
+        os.rmdir(link)
+    else:
+        os.unlink(link)
+
+
+class PerRunDirectoryTests(unittest.TestCase):
+    """bug-0133: each real run gets its own install home and install record.
+
+    `rc.REPO_ROOT` is pointed at a temporary directory, so no test here touches the
+    checkout's `.tmp/zen-runs/` or its install record. `run_all` is replaced by one that
+    runs only the install gates, through a runner stand-in that never starts a process,
+    and the change scope is stubbed so the result never depends on this checkout's state.
+    """
+
+    INSTALL_GATES = ("install dry run", "install cycle")
+
+    def setUp(self):
+        self._tmp = tempfile.TemporaryDirectory()
+        self.root = Path(self._tmp.name).resolve()
+        self.parent = self.root / ".tmp" / "zen-runs"
+        # `_run` refuses a command whose script is missing beneath REPO_ROOT, so the
+        # temporary root carries an empty stand-in; the runner never executes it.
+        (self.root / "scripts").mkdir()
+        (self.root / "scripts" / "install.py").write_bytes(b"")
+        self._saved = (rc.REPO_ROOT, rc.run_all, rc._change_scope.decide)
+        rc.REPO_ROOT = self.root
+        rc._change_scope.decide = lambda *a, **k: ("full", "stubbed for the test")
+        self.seen = []
+
+    def tearDown(self):
+        rc.REPO_ROOT, rc.run_all, rc._change_scope.decide = self._saved
+        self._tmp.cleanup()
+
+    @staticmethod
+    def _value(command, flag):
+        return command[command.index(flag) + 1]
+
+    def _install_commands(self, the_gates):
+        commands = []
+        for g in the_gates:
+            if g.name in self.INSTALL_GATES:
+                commands.extend(g.commands + ([g.cleanup] if g.cleanup else []))
+        return commands
+
+    def _fake_run_all(self, returncode=0, raise_inside=None):
+        """A `run_all` that runs only the install gates, with a stub runner.
+
+        The runner writes a file, a read-only one included, into the home each install
+        command names, which is what the real install leaves behind for cleanup to meet.
+        """
+        real_run_all = self._saved[1]
+        test = self
+
+        def runner(command, **_):
+            home = Path(command[command.index("--home") + 1])
+            if not home.is_absolute():
+                # Relative to the real checkout, which this class never writes into.
+                return _Done(returncode, "1 placed\n")
+            home.mkdir(parents=True, exist_ok=True)
+            placed = home / "placed.txt"
+            if not placed.exists():
+                placed.write_bytes(b"placed\n")
+                os.chmod(placed, 0o444)
+            return _Done(returncode, "1 placed\n")
+
+        def fake(the_gates, runner_, out, scope, log_dir, **kwargs):
+            # None only before bug-0133, when main() left the gate set to run_all.
+            the_gates = rc.gates() if the_gates is None else the_gates
+            commands = test._install_commands(the_gates)
+            test.seen.append(commands)
+            if raise_inside is not None:
+                for command in commands:
+                    if "--home" in command:
+                        runner(command)
+                raise raise_inside
+            subset = [g for g in the_gates if g.name in test.INSTALL_GATES]
+            # Whatever else main() hands run_all (chore-0140's step before the summary)
+            # goes through unchanged, so the report is the one a real run prints.
+            return real_run_all(subset, runner, out, None, None, **kwargs)
+
+        return fake
+
+    def _run_main(self, **kwargs):
+        rc.run_all = self._fake_run_all(**kwargs)
+        buf = io.StringIO()
+        code = rc.main([], out=buf)
+        return code, buf.getvalue()
+
+    def _run_dirs(self, commands):
+        """The single run directory a run's install commands name, checked as it goes."""
+        dirs = set()
+        for command in commands:
+            self.assertIn("--home", command, command)
+            self.assertIn("--record", command, command)
+            home = Path(self._value(command, "--home"))
+            record = Path(self._value(command, "--record"))
+            self.assertTrue(home.is_absolute(), home)
+            self.assertTrue(record.is_absolute(), record)
+            self.assertEqual("home", home.name)
+            self.assertEqual("record.json", record.name)
+            self.assertEqual(home.parent, record.parent)
+            self.assertEqual(self.parent, home.parent.parent,
+                             f"{home} is not beneath {self.parent}")
+            self.assertTrue(home.parent.name.startswith("run-"), home)
+            dirs.add(home.parent)
+        self.assertEqual(1, len(dirs), f"one run named several directories: {dirs}")
+        return dirs.pop()
+
+    def test_two_runs_name_different_absolute_directories_beneath_zen_runs(self):
+        self._run_main()
+        self._run_main()
+        self.assertEqual(2, len(self.seen))
+        first, second = (self._run_dirs(commands) for commands in self.seen)
+        self.assertNotEqual(first, second)
+
+    def test_the_run_directory_is_removed_and_a_sibling_survives(self):
+        for returncode, expected in ((0, 0), (1, 1)):
+            with self.subTest(install_gate_returncode=returncode):
+                sibling = self.parent / "run-sibling" / "home"
+                sibling.mkdir(parents=True, exist_ok=True)
+                (sibling / "kept.txt").write_bytes(b"another run's\n")
+                self.seen.clear()
+                code, report = self._run_main(returncode=returncode)
+                self.assertEqual(expected, code, report)
+                run_dir = self._run_dirs(self.seen[0])
+                self.assertFalse(run_dir.exists(), f"{run_dir} was left behind")
+                self.assertTrue((sibling / "kept.txt").is_file(),
+                                "a sibling run's directory was removed")
+                self.assertTrue(self.parent.is_dir(), "the shared parent was removed")
+                self.assertNotIn("was not removed", report)
+
+    def test_an_interrupted_run_still_removes_its_directory(self):
+        with self.assertRaises(KeyboardInterrupt):
+            self._run_main(raise_inside=KeyboardInterrupt())
+        run_dir = self._run_dirs(self.seen[0])
+        self.assertFalse(run_dir.exists(), f"{run_dir} was left behind")
+
+    def test_a_removal_that_fails_is_reported_and_does_not_crash(self):
+        with mock.patch.object(rc.shutil, "rmtree",
+                               side_effect=PermissionError(13, "denied")):
+            code, report = self._run_main()
+        self.assertEqual(0, code, report)
+        self.assertIn("(cleanup did not complete)", report)
+
+    def test_a_normal_run_ends_with_the_summary(self):
+        # chore-0140 (R8-04): docs/spec/cloud-executable.md's Output row says the output
+        # ends with the summary. The run directory is removed, and a failed removal
+        # announced, before the summary, never after it.
+        cases = {"the removal succeeds": None,
+                 "the removal fails": PermissionError(13, "denied")}
+        for label, failure in cases.items():
+            with self.subTest(label):
+                self.seen.clear()
+                if failure is None:
+                    code, report = self._run_main()
+                else:
+                    with mock.patch.object(rc.shutil, "rmtree", side_effect=failure):
+                        code, report = self._run_main()
+                self.assertEqual(0, code, report)
+                lines = [line for line in report.splitlines() if line.strip()]
+                counts, platform_line = lines[-2], lines[-1]
+                self.assertRegex(counts, r"^\d+ passed, \d+ failed, \d+ could not run",
+                                 report)
+                self.assertTrue(platform_line.startswith("Ran on "), report)
+                if failure is None:
+                    self.assertFalse(self._run_dirs(self.seen[0]).exists(), report)
+                    self.assertNotIn("was not removed", report)
+                else:
+                    self.assertEqual(1, report.count("was not removed"), report)
+                    self.assertLess(report.index("(cleanup did not complete)"),
+                                    report.index(counts), report)
+
+    def test_a_linked_runs_parent_makes_the_install_gates_unrunnable(self):
+        outside = self.root / "outside"
+        outside.mkdir()
+        (outside / "kept.txt").write_bytes(b"not the run's\n")
+        self.parent.parent.mkdir(parents=True)
+        if not _link_dir(self.parent, outside):
+            self.skipTest("this platform cannot create a directory link")
+        try:
+            code, report = self._run_main()
+            self.assertEqual(2, code, report)
+            for name in self.INSTALL_GATES:
+                self.assertRegex(report, rf"unrunnable\s+{name}")
+            self.assertEqual(["kept.txt"], sorted(p.name for p in outside.iterdir()),
+                             "something was created or removed through the link")
+        finally:
+            _unlink_dir(self.parent)
+
+
+class RunDirectoryGuardTests(unittest.TestCase):
+    """chore-0140: the checks around making and removing a run directory, each exercised.
+
+    `bug-0133`'s verifier found three of them that no test reached: a mutation deleting
+    any one survived the suite. `rc.REPO_ROOT` points at a temporary directory, as in
+    `PerRunDirectoryTests`, so nothing here touches the checkout.
+    """
+
+    def setUp(self):
+        self._tmp = tempfile.TemporaryDirectory()
+        self.root = Path(self._tmp.name).resolve()
+        self._saved = rc.REPO_ROOT
+        rc.REPO_ROOT = self.root
+        self.out = io.StringIO()
+
+    def tearDown(self):
+        rc.REPO_ROOT = self._saved
+        self._tmp.cleanup()
+
+    def _made(self):
+        run_dir, refusal = rc.make_run_dir()
+        self.assertIsNone(refusal)
+        (run_dir / "home").mkdir()
+        (run_dir / "home" / "placed.txt").write_bytes(b"placed\n")
+        return run_dir
+
+    def test_removal_rechecks_containment_and_removes_nothing_when_it_fails(self):
+        # Between make_run_dir and remove_run_dir the run directory stops resolving
+        # beneath the parent (the parent swapped for a link, say). Patched rather than
+        # linked, so the check is reached on every platform and account.
+        run_dir = self._made()
+        with mock.patch.object(rc, "_directly_beneath", return_value=False):
+            removed = rc.remove_run_dir(run_dir, self.out)
+        self.assertFalse(removed)
+        self.assertIn("(cleanup did not complete)", self.out.getvalue())
+        self.assertIn("no longer resolves", self.out.getvalue())
+        self.assertTrue((run_dir / "home" / "placed.txt").is_file(),
+                        "a run directory that failed the containment check was removed")
+
+    def test_a_removal_refused_once_by_a_sharing_violation_is_retried(self):
+        real_rmtree = shutil.rmtree
+        for winerror in (5, 32):
+            with self.subTest(winerror=winerror):
+                run_dir = self._made()
+                calls = []
+
+                def flaky(path, *args, **kwargs):
+                    calls.append(path)
+                    if len(calls) == 1:
+                        error = OSError(13, "in use by another process")
+                        error.winerror = winerror
+                        raise error
+                    return real_rmtree(path, *args, **kwargs)
+
+                out = io.StringIO()
+                with mock.patch.object(rc.shutil, "rmtree", side_effect=flaky), \
+                        mock.patch.object(rc.time, "sleep") as slept:
+                    removed = rc.remove_run_dir(run_dir, out)
+                self.assertTrue(removed, out.getvalue())
+                self.assertEqual(2, len(calls), calls)
+                self.assertFalse(run_dir.exists(), f"{run_dir} was left behind")
+                self.assertEqual("", out.getvalue())
+                self.assertTrue(slept.called, "the retry did not pause")
+
+    def test_any_other_removal_error_is_not_retried(self):
+        run_dir = self._made()
+        with mock.patch.object(rc.shutil, "rmtree",
+                               side_effect=PermissionError(13, "denied")) as rmtree, \
+                mock.patch.object(rc.time, "sleep"):
+            removed = rc.remove_run_dir(run_dir, self.out)
+        self.assertFalse(removed)
+        self.assertEqual(1, rmtree.call_count)
+        self.assertIn("(cleanup did not complete)", self.out.getvalue())
+        self.assertTrue(run_dir.is_dir())
+
+    def test_a_new_directory_that_resolves_elsewhere_is_refused_and_left(self):
+        outside = self.root / "outside" / "run-elsewhere"
+        outside.mkdir(parents=True)
+        with mock.patch.object(rc.tempfile, "mkdtemp", return_value=str(outside)):
+            run_dir, refusal = rc.make_run_dir()
+        self.assertIsNone(run_dir)
+        self.assertIsNotNone(refusal)
+        self.assertIn("does not resolve beneath", refusal)
+        self.assertTrue(outside.is_dir(), "the refused directory was removed")
+
+    def test_file_not_found_counts_as_removed_only_when_the_directory_is_gone(self):
+        # R8-12: a FileNotFoundError from inside the tree says one entry vanished, not
+        # that the run directory did.
+        run_dir = self._made()
+        with mock.patch.object(rc.shutil, "rmtree",
+                               side_effect=FileNotFoundError(2, "an entry vanished")), \
+                mock.patch.object(rc.time, "sleep"):
+            removed = rc.remove_run_dir(run_dir, self.out)
+        self.assertFalse(removed, "a directory still present was counted as removed")
+        self.assertTrue(run_dir.is_dir())
+        self.assertIn("(cleanup did not complete)", self.out.getvalue())
+
+        real_rmtree = shutil.rmtree
+
+        def removes_then_raises(path, *args, **kwargs):
+            real_rmtree(path)
+            raise FileNotFoundError(2, "already gone")
+
+        out = io.StringIO()
+        with mock.patch.object(rc.shutil, "rmtree", side_effect=removes_then_raises):
+            removed = rc.remove_run_dir(run_dir, out)
+        self.assertTrue(removed, out.getvalue())
+        self.assertEqual("", out.getvalue())
+
+
+class ClearReadOnlyTests(unittest.TestCase):
+    """chore-0140 (R8-01): the rmtree error handler adds the write bit and follows no link."""
+
+    def setUp(self):
+        self._tmp = tempfile.TemporaryDirectory()
+        self.base = Path(self._tmp.name)
+
+    def tearDown(self):
+        self._tmp.cleanup()
+
+    def test_the_write_bit_is_added_and_the_other_bits_are_kept(self):
+        path = self.base / "read-only.txt"
+        path.write_bytes(b"x\n")
+        os.chmod(path, 0o444)
+        before = os.lstat(path).st_mode
+        retried = []
+        with mock.patch.object(rc.os, "chmod") as chmod:
+            rc._clear_read_only(retried.append, str(path), None)
+        self.assertEqual([str(path)], retried, "the failed call was not tried again")
+        chmod.assert_called_once()
+        mode = chmod.call_args[0][1]
+        self.assertTrue(mode & stat.S_IWRITE, f"{mode:o} lacks the write bit")
+        self.assertEqual(before & 0o7777 & ~stat.S_IWRITE, mode & 0o7777 & ~stat.S_IWRITE,
+                         f"{before:o} became {mode:o}: bits other than write changed")
+
+    def test_a_link_is_never_followed(self):
+        target = self.base / "outside.txt"
+        target.write_bytes(b"x\n")
+        link = self.base / "link.txt"
+        try:
+            os.symlink(str(target), str(link))
+        except (OSError, NotImplementedError):
+            self.skipTest("this platform or account cannot make a symlink")
+        retried = []
+        with mock.patch.object(rc.os, "chmod") as chmod:
+            rc._clear_read_only(retried.append, str(link), None)
+        chmod.assert_not_called()
+        self.assertEqual([str(link)], retried)
+
+    def test_a_path_reported_as_a_link_is_never_chmodded(self):
+        # The same property without needing the privilege to make a link.
+        path = self.base / "plain.txt"
+        path.write_bytes(b"x\n")
+        with mock.patch.object(rc.os.path, "islink", return_value=True), \
+                mock.patch.object(rc.os, "chmod") as chmod:
+            rc._clear_read_only(lambda _: None, str(path), None)
+        chmod.assert_not_called()
 
 
 if __name__ == "__main__":

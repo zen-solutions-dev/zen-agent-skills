@@ -61,6 +61,15 @@ A gate that failed or could not run also gets a third indented line, `full outpu
 naming a file under `.checks/` (gitignored) that holds the gate's whole output. A passing
 gate writes nothing. See `keep_output()` (chore-0135).
 
+Each run installs into a directory of its own
+---------------------------------------------
+The install gates place files into a throwaway home and keep an install record. Both are
+this run's own: `main()` makes `.tmp/zen-runs/run-<random>/` holding `home/` and
+`record.json`, passes them as `--home` and `--record`, and removes that one directory when
+the run ends, interrupted or not. Two runs from one checkout therefore never share a home
+or a record, and neither touches the checkout's own `scripts/.install-manifest.json`
+(bug-0133). See `make_run_dir()` and `remove_run_dir()`.
+
 Standard library only.
 """
 from __future__ import annotations
@@ -70,6 +79,7 @@ import os
 import platform
 import re
 import shutil
+import stat
 import subprocess
 import sys
 import tempfile
@@ -85,11 +95,20 @@ if str(REPO_ROOT) not in sys.path:
 from scripts import _change_scope  # noqa: E402
 from scripts import _skillmeta  # noqa: E402
 
-# The throwaway home the install gates use. Chosen to match what checks.yml already
-# used, and gitignored via `.tmp/`. Nothing outside it is ever touched: `--uninstall` is
-# scoped to the home it is given (bug-0003), which is what makes running this on a
-# development machine safe for a real installation.
-THROWAWAY_HOME = "./.tmp/zen-home"
+# Where each run's throwaway home and install record live, beneath the repository root
+# and gitignored via `.tmp/`. One directory per run (bug-0133): until then every run
+# shared `./.tmp/zen-home` and the checkout's single install record, so two runs at once
+# could tear the record, drop each other's entries, or remove the home the other was
+# installing into. Nothing outside a run's own directory is ever touched: `--uninstall` is
+# scoped to the home it is given (bug-0003), and `remove_run_dir` removes that one
+# directory only, never the shared parent or a sibling that may belong to a live run.
+RUNS_PARENT = (".tmp", "zen-runs")
+
+# Windows refuses to remove a file another process still holds (5, access denied) or has
+# open (32, sharing violation); both usually clear within moments, so removal retries.
+_REMOVAL_RETRY_ERRORS = (5, 32)
+_REMOVAL_ATTEMPTS = 5
+_REMOVAL_PAUSE = 0.2
 
 PY = sys.executable
 
@@ -145,14 +164,20 @@ class Gate:
     `hermetic_home` (feat-0094, retro R-001) runs the commands with `HOME`, `USERPROFILE`
     and `XDG_CONFIG_HOME` pointed at a scratch directory seeded with decoy instruction
     files, then removes it. See `hermetic_home_env`.
+
+    `refused` (bug-0133), when set, is the reason the gate cannot run in this run; it is
+    reported as could-not-run without running anything. The install gates carry it when
+    no per-run directory could be made safely.
     """
 
-    def __init__(self, name, commands, cleanup=None, check=None, hermetic_home=False):
+    def __init__(self, name, commands, cleanup=None, check=None, hermetic_home=False,
+                 refused=None):
         self.name = name
         self.hermetic_home = hermetic_home
         self.commands = commands
         self.cleanup = cleanup
         self.check = check
+        self.refused = refused
 
 
 # The ROADMAP bookkeeping check (chore-0072). Its subject is ROADMAP.md, which AGENTS.md
@@ -680,8 +705,13 @@ def check_skill_listings(repo_root=None, exceptions=None):
     return failing == 0, "\n".join(lines)
 
 
-def gates():
+def gates(run_dir=None, refusal=None):
     """The gate set: every gate that decides whether a change here is acceptable.
+
+    `run_dir` is this run's own directory (bug-0133), made by `main()` and never here, so
+    a test calling this creates nothing. The install gates get `--home <run_dir>/home
+    --record <run_dir>/record.json`. With no `run_dir` they are refused, reporting
+    `refusal` (or that no run directory was made) as could-not-run.
 
     Ordered as checks.yml ran the ones it used to restate. The set is open by design and
     its membership is the property that matters, not its size: it began as the seven
@@ -693,7 +723,20 @@ def gates():
     without depending on import-time state, and so the interpreter is resolved at call
     time rather than at import.
     """
-    install_home = ["--home", THROWAWAY_HOME]
+    if run_dir is not None:
+        run_dir = Path(run_dir)
+        install_home = ["--home", str(run_dir / "home"),
+                        "--record", str(run_dir / "record.json")]
+        refused = None
+    else:
+        install_home = []
+        refused = refusal or "no per-run directory was made for the install gates"
+
+    def install_gate(name, commands, cleanup=None):
+        if refused is not None:
+            return Gate(name, [], refused=refused)
+        return Gate(name, commands, cleanup=cleanup)
+
     return [
         Gate("lint skills", [[PY, "scripts/validate-skills.py"]]),
         # Hermetic about the home directory since feat-0094 (retro R-001): a test that
@@ -709,7 +752,8 @@ def gates():
         # changes without it. This fails when it has, and names every file.
         Gate("plugin tree",
              [[PY, "scripts/build-adapters.py", "--marketplace", "--check"]]),
-        Gate("install dry run", [[PY, "scripts/install.py", "--dry-run"] + install_home]),
+        install_gate("install dry run",
+                     [[PY, "scripts/install.py", "--dry-run"] + install_home]),
         # Exercises the real placement path, including POSIX symlink mode, which the dry
         # run does not cover. Running it twice proves idempotence; the uninstall proves
         # the manifest can find what it created.
@@ -726,10 +770,10 @@ def gates():
         # POSIX host or on an account that cannot symlink, never take the link branch at
         # all, so the saving would have been six temporary files against a placement path
         # that still ran on no cell.
-        Gate("install cycle",
-             [[PY, "scripts/install.py", "--with-hooks"] + install_home,
-              [PY, "scripts/install.py", "--with-hooks"] + install_home],
-             cleanup=[PY, "scripts/install.py", "--uninstall"] + install_home),
+        install_gate("install cycle",
+                     [[PY, "scripts/install.py", "--with-hooks"] + install_home,
+                      [PY, "scripts/install.py", "--with-hooks"] + install_home],
+                     cleanup=[PY, "scripts/install.py", "--uninstall"] + install_home),
         # Calls the link rule in .quests/validate.py rather than restating it. An inline
         # copy of that rule drifted once already (chore-0029). Globbed rather than
         # listed, because a hardcoded list silently excludes every new document.
@@ -884,6 +928,8 @@ def run_gate(gate, runner=None):
     passing gate into a failing one. Keeping them separate is what lets the report say
     both things at once.
     """
+    if gate.refused is not None:
+        return "unrunnable", f"could not run: {gate.refused}", True
     if gate.check is not None:
         return _run_check(gate)
     if gate.hermetic_home:
@@ -999,7 +1045,8 @@ def keep_output(log_dir, run_dir, name, status, output):
     return run_dir, path
 
 
-def run_all(the_gates=None, runner=None, out=None, scope=None, log_dir=None):
+def run_all(the_gates=None, runner=None, out=None, scope=None, log_dir=None,
+            before_summary=None):
     """Run every gate in scope and report. Returns the exit code.
 
     `the_gates` and `runner` are injectable so the aggregation logic is reachable from a
@@ -1007,7 +1054,9 @@ def run_all(the_gates=None, runner=None, out=None, scope=None, log_dir=None):
     could-not-run branches untestable. `scope` is `(name, reason)` from
     `_change_scope.decide()`; None means the full set, with no scope line. `log_dir`, when
     given, is where each failed or could-not-run gate's full output is kept (see
-    `keep_output`); None keeps nothing.
+    `keep_output`); None keeps nothing. `before_summary`, when given, is called after
+    every gate and before the summary, so whatever it prints (`main()` removes the run
+    directory there) comes before the summary and the output still ends with it.
     """
     the_gates = gates() if the_gates is None else the_gates
     out = sys.stdout if out is None else out
@@ -1049,7 +1098,10 @@ def run_all(the_gates=None, runner=None, out=None, scope=None, log_dir=None):
     for name, status, output in notes:
         out.write(f"\n----- {name}: {status} -----\n{output.rstrip()}\n")
 
-    skipped = (f", {counts['skipped']} skipped because the change is documentation only"
+    if before_summary is not None:
+        before_summary()
+
+    skipped =(f", {counts['skipped']} skipped because the change is documentation only"
                if counts["skipped"] else "")
     out.write(f"\n{counts['ok']} passed, {counts['failed']} failed, "
               f"{counts['unrunnable']} could not run{skipped}.\n")
@@ -1062,18 +1114,128 @@ def run_all(the_gates=None, runner=None, out=None, scope=None, log_dir=None):
     return 1 if counts["failed"] else 0
 
 
+def _runs_parent():
+    """The parent of every run directory: the resolved repository root, then `.tmp/zen-runs`."""
+    return REPO_ROOT.resolve().joinpath(*RUNS_PARENT)
+
+
+def _directly_beneath(path, parent):
+    """Whether `path`, resolved through every link, is a directory directly in `parent`."""
+    return Path(path).resolve().parent == parent
+
+
+def make_run_dir():
+    """Make this run's own directory. Returns `(run_dir, None)` or `(None, refusal)`.
+
+    Containment is checked twice (bug-0133). Before anything is made, the parent must
+    resolve to itself: a `.tmp` or `zen-runs` that is a symlink or a junction would carry
+    the install, and later its removal, somewhere outside the repository. After
+    `mkdtemp`, the new directory must resolve to a child of that parent, in case the path
+    changed underneath. Either failure refuses the install gates rather than running them
+    elsewhere, and nothing is removed.
+    """
+    parent = _runs_parent()
+    shown = "/".join(RUNS_PARENT)
+    if parent.resolve() != parent:
+        return None, (f"{shown} resolves to {parent.resolve()}, not beneath the "
+                      f"repository; nothing was installed or removed through it")
+    try:
+        parent.mkdir(parents=True, exist_ok=True)
+        run_dir = Path(tempfile.mkdtemp(prefix="run-", dir=str(parent)))
+    except OSError as exc:
+        return None, f"could not make a run directory beneath {shown}: {exc}"
+    if not _directly_beneath(run_dir, parent):
+        return None, (f"the run directory {run_dir} does not resolve beneath {shown}; "
+                      f"it was left in place")
+    return run_dir, None
+
+
+def _clear_read_only(func, path, _error):
+    """An rmtree error handler: clear the read-only bit, then try the failed call again.
+
+    Windows refuses to delete a read-only file, which a copy-mode install can leave.
+    The write bit is added to the mode the entry has, never put in its place, and a link
+    is never changed at all (R8-01): `os.chmod` follows a link, so it would change the
+    file the link points at, which may lie outside the run directory.
+    """
+    if not os.path.islink(path):
+        os.chmod(path, os.lstat(path).st_mode | stat.S_IWRITE)
+    func(path)
+
+
+def _remove_tree(path):
+    if sys.version_info >= (3, 12):
+        shutil.rmtree(path, onexc=_clear_read_only)
+    else:
+        shutil.rmtree(path, onerror=_clear_read_only)
+
+
+def remove_run_dir(run_dir, out):
+    """Remove this run's directory and nothing else. Returns whether it is gone.
+
+    Never `ignore_errors=True`: a removal that fails is reported in the run's output as
+    `(cleanup did not complete)`, so leftovers are announced rather than silent, and the
+    verdict is unchanged. Never the shared parent or a sibling, which may belong to a run
+    still going. A run that was killed leaves its directory; no later run removes it.
+    """
+    shown = _shown(run_dir)
+    if not _directly_beneath(run_dir, _runs_parent()):
+        out.write(f"\nrun directory {shown} was not removed: it no longer resolves "
+                  f"beneath {'/'.join(RUNS_PARENT)} (cleanup did not complete)\n")
+        return False
+    error = None
+    for attempt in range(_REMOVAL_ATTEMPTS):
+        try:
+            _remove_tree(run_dir)
+            return True
+        except FileNotFoundError as exc:
+            # Gone only if the run directory itself is gone (R8-12): the error may name
+            # one entry inside it that vanished mid-walk, with the rest still there.
+            if not Path(run_dir).exists():
+                return True
+            error = exc
+        except OSError as exc:
+            error = exc
+            if getattr(exc, "winerror", None) not in _REMOVAL_RETRY_ERRORS:
+                break
+        if attempt + 1 < _REMOVAL_ATTEMPTS:
+            time.sleep(_REMOVAL_PAUSE)
+    out.write(f"\nrun directory {shown} was not removed (cleanup did not complete): "
+              f"{error}\n")
+    return False
+
+
 def main(argv=None, the_gates=None, runner=None, out=None) -> int:
     """Entry point. Takes no options; `argv` exists only to reject any that are passed."""
     argv = sys.argv[1:] if argv is None else argv
+    out = sys.stdout if out is None else out
     if argv:
-        out = sys.stdout if out is None else out
         out.write("run-checks.py takes no arguments; it runs every gate, always.\n")
         return 2
-    # The scope is decided only for the real gate set. An injected set is a test of the
-    # aggregation logic, which must not depend on the state of the checkout running it.
-    scope = _change_scope.decide() if the_gates is None else None
-    log_dir = CHECKS_DIR if the_gates is None else None
-    return run_all(the_gates, runner, out, scope, log_dir)
+    # The scope, the kept output and the run directory belong only to the real gate set.
+    # An injected set is a test of the aggregation logic, which must not depend on the
+    # state of the checkout running it, nor create anything in it.
+    if the_gates is not None:
+        return run_all(the_gates, runner, out, None, None)
+    scope = _change_scope.decide()
+    run_dir, refusal = make_run_dir()
+    attempted = []
+
+    def remove():
+        # After every gate, so the install cycle's own uninstall has run first, and
+        # before the summary, so on a normal run the output still ends with the summary
+        # (docs/spec/cloud-executable.md's Output row; R8-04). Tried once only.
+        if run_dir is not None and not attempted:
+            attempted.append(True)
+            remove_run_dir(run_dir, out)
+
+    try:
+        return run_all(gates(run_dir, refusal), runner, out, scope, CHECKS_DIR,
+                       before_summary=remove)
+    finally:
+        # The fallback for a run interrupted before the summary: it still removes the
+        # directory. On a normal run `remove` has already been tried and does nothing.
+        remove()
 
 
 if __name__ == "__main__":
