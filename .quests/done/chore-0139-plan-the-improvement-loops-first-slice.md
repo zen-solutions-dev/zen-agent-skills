@@ -2,7 +2,7 @@
 id: chore-0139
 title: Plan the daily improvement loop's first slice (one run by hand) with the maintainer
 type: chore
-status: open
+status: done
 priority: P2
 parent: "ROADMAP Campaign G: rollout (round 8 plan, docs/reviews/2026-12-08-kit-r8-plan.md)"
 depends_on: []

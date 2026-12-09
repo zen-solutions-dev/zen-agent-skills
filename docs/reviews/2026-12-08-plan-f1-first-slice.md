@@ -1,6 +1,6 @@
 # Plan F1, slice 1: one improvement-loop run by hand
 
-Status: **plan only, nothing built, run or scheduled.** Written 2026-12-08 by the round 8 orchestrator for quest `chore-0139`, with the maintainer's answers taken through the question picker the same day. It decomposes the first step of [Plan F1](2026-11-25-plan-f1-improvement-loop.md)'s "Smallest first slice", whose four questions round 7 answered: this repository first, a claude.ai scheduled task as the eventual runtime, the maintainer merges every loop pull request for two weeks, and at most one loop pull request open at a time.
+Status: **plan only, nothing built, run or scheduled.** Written 2026-12-08 by the round 8 orchestrator for quest [`chore-0139`](../../.quests/done/chore-0139-plan-the-improvement-loops-first-slice.md), with the maintainer's answers taken through the question picker the same day. It decomposes the first step of [Plan F1](2026-11-25-plan-f1-improvement-loop.md)'s "Smallest first slice", whose four questions round 7 answered: this repository first, a claude.ai scheduled task as the eventual runtime, the maintainer merges every loop pull request for two weeks, and at most one loop pull request open at a time.
 
 ## What slice 1 is
 
