@@ -2,7 +2,7 @@
 id: bug-0133
 title: Give each acceptance run its own throwaway install home and install record, so two concurrent runs cannot collide
 type: bug
-status: open
+status: done
 priority: P2
 parent: "ROADMAP Campaign G: rollout (round 8 plan, docs/reviews/2026-12-08-kit-r8-plan.md)"
 depends_on: []
@@ -26,8 +26,8 @@ created: 2026-12-08
 
 At the base (`1b797b6`), two acceptance runs started from one checkout at once collide in two places:
 
-1. **One home.** [`scripts/run-checks.py`](../scripts/run-checks.py) fixes `THROWAWAY_HOME = "./.tmp/zen-home"`, and `gates()` passes it to all three install gates (`install_home = ["--home", THROWAWAY_HOME]`).
-2. **One install record.** [`scripts/install.py`](../scripts/install.py) keeps a single record, `MANIFEST = REPO_ROOT / "scripts" / ".install-manifest.json"`, read at the start of a run and written at its end with no lock, and written non-atomically (`MANIFEST.write_text(...)`). A record that fails to parse is read as empty (`except json.JSONDecodeError: return {"entries": []}`), so a torn write by one run can erase the record of every other installation from that checkout, the person's real one included. Two overlapping runs also drop each other's entries, so a run's second install sees its own targets as unmanaged and reports `CONFLICT`.
+1. **One home.** [`scripts/run-checks.py`](../../scripts/run-checks.py) fixes `THROWAWAY_HOME = "./.tmp/zen-home"`, and `gates()` passes it to all three install gates (`install_home = ["--home", THROWAWAY_HOME]`).
+2. **One install record.** [`scripts/install.py`](../../scripts/install.py) keeps a single record, `MANIFEST = REPO_ROOT / "scripts" / ".install-manifest.json"`, read at the start of a run and written at its end with no lock, and written non-atomically (`MANIFEST.write_text(...)`). A record that fails to parse is read as empty (`except json.JSONDecodeError: return {"entries": []}`), so a torn write by one run can erase the record of every other installation from that checkout, the person's real one included. Two overlapping runs also drop each other's entries, so a run's second install sees its own targets as unmanaged and reports `CONFLICT`.
 
 `chore-0135`'s verifier saw `install cycle` fail with `WinError 5` under two concurrent runs on 2026-12-08; the 2026-12-07 flake (`docs/reviews/2026-12-08-test-suite-flake-diagnosis.md`) never trialled this cause. The maintainer chose this design on 2026-12-08 after an adversarial read of the first shape found the shared record.
 
