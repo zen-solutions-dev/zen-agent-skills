@@ -10,6 +10,7 @@ mode: afk
 touched_files:
   - scripts/scan-secrets.py
   - tests/test_scan_secrets.py
+  - tests/test_undecodable_names.py
 created: 2026-12-08
 ---
 
