@@ -293,7 +293,15 @@ class ThisRepositoryTests(unittest.TestCase):
     scope, where this kit keeps its own twenty skill sources.
 
     A synthetic tree can never catch that, because the thing that broke it is a real
-    property of this repository. So this class uses REPO_ROOT and nothing else.
+    property of this repository. So this class reads REPO_ROOT's real sources and builds
+    no synthetic tree.
+
+    It writes nothing into the checkout. The one test that needs a project-scope install,
+    `test_a_real_project_scope_install_here_is_reachable`, runs against a fresh copy of
+    this repository's `.agents/skills/` in a temporary root, because placing a skill in the
+    checkout's own `.claude/skills/` failed a concurrent acceptance run's test while it was
+    there (bug-0136). The copy is of the real sources, so the property is still this
+    repository's; `CheckoutIsolationTests` holds the class to it.
     """
 
     def test_the_kits_own_source_tree_is_not_mistaken_for_installed_skills(self):
@@ -340,24 +348,26 @@ class ThisRepositoryTests(unittest.TestCase):
         # The other direction, so the fix cannot be "always report". Placing a skill where
         # Claude Code actually discovers project skills must silence it, even though the
         # home is empty.
-        target = REPO_ROOT / ".claude" / "skills"
-        created = not target.exists()
-        # Named after a real skill of this kit, not `_reachability_probe`: since bug-0021
-        # the hook recognises a kit skill by directory name, so a probe named anything
-        # else would prove the opposite of what this test claims.
-        skill = target / "doc-sync"
-        try:
-            skill.mkdir(parents=True, exist_ok=True)
-            (skill / "SKILL.md").write_text("---\nname: doc-sync\n---\n", encoding="utf-8")
-            with tempfile.TemporaryDirectory() as empty_home:
-                self.assertIsNone(srr.evaluate(payload(cwd=REPO_ROOT),
-                                               home=Path(empty_home)))
-        finally:
-            # Leave the repository exactly as found. This is the one test here that
-            # writes, and it writes into a gitignored-by-absence path it creates itself.
-            shutil.rmtree(skill, ignore_errors=True)
-            if created:
-                shutil.rmtree(target, ignore_errors=True)
+        #
+        # It runs against a copy, not the checkout (bug-0136). Writing the skill into
+        # REPO_ROOT/.claude/skills, even briefly, made a second acceptance run from the
+        # same checkout see a kit skill at project scope and fail the test above. The copy
+        # keeps what this class exists for: it is this repository's real `.agents/skills/`
+        # tree, copied fresh each run, so a change to the sources still reaches the test.
+        with tempfile.TemporaryDirectory() as tmp:
+            project = Path(tmp) / "project"
+            shutil.copytree(REPO_ROOT / ".agents" / "skills",
+                            project / ".agents" / "skills")
+            empty_home = Path(tmp) / "home"
+            empty_home.mkdir()
+            # The copy alone must still report, or the silence below proves nothing about
+            # the placed skill: the source-tree case of the first test, on the copy.
+            self.assertIsNotNone(srr.evaluate(payload(cwd=project), home=empty_home))
+            # Named after a real skill of this kit, not `_reachability_probe`: since
+            # bug-0021 the hook recognises a kit skill by directory name, so a probe named
+            # anything else would prove the opposite of what this test claims.
+            place_skill(project, Path(".claude") / "skills", name="doc-sync")
+            self.assertIsNone(srr.evaluate(payload(cwd=project), home=empty_home))
 
 
 def _is_inside(path, parent: Path) -> bool:
