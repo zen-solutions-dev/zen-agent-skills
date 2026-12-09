@@ -25,7 +25,7 @@ and ignores every other argument. `python .quests/validate.py --strcit` (a typo)
 
 ## Scope
 
-**In scope:** any argument other than `--strict`, or `--links` followed by its globs, makes `main()` print one `could not run:` line naming the unknown argument and the accepted ones, and exit 2, the convention `scripts/scan-secrets.py` already uses. Both copies changed identically; the marketplace regenerated with `python scripts/build-adapters.py --marketplace`. Test-first, the red test committed on its own before the fix.
+**In scope:** any argument other than `--strict`, or `--links` followed by its globs, makes `main()` print one `could not run:` line naming the unknown argument (with `!r`, so a newline in it cannot split the line) and the accepted ones, and exit 2, the convention `scripts/scan-secrets.py` already uses. `--strict` together with `--links` is refused the same way (today `--strict` is silently ignored there). `--links` with no globs keeps its base behaviour (exit 1). Hand-parse the arguments: no `argparse`, whose abbreviation matching would accept `--str` and whose option parsing would break a glob starting with `-`. The argument handling is changed identically in both copies, whose `main()` bodies already differ in comments and the ledger call. Both copies changed identically; the marketplace regenerated with `python scripts/build-adapters.py --marketplace`. Test-first, the red test committed on its own before the fix.
 
 **Out of scope:** `--links`'s own glob handling; any rule the validator checks; any new option.
 
@@ -35,7 +35,9 @@ and ignores every other argument. `python .quests/validate.py --strcit` (a typo)
 
 - [ ] A test fails at the base and passes after: `main(["--bogus"])` returns 2 and names `--bogus`.
 - [ ] A test: `main([])`, `main(["--strict"])` and `main(["--links", "<glob>"])` behave as at the base.
+- [ ] A test: `main(["--strict", "--links", "*.md"])` returns 2, and `main(["--links"])` still returns 1.
 - [ ] The two copies' executable code is still identical (the existing test passes).
+- [ ] A note for the changelog line names the break for an adopter whose CI passes another argument.
 
 ## Definition of done
 

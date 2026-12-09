@@ -27,9 +27,9 @@ Three small items from round 7's owed list, each re-read at the base (`1b797b6`)
 
 **In scope:**
 
-1. Override `handle_error` on the observatory server class to swallow `ConnectionAbortedError`, `ConnectionResetError` and `BrokenPipeError` and defer to the default for anything else; a test that a client closing a connection leaves nothing on captured standard error, and that another exception is still reported.
-2. Time the two cases as `chore-0135` timed the `-40` case (`_assert_whole_minutes_within` or its equivalent), so each asserts the age the measured span allows; a fast run still reads exactly `2d 3h 5m` and `1d 5m`.
-3. A test that a citation to a file under `.checks/` is not resolved (or a `.checks/` file is not indexed), which fails if `.checks` is dropped from `UNINDEXED`.
+1. Override `handle_error` on `ObservatoryServer` to swallow exactly `ConnectionAbortedError`, `ConnectionResetError` and `BrokenPipeError`, read from `sys.exc_info()`, and defer to the default for anything else (never a broad `OSError`, which would hide a store read failure). The test calls `handle_error` directly inside an `except` block, for each of the three errors (nothing on captured standard error) and for a `RuntimeError` (still reported), so it is deterministic on every operating system.
+2. Time the two cases as `chore-0135` timed the `-40` case, so each asserts the age the measured span allows; a fast run still reads exactly `2d 3h 5m` and `1d 5m`. `_assert_whole_minutes_within` requires `^\d+m$`, so parse the canonical `Nd Nh Nm` form strictly and bound its total minutes; never widen the format check.
+3. A test, over a fixture root with a planted `.checks/` file (never the real repository's `.checks/`, which concurrent runs write to), that the file is not indexed, which fails if `.checks` is dropped from `UNINDEXED`.
 
 Test-first where a test can fail at the base (items 1 and 3), the red tests committed before the fix.
 
@@ -39,7 +39,7 @@ Test-first where a test can fail at the base (items 1 and 3), the red tests comm
 
     python scripts/run-checks.py
 
-- [ ] Item 1's test fails at the base and passes after.
+- [ ] Item 1's test fails at the base on every operating system, by calling `handle_error` directly, and passes after.
 - [ ] Item 2: with a pinned 61-second delay between planting and `status` (a temporary local trial, not committed), both cases pass; record the trial command and its tail.
 - [ ] Item 3's test passes, and fails with `.checks` removed from `UNINDEXED` (record that mutation).
 
