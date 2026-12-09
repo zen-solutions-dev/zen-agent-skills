@@ -31,6 +31,11 @@ created: 2026-12-09
 2. The closing advice of the record-write error depends on the cause: the "close whatever holds the file open" advice only for the retried sharing refusals; for any other `OSError`, advice that names the cause (for example: check the directory is writable and has space) without claiming a lock.
 3. When both a removal and the record save fail in `uninstall`, the person sees both: the removal error and the record error, in that order, and the exit code stays 2 (could not run), as `chore-0140` set for a record-write failure.
 
+Tightenings from the adversarial shape read, approved by the maintainer on 2026-12-09:
+
+- Item 2: WinError 5 is in the retry set but also means access denied or a read-only file, so for it the advice names both causes. A test shows a non-retried error gets no "close whatever holds the file open" advice.
+- Item 3: raise a `ManifestWriteError` (an `OSError` subclass) whose message leads with the removal error and its target, raised `from` the removal error, so in-process callers and the traceback chain keep it. Pair only `Exception`, never `KeyboardInterrupt`. A removal error alone, with the record saved, behaves exactly as today.
+
 **Out of scope:** any change to which exit code means what; the record format; the retry loop's error list or timing; the R2-10 alias removal (`chore-0142`), which also edits `scripts/install.py` and lands before this quest is briefed.
 
 ## Acceptance criteria (mechanically verifiable)

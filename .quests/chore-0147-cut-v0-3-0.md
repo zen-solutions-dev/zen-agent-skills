@@ -6,6 +6,7 @@ status: open
 priority: P2
 parent: "ROADMAP Campaign A item 11: Ready to share v0.3.0"
 depends_on:
+  - chore-0142
   - chore-0143
   - chore-0144
   - chore-0083
