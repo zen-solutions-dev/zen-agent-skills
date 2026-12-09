@@ -2,7 +2,7 @@
 id: bug-0134
 title: Mask a private term in the file path the credential scan prints, as the private terms gate already does
 type: bug
-status: open
+status: done
 priority: P2
 parent: "ROADMAP Campaign G: rollout (round 8 plan, docs/reviews/2026-12-08-kit-r8-plan.md)"
 depends_on: []
@@ -10,12 +10,13 @@ mode: afk
 touched_files:
   - scripts/scan-secrets.py
   - tests/test_scan_secrets.py
+  - tests/test_undecodable_names.py
 created: 2026-12-08
 ---
 
 ## Problem
 
-At the base (`1b797b6`), the credential half of [`scripts/scan-secrets.py`](../scripts/scan-secrets.py) (`main()`, run by the `secret scan` gate) writes every finding with its repository path verbatim:
+At the base (`1b797b6`), the credential half of [`scripts/scan-secrets.py`](../../scripts/scan-secrets.py) (`main()`, run by the `secret scan` gate) writes every finding with its repository path verbatim:
 
     out.write(f"{rel}:{line}: looks like a {kind}. Remove it and rotate the credential; "
 

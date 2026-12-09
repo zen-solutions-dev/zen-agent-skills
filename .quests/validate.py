@@ -33,7 +33,8 @@ shrinking exception list: a closed quest whose id no changelog line names, and a
 quest whose `parent` resolves nowhere. See ledger_findings().
 
 Standard library only, so it runs anywhere a bare Python 3 does. Exits non-zero
-on any error, so it drops cleanly into CI or a pre-commit hook.
+on any error, so it drops cleanly into CI or a pre-commit hook. An argument it
+does not know is refused with exit 2, never ignored.
 
     python .quests/validate.py            # errors fail, missing files warn
     python .quests/validate.py --strict   # warnings become errors too
@@ -1048,9 +1049,26 @@ def main(argv=None) -> int:
     #
     # Every pattern must match at least one document, and one that does not fails the
     # run and is named (chore-0032). The bound is per pattern, not per run.
+    #
+    # Any other argument is refused with exit 2 rather than ignored, so a mistyped flag
+    # in a CI step cannot pass a weaker check than it names (bug-0135). Parsed by hand:
+    # argparse would accept the abbreviation `--str`, and would read a glob that starts
+    # with `-` as an option. `!r` keeps a newline in an argument from splitting the line.
+    accepted = "accepted: --strict, or --links followed by its globs"
     if "--links" in args:
-        return check_links(args[args.index("--links") + 1:])
-    strict = "--strict" in args
+        if "--strict" in args:
+            print(f"could not run: '--strict' cannot be combined with '--links'; "
+                  f"{accepted}.")
+            return 2
+        if args[0] != "--links":
+            print(f"could not run: unknown argument {args[0]!r}; {accepted}.")
+            return 2
+        return check_links(args[1:])
+    for arg in args:
+        if arg != "--strict":
+            print(f"could not run: unknown argument {arg!r}; {accepted}.")
+            return 2
+    strict = bool(args)
     files = task_files()
 
     errors, warnings = [], []
