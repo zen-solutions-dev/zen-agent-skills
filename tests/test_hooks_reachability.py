@@ -19,6 +19,7 @@ The defect each group protects against:
   no detection - it grows an environment check and answers differently by host (S-016)
 """
 import ast
+import contextlib
 import importlib.util
 import io
 import json
@@ -378,6 +379,47 @@ def _is_inside(path, parent: Path) -> bool:
         return False
 
 
+def _project_scope_snapshot(repo: Path):
+    """Every path under repo's `.claude/`, sorted."""
+    claude_dir = repo / ".claude"
+    return sorted(str(p) for p in claude_dir.rglob("*")) if claude_dir.is_dir() else []
+
+
+@contextlib.contextmanager
+def _checkout_read_only(repo: Path, tmp_root=None):
+    """Refuse and record every write beneath repo; yields the list of recorded writes."""
+    repo = Path(repo).resolve()
+    tmp_root = Path(tmp_root if tmp_root is not None else tempfile.gettempdir()).resolve()
+    writes = []
+
+    def guarded(path, what):
+        if _is_inside(path, repo) and not _is_inside(path, tmp_root):
+            writes.append(f"{what} {path}")
+            raise PermissionError(f"checkout is read-only in this test: {path}")
+
+    real_mkdir, real_open, real_rmtree = os.mkdir, io.open, shutil.rmtree
+
+    def mkdir(path, *args, **kwargs):
+        guarded(path, "mkdir")
+        return real_mkdir(path, *args, **kwargs)
+
+    def open_(file, mode="r", *args, **kwargs):
+        if isinstance(file, (str, bytes, os.PathLike)) and any(
+                c in mode for c in "wax+"):
+            guarded(file, f"open({mode})")
+        return real_open(file, mode, *args, **kwargs)
+
+    def rmtree(path, *args, **kwargs):
+        guarded(path, "rmtree")
+        return real_rmtree(path, *args, **kwargs)
+
+    with unittest.mock.patch("os.mkdir", mkdir), \
+            unittest.mock.patch("io.open", open_), \
+            unittest.mock.patch("builtins.open", open_), \
+            unittest.mock.patch("shutil.rmtree", rmtree):
+        yield writes
+
+
 class CheckoutIsolationTests(unittest.TestCase):
     """bug-0136: no test in ThisRepositoryTests writes into the checkout.
 
@@ -394,36 +436,8 @@ class CheckoutIsolationTests(unittest.TestCase):
     """
 
     def _run_with_checkout_read_only(self, test_name):
-        repo = REPO_ROOT.resolve()
-        tmp_root = Path(tempfile.gettempdir()).resolve()
-        writes = []
-
-        def guarded(path, what):
-            if _is_inside(path, repo) and not _is_inside(path, tmp_root):
-                writes.append(f"{what} {path}")
-                raise PermissionError(f"checkout is read-only in this test: {path}")
-
-        real_mkdir, real_open, real_rmtree = os.mkdir, io.open, shutil.rmtree
-
-        def mkdir(path, *args, **kwargs):
-            guarded(path, "mkdir")
-            return real_mkdir(path, *args, **kwargs)
-
-        def open_(file, mode="r", *args, **kwargs):
-            if isinstance(file, (str, bytes, os.PathLike)) and any(
-                    c in mode for c in "wax+"):
-                guarded(file, f"open({mode})")
-            return real_open(file, mode, *args, **kwargs)
-
-        def rmtree(path, *args, **kwargs):
-            guarded(path, "rmtree")
-            return real_rmtree(path, *args, **kwargs)
-
         result = unittest.TestResult()
-        with unittest.mock.patch("os.mkdir", mkdir), \
-                unittest.mock.patch("io.open", open_), \
-                unittest.mock.patch("builtins.open", open_), \
-                unittest.mock.patch("shutil.rmtree", rmtree):
+        with _checkout_read_only(REPO_ROOT) as writes:
             ThisRepositoryTests(test_name).run(result)
         return writes, result
 
@@ -431,8 +445,7 @@ class CheckoutIsolationTests(unittest.TestCase):
         names = unittest.TestLoader().getTestCaseNames(ThisRepositoryTests)
         self.assertIn("test_a_real_project_scope_install_here_is_reachable", names,
                       "the premise of this test is that the install test exists")
-        claude_dir = REPO_ROOT / ".claude"
-        before = sorted(str(p) for p in claude_dir.rglob("*")) if claude_dir.is_dir() else []
+        before = _project_scope_snapshot(REPO_ROOT)
         for name in names:
             with self.subTest(test=name):
                 writes, result = self._run_with_checkout_read_only(name)
@@ -444,8 +457,146 @@ class CheckoutIsolationTests(unittest.TestCase):
                 self.assertTrue(result.wasSuccessful(),
                                 f"{name} did not pass with the checkout read-only: "
                                 f"{problems}")
-        after = sorted(str(p) for p in claude_dir.rglob("*")) if claude_dir.is_dir() else []
-        self.assertEqual(before, after, "the checkout's .claude/ changed across the run")
+        after = _project_scope_snapshot(REPO_ROOT)
+        self.assertEqual(before, after,
+                         "the checkout's project-scope discovery directory changed "
+                         "across the run")
+
+
+class CheckoutGuardTests(unittest.TestCase):
+    """The guard CheckoutIsolationTests uses, tried on a throwaway checkout.
+
+    A guard that cannot fail is unchecked. Each test here shows one way the guard could be
+    fooled, or blinded, and that it is not.
+    """
+
+    def setUp(self):
+        self._tmp = tempfile.TemporaryDirectory()
+        self.base = Path(self._tmp.name).resolve()
+        self.repo = self.base / "checkout"
+        self.repo.mkdir()
+        # A temporary root unrelated to the fake checkout, so the temp exemption is out of
+        # play except in the tests that are about it.
+        self.elsewhere = self.base / "elsewhere"
+        self.elsewhere.mkdir()
+
+    def tearDown(self):
+        self._tmp.cleanup()
+
+    def _outside(self, name):
+        path = self.elsewhere / name
+        path.write_text("x", encoding="utf-8")
+        return path
+
+    def test_churn_under_worktrees_does_not_change_the_snapshot(self):
+        # In a main checkout `.claude/worktrees/` holds sibling sessions' worktrees, which
+        # create and delete files at any moment, skill directories included. The snapshot
+        # must not see them, or the isolation test fails whenever a sibling is busy.
+        worktrees = self.repo / ".claude" / "worktrees"
+        (worktrees / "sibling-a").mkdir(parents=True)
+        (worktrees / "sibling-a" / "old.txt").write_text("x", encoding="utf-8")
+        (self.repo / ".claude" / "settings.json").write_text("{}", encoding="utf-8")
+        before = _project_scope_snapshot(self.repo)
+        (worktrees / "sibling-a" / "old.txt").unlink()
+        place_skill(worktrees / "sibling-b", Path(".claude") / "skills", name="doc-sync")
+        (self.repo / ".claude" / "settings.local.json").write_text("{}", encoding="utf-8")
+        self.assertEqual(before, _project_scope_snapshot(self.repo))
+
+    def test_a_skill_placed_at_project_scope_changes_the_snapshot(self):
+        # Guards the test above: a snapshot that saw nothing would pass it.
+        before = _project_scope_snapshot(self.repo)
+        place_skill(self.repo, Path(".claude") / "skills", name="doc-sync")
+        self.assertNotEqual(before, _project_scope_snapshot(self.repo))
+
+    def test_every_write_route_into_the_checkout_is_refused(self):
+        # Every file and directory a route needs is made before the guard is on, so a
+        # PermissionError can only come from the route itself.
+        def inside(name):
+            path = self.repo / name
+            path.write_text("x", encoding="utf-8")
+            return path
+
+        def inside_dir(name):
+            path = self.repo / name
+            path.mkdir()
+            return path
+
+        repo, out = self.repo, self.elsewhere
+        routes = {
+            "os.mkdir": lambda: os.mkdir(repo / "new-dir"),
+            "open(w)": lambda: open(repo / "new.txt", "w").close(),
+            "shutil.rmtree": (lambda p: shutil.rmtree(p), inside_dir("tree")),
+            "os.open(O_CREAT)": lambda: os.close(
+                os.open(repo / "created", os.O_CREAT | os.O_WRONLY)),
+            "os.open(O_RDWR)": (lambda p: os.close(os.open(p, os.O_RDWR)),
+                                inside("rdwr")),
+            "os.open(O_WRONLY|O_TRUNC)": (
+                lambda p: os.close(os.open(p, os.O_WRONLY | os.O_TRUNC)),
+                inside("trunc")),
+            "os.replace into": (lambda p: os.replace(p, repo / "replaced"),
+                                self._outside("r-src")),
+            "os.replace out of": (lambda p: os.replace(p, out / "r-dst"),
+                                  inside("r-out")),
+            "os.rename into": (lambda p: os.rename(p, repo / "renamed"),
+                               self._outside("n-src")),
+            "os.rename out of": (lambda p: os.rename(p, out / "n-dst"),
+                                 inside("n-out")),
+            # Looked up at call time, so the patched function is the one called.
+            "os.unlink": (lambda p: os.unlink(p), inside("unlinked")),
+            "os.remove": (lambda p: os.remove(p), inside("removed")),
+            "os.rmdir": (lambda p: os.rmdir(p), inside_dir("emptied")),
+        }
+        for what, route in routes.items():
+            act, arg = route if isinstance(route, tuple) else (lambda _: route(), None)
+            with self.subTest(route=what):
+                with _checkout_read_only(repo, tmp_root=out) as writes:
+                    with self.assertRaises(PermissionError):
+                        act(arg)
+                self.assertEqual(len(writes), 1, writes)
+
+    def test_reading_the_checkout_is_not_refused(self):
+        # The other direction: a guard that refused everything would pass the test above
+        # and fail every real test for the wrong reason.
+        source = self.repo / "read.txt"
+        source.write_text("x", encoding="utf-8")
+        with _checkout_read_only(self.repo, tmp_root=self.elsewhere) as writes:
+            with open(source, encoding="utf-8") as fh:
+                fh.read()
+            os.close(os.open(source, os.O_RDONLY))
+            os.mkdir(self.elsewhere / "fine")
+            os.replace(self._outside("a"), self.elsewhere / "b")
+        self.assertEqual(writes, [])
+
+    def test_a_temp_root_that_contains_the_checkout_exempts_nothing(self):
+        # With TMPDIR set to the checkout, or the checkout cloned under the system temp
+        # directory, exempting the temp root would switch the guard off entirely.
+        for label, tmp_root in (("parent", self.base), ("the checkout", self.repo)):
+            with self.subTest(tmp_root=label):
+                with _checkout_read_only(self.repo, tmp_root=tmp_root) as writes:
+                    with self.assertRaises(PermissionError):
+                        os.mkdir(self.repo / f"made-under-{label.replace(' ', '-')}")
+                self.assertEqual(len(writes), 1, writes)
+
+    def test_a_temp_root_inside_the_checkout_stays_exempt(self):
+        inner = self.repo / "tmp"
+        inner.mkdir()
+        with _checkout_read_only(self.repo, tmp_root=inner) as writes:
+            os.mkdir(inner / "scratch")
+        self.assertEqual(writes, [])
+
+    def test_an_empty_copy_of_the_sources_fails_the_install_test(self):
+        # Replacing the copy with an empty directory must fail the install test, or it no
+        # longer runs on this repository's real sources.
+        def empty_copytree(src, dst, *args, **kwargs):
+            Path(dst).mkdir(parents=True)
+            return dst
+
+        result = unittest.TestResult()
+        with unittest.mock.patch("shutil.copytree", empty_copytree):
+            ThisRepositoryTests(
+                "test_a_real_project_scope_install_here_is_reachable").run(result)
+        self.assertFalse(result.wasSuccessful(),
+                         "the install test passed on an empty copy of .agents/skills/")
 
 
 class SourceTests(unittest.TestCase):
