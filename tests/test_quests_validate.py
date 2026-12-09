@@ -1516,10 +1516,11 @@ class BothTrackerDirsTemplateTests(BothTrackerDirsTests):
 
 
 class OldNameTests(TasksRootTestCase):
-    """R2-10 (feat-0103): an old tracker name warns, and says when the alias goes.
+    """R2-10, v0.3.0 (`chore-0142`): an old tracker name is an error that names the fix.
 
-    Always a warning, never an error, even under --strict: the alias is a promise that an
-    adopter's repository keeps working until v0.3.0 removes the old names.
+    v0.2.0 warned (`feat-0103`); v0.3.0 removed the old names, so each is now an error in
+    the default run and under --strict alike, and the rest of the tree is still validated,
+    so the move is the only error left to fix.
     """
 
     def _config(self, tracker):
@@ -1528,13 +1529,29 @@ class OldNameTests(TasksRootTestCase):
         path.write_text("# Setup\n\n```zen-config\nconfig_version: 1\n"
                         f"tracker: {tracker}\n```\n", encoding="utf-8")
 
-    def test_tracker_tasks_warns_under_strict_without_failing(self):
+    def _lenient(self):
+        buf = io.StringIO()
+        with contextlib.redirect_stdout(buf):
+            code = self.module.main([])
+        return code, buf.getvalue()
+
+    def _move_to_the_old_directory(self):
+        old = self.root / ".tasks"
+        self.tasks.rmdir()
+        old.mkdir()
+        self.module.TASKS_DIR = old
+        return old
+
+    def test_tracker_tasks_is_an_error_naming_the_new_value(self):
         self._config("tasks")
-        code, out = self._run()
-        self.assertEqual(code, 0, out)
-        self.assertIn("`tracker: tasks` is the old name of `tracker: quests`", out)
-        self.assertIn("v0.2.0 warns; v0.3.0 removes the old names", out)
-        self.assertIn("0 error(s), 1 warning(s)", out)
+        for run in (self._run, self._lenient):
+            with self.subTest(run=run.__name__):
+                code, out = run()
+                self.assertEqual(code, 1, out)
+                self.assertIn("ERROR docs/agents/zen.md: `tracker: tasks` was renamed "
+                              "`quests` and removed in v0.3.0; change the value", out)
+                self.assertNotIn("is not one of", out)
+                self.assertIn("1 error(s), 0 warning(s)", out)
 
     def test_tracker_quests_is_silent(self):
         self._config("quests")
@@ -1542,15 +1559,47 @@ class OldNameTests(TasksRootTestCase):
         self.assertEqual(code, 0, out)
         self.assertIn("0 error(s), 0 warning(s)", out)
 
-    def test_a_validator_run_from_the_old_directory_warns(self):
+    def test_a_validator_run_from_the_old_directory_is_an_error(self):
+        self._move_to_the_old_directory()
+        for run in (self._run, self._lenient):
+            with self.subTest(run=run.__name__):
+                code, out = run()
+                self.assertEqual(code, 1, out)
+                self.assertIn("ERROR .tasks/: .tasks/ is the tracker's old name, removed in "
+                              "v0.3.0", out)
+                self.assertIn("git mv .tasks .quests", out)
+                self.assertIn("1 error(s), 0 warning(s)", out)
+
+    def test_the_rest_of_the_tree_is_still_validated_from_the_old_directory(self):
+        old = self._move_to_the_old_directory()
+        (old / "feat-0099-test.md").write_text(TASK.format(external=""), encoding="utf-8")
+        (old / "feat-0098-test.md").write_text(
+            TASK.format(external="").replace("id: feat-0099", "id: feat-0098")
+                .replace("status: open", "status: bogus"), encoding="utf-8")
+        code, out = self._run()
+        self.assertEqual(code, 1, out)
+        self.assertIn("git mv .tasks .quests", out)
+        self.assertIn("feat-0098-test.md", out)
+        self.assertIn("'bogus'", out)
+        self.assertIn("Checked 2 quest files: 2 error(s)", out)
+
+    @unittest.skipUnless(hasattr(os, "symlink"), "needs os.symlink")
+    def test_a_quests_link_to_the_old_directory_names_the_link(self):
+        # `git mv .tasks .quests` cannot succeed while `.quests` is a link to `.tasks`.
         old = self.root / ".tasks"
         self.tasks.rmdir()
         old.mkdir()
-        self.module.TASKS_DIR = old
+        try:
+            os.symlink(old, self.root / ".quests", target_is_directory=True)
+        except (OSError, NotImplementedError):
+            self.skipTest("this system cannot make a directory link")
+        # What the validator sees when run as `.quests/validate.py`: its own directory,
+        # resolved through the link.
+        self.module.TASKS_DIR = (self.root / ".quests").resolve()
         code, out = self._run()
-        self.assertEqual(code, 0, out)
-        self.assertIn("WARN  .tasks/: .tasks/ is the tracker's old name", out)
-        self.assertIn("git mv .tasks .quests", out)
+        self.assertEqual(code, 1, out)
+        self.assertIn(".quests is a link to .tasks/", out)
+        self.assertIn("remove the .quests link", out)
 
     def test_an_empty_setup_file_says_nothing_about_old_names(self):
         path = self.root / "docs" / "agents" / "zen.md"
@@ -1560,7 +1609,7 @@ class OldNameTests(TasksRootTestCase):
 
 
 class OldNameTemplateTests(OldNameTests):
-    """The same warnings in the copy `init-worktracking` ships."""
+    """The same errors in the copy `init-worktracking` ships."""
 
     module = tvt
 

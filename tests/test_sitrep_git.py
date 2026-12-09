@@ -194,27 +194,51 @@ class ChangedSinceTests(unittest.TestCase):
 
 
 class OldTrackerNameTests(unittest.TestCase):
-    """The tracker's name before the rename to quests (feat-0101), `.tasks/`, is still read."""
+    """`.tasks/`, the tracker's name before the rename to quests (feat-0101), is not read.
 
-    def test_a_tasks_directory_is_read_as_the_tracker(self):
+    v0.2.0 read it as an alias with a warning (`feat-0103`); v0.3.0 removed it (R2-10,
+    `chore-0142`). A board over a repository that still has it says how many files went
+    unread and names the move, and never shows a Green zero it did not count.
+    """
+
+    OPEN_QUESTION = "\n## Open question\n\nWhich one?\n"
+
+    def _figure(self, board, name):
+        return next(f for f in board["figures"] if f["name"] == name)
+
+    def test_only_the_old_directory_is_not_read_and_its_figures_are_not_known(self):
         repo = ThrowawayRepo(self)
-        repo.write(".tasks/feat-0001-open.md", task_text("feat-0001"))
-        repo.write(".tasks/done/feat-0002-shut.md", task_text("feat-0002"))
+        repo.write(".tasks/feat-0001-asks.md", task_text("feat-0001", self.OPEN_QUESTION))
+        repo.write(".tasks/feat-0002-waits.md",
+                   task_text("feat-0002").replace("depends_on: []", "depends_on: [feat-0001]"))
+        repo.write(".tasks/done/feat-0003-shut.md", task_text("feat-0003"))
+        repo.commit()
+        board = sitrep.build_board(repo.dir)
+        self.assertEqual((board["waiting"], board["blocked"], board["planned"]), ([], [], []))
+        for name in ("waiting on you", "blocked"):
+            with self.subTest(figure=name):
+                figure = self._figure(board, name)
+                self.assertIsNone(figure["value"], figure)
+                self.assertEqual(figure["tier"], "white", figure)
+        moved = [n for n in board["notices"] if "git mv .tasks .quests" in n]
+        self.assertEqual(len(moved), 1, board["notices"])
+        self.assertIn("3 files", moved[0])
+        self.assertIn("v0.3.0", moved[0])
+        self.assertNotIn("no task tracking", board["notices"])
+
+    def test_both_directories_read_only_the_new_one_and_count_what_went_unread(self):
+        repo = ThrowawayRepo(self)
+        repo.write(".tasks/feat-0001-left.md", task_text("feat-0001", self.OPEN_QUESTION))
+        repo.write(".quests/feat-0002-moved.md", task_text("feat-0002", self.OPEN_QUESTION))
         repo.commit()
         tasks, notices = sitrep.load_tasks(repo.dir)
-        self.assertEqual(notices, [sitrep.NOTICE_OLD_TRACKER])
-        self.assertEqual({(t["id"], t["closed"]) for t in tasks},
-                         {("feat-0001", False), ("feat-0002", True)})
-
-    def test_both_tracker_names_at_once_raise_a_notice(self):
-        repo = ThrowawayRepo(self)
-        repo.write(".tasks/feat-0001-left.md", task_text("feat-0001"))
-        repo.write(".quests/feat-0002-moved.md", task_text("feat-0002"))
-        repo.commit()
-        tasks, notices = sitrep.load_tasks(repo.dir)
-        self.assertEqual(notices, [sitrep.NOTICE_BOTH_TRACKERS, sitrep.NOTICE_OLD_TRACKER])
+        self.assertEqual({t["id"] for t in tasks}, {"feat-0002"})
+        self.assertEqual(len(notices), 1, notices)
+        self.assertIn("1 file", notices[0])
         self.assertIn("git mv", notices[0])
-        self.assertEqual({t["id"] for t in tasks}, {"feat-0001", "feat-0002"})
+        board = sitrep.build_board(repo.dir)
+        figure = self._figure(board, "waiting on you")
+        self.assertEqual((figure["value"], figure["tier"]), (1, "green"))
 
     def test_one_tracker_name_raises_no_notice(self):
         repo = ThrowawayRepo(self)
@@ -222,14 +246,48 @@ class OldTrackerNameTests(unittest.TestCase):
         repo.commit()
         self.assertEqual(sitrep.load_tasks(repo.dir)[1], [])
 
-    def test_s042_the_old_name_alone_says_when_the_alias_goes(self):
-        # R2-10 (feat-0103): the alias still reads, and the board says it expires.
+    def test_an_old_directory_link_to_the_new_one_raises_no_notice(self):
         repo = ThrowawayRepo(self)
-        repo.write(".tasks/feat-0001-a.md", task_text("feat-0001"))
+        repo.write(".quests/feat-0001-a.md", task_text("feat-0001"))
+        try:
+            os.symlink(".quests", repo.dir / ".tasks", target_is_directory=True)
+        except (OSError, NotImplementedError):
+            self.skipTest("this system cannot make a directory link")
         repo.commit()
-        notices = sitrep.load_tasks(repo.dir)[1]
-        self.assertEqual(notices, [sitrep.NOTICE_OLD_TRACKER])
-        self.assertIn("v0.2.0 warns; v0.3.0 removes the old names", notices[0])
+        tasks, notices = sitrep.load_tasks(repo.dir)
+        self.assertEqual(notices, [])
+        self.assertEqual({t["id"] for t in tasks}, {"feat-0001"})
+
+    def test_a_file_planted_under_the_old_done_directory_closes_nothing(self):
+        repo = ThrowawayRepo(self)
+        repo.write(".quests/feat-0001-open.md", task_text("feat-0001"))
+        base = repo.commit("base")
+        repo.write(".tasks/done/feat-0009-planted.md", task_text("feat-0009"))
+        repo.commit("plant one")
+        board = sitrep.build_board(repo.dir, since=base)
+        self.assertEqual(board["changed"]["closed"], [])
+
+    def test_an_edit_under_the_old_directory_updates_nothing(self):
+        repo = ThrowawayRepo(self)
+        repo.write(".quests/feat-0001-open.md", task_text("feat-0001"))
+        repo.write(".tasks/feat-0002-left.md", task_text("feat-0002"))
+        base = repo.commit("base")
+        repo.write(".tasks/feat-0002-left.md", task_text("feat-0002", "\nMore.\n"))
+        repo.commit("edit the old one")
+        board = sitrep.build_board(repo.dir, since=base)
+        self.assertEqual(board["changed"]["updated"], [])
+
+    def test_the_move_commit_alone_closes_nothing(self):
+        """A window holding only the `git mv .tasks .quests` commit closes and updates nothing."""
+        repo = ThrowawayRepo(self)
+        repo.write(".tasks/feat-0001-open.md", task_text("feat-0001"))
+        repo.write(".tasks/done/feat-0002-shut.md", task_text("feat-0002"))
+        base = repo.commit("base")
+        run_git(repo.dir, "mv", ".tasks", ".quests")
+        repo.commit("rename the tracker")
+        board = sitrep.build_board(repo.dir, since=base)
+        self.assertEqual(board["changed"]["closed"], [])
+        self.assertEqual(board["changed"]["updated"], [])
 
     def test_moving_the_tracker_to_its_new_name_closes_nothing(self):
         """A done file that only moved from `.tasks/done/` to `.quests/done/` was closed before."""

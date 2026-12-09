@@ -303,6 +303,35 @@ class OffByDefault(unittest.TestCase):
         self.assertIn("Publishing is off", out)
         self.assertIn("mirrors the local tracker", out)
 
+    def test_the_old_tracker_value_with_publish_github_is_off(self):
+        # R2-10, v0.3.0 (`chore-0142`): `tracker: tasks` is no longer a local tracker.
+        repo = Repo(extra=ON)
+        self.addCleanup(repo.close)
+        repo.write("docs/agents/zen.md", CONFIG.format(extra=ON).replace(
+            "tracker: quests", "tracker: tasks"))
+        repo.write(".quests/feat-0001-a.md", quest("feat-0001"))
+        gh = FakeGitHub()
+        for args in ([], ["--apply"]):
+            code, out = repo.run(*args, runner=gh)
+            self.assertIn("Publishing is off", out)
+            self.assertIn("mirrors the local tracker", out)
+            self.assertEqual(code, 1 if args else 0)
+        self.assertEqual(gh.calls, [])
+
+    def test_a_repository_with_only_the_old_tracker_directory_publishes_nothing(self):
+        # R2-10, v0.3.0 (`chore-0142`): `.tasks/` is not read; the reason names the move.
+        repo = Repo(extra=ON)
+        self.addCleanup(repo.close)
+        (repo.root / ".quests").rename(repo.root / ".tasks")
+        repo.write(".tasks/feat-0001-a.md", quest("feat-0001"))
+        gh = FakeGitHub()
+        for args in ([], ["--apply"]):
+            code, out = repo.run(*args, runner=gh)
+            self.assertIn("Publishing is off", out)
+            self.assertIn("git mv .tasks .quests", out)
+            self.assertEqual(code, 1 if args else 0)
+        self.assertEqual(gh.calls, [])
+
     def test_validator_without_publishing_is_off(self):
         repo = Repo()
         self.addCleanup(repo.close)
@@ -864,6 +893,10 @@ class ValidatorKeys(unittest.TestCase):
                         encoding="utf-8")
                     found = module.zen_config_findings(root)
                 self.assertTrue(any("mirrors the local tracker" in f for f in found), found)
+                # v0.3.0 removed `tasks` (R2-10, `chore-0142`): the fix names quests alone.
+                self.assertTrue(any(f.endswith("publish only with tracker quests")
+                                    for f in found), found)
+                self.assertFalse(any("(or tasks)" in f for f in found), found)
 
     def test_private_field_is_checked(self):
         """S-057: a quest's private field is true or false."""

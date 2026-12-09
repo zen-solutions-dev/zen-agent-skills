@@ -3004,7 +3004,16 @@ class NamedSkillsTests(_FixtureKit):
 
 
 class RenamedSkillTests(_FixtureKit):
-    """feat-0101: `new-task` became `new-quest`, and the old name stays an alias."""
+    """feat-0101 renamed `new-task` to `new-quest`; R2-10 removed the old name in v0.3.0.
+
+    `--skills new-task` is a tombstone now: it refuses the run and names the fix
+    (`chore-0142`). The rename table stays, because two readers still use it: the retire
+    loop, which removes a recorded `new-task` placement when the same run places
+    `new-quest` and the placement is unedited, and `--check`'s hint.
+    """
+
+    TOMBSTONE = ("'new-task' was renamed 'new-quest' and removed in v0.3.0; "
+                 "use --skills new-quest")
 
     def setUp(self):
         super().setUp()
@@ -3015,12 +3024,18 @@ class RenamedSkillTests(_FixtureKit):
         self._renamed.start()
         self.addCleanup(self._renamed.stop)
 
-    def _place_under_the_old_name(self, mode):
-        # What an install before the rename left: a recorded target named `new-task`
-        # whose source directory no longer exists.
+    def _place_under_the_old_name(self, mode, recorded="match"):
+        """What an install before the rename left: a recorded `new-task` target.
+
+        Its source directory no longer exists. `recorded` says what the record holds for
+        it: `match`, the digest of the placed bytes, read here with hashlib rather than
+        through install.py; `stale`, a digest nothing on disk has (the copy was edited
+        since); `none`, no digests at all, as a v0.1.x record wrote.
+        """
         old_src = self.root / "gone" / "new-task"
         old_src.mkdir(parents=True)
         (old_src / "SKILL.md").write_text("---\nname: new-task\n---\n", encoding="utf-8")
+        placed = hashlib.sha256((old_src / "SKILL.md").read_bytes()).hexdigest()
         target = self.home / inst.TOOL_SUBPATHS["claude"] / "new-task"
         target.parent.mkdir(parents=True)
         if mode == "symlink":
@@ -3028,32 +3043,42 @@ class RenamedSkillTests(_FixtureKit):
         else:
             shutil.copytree(old_src, target)
         shutil.rmtree(old_src)
-        inst.MANIFEST.write_text(json.dumps({"entries": [
-            {"tool": "claude", "name": "new-task", "target": str(target),
-             "mode": mode, "source": str(old_src),
-             "digests": {"SKILL.md": "0" * 64}}]}), encoding="utf-8")
+        entry = {"tool": "claude", "name": "new-task", "target": str(target),
+                 "mode": mode, "source": str(old_src)}
+        if recorded == "match":
+            entry["digests"] = {"SKILL.md": placed}
+        elif recorded == "stale":
+            entry["digests"] = {"SKILL.md": "0" * 64}
+        inst.MANIFEST.write_text(json.dumps({"entries": [entry]}), encoding="utf-8")
         return target
 
-    def test_the_old_name_places_the_new_skill(self):
-        code, out = self._main("--skills", "new-task", "--tools", "claude")
-        self.assertEqual(code, 0, out)
-        self.assertEqual(self._placed(), {"new-quest"})
-        self.assertIn("'new-task' was renamed 'new-quest'", out)
+    def _recorded_targets(self):
+        recorded = json.loads(inst.MANIFEST.read_text(encoding="utf-8"))
+        return {e["target"] for e in recorded["entries"]}
 
-    def test_the_old_name_warns_that_the_alias_expires(self):
-        # R2-10 (feat-0103): a warning that names the expiry and the new spelling.
+    def test_the_old_name_is_refused_with_the_fix_and_the_version(self):
         code, out = self._main("--skills", "new-task", "--tools", "claude")
-        self.assertEqual(code, 0, out)
-        self.assertIn("warning: 'new-task' was renamed 'new-quest'", out)
-        self.assertIn("v0.2.0 warns; v0.3.0 removes the old names", out)
-        self.assertIn("Use --skills new-quest.", out)
+        self.assertEqual(code, 2, out)
+        self.assertIn(self.TOMBSTONE, out)
+        self.assertNotIn("no skill is named", out)
+        self.assertEqual(self._placed(), set())
 
-    def test_the_new_name_carries_no_alias_warning(self):
+    def test_the_old_name_anywhere_in_the_list_refuses_the_whole_run(self):
+        for names in ("alpha,new-task", "new-task,new-quest", "new-quest,alpha,new-task"):
+            with self.subTest(names=names):
+                code, out = self._main("--skills", names, "--tools", "claude")
+                self.assertEqual(code, 2, out)
+                self.assertIn(self.TOMBSTONE, out)
+                self.assertEqual(self._placed(), set())
+                self.assertFalse(inst.MANIFEST.exists(), out)
+
+    def test_the_new_name_carries_no_tombstone(self):
         code, out = self._main("--skills", "new-quest", "--tools", "claude")
         self.assertEqual(code, 0, out)
-        self.assertNotIn("v0.3.0 removes the old names", out)
+        self.assertNotIn("removed in v0.3.0", out)
+        self.assertEqual(self._placed(), {"new-quest"})
 
-    def test_a_recorded_placement_under_the_old_name_is_retired(self):
+    def test_a_recorded_unedited_placement_under_the_old_name_is_retired(self):
         modes = ["copy"] + (["symlink"] if SYMLINKS_WORK else [])
         for mode in modes:
             with self.subTest(mode=mode):
@@ -3065,8 +3090,56 @@ class RenamedSkillTests(_FixtureKit):
                 self.assertFalse(target.is_symlink() or target.exists(), out)
                 self.assertIn("retired", out)
                 self.assertEqual(self._placed(), {"alpha", "new-quest"})
-                recorded = json.loads(inst.MANIFEST.read_text(encoding="utf-8"))
-                self.assertNotIn(str(target), {e["target"] for e in recorded["entries"]})
+                self.assertNotIn(str(target), self._recorded_targets())
+
+    def test_a_recorded_copy_with_no_digests_is_retired(self):
+        # A v0.1.x record holds no digests, so whether it was edited cannot be told.
+        target = self._place_under_the_old_name("copy", recorded="none")
+        code, out = self._install()
+        self.assertEqual(code, 0, out)
+        self.assertFalse(target.exists(), out)
+        self.assertIn("retired", out)
+        self.assertNotIn(str(target), self._recorded_targets())
+
+    def test_an_edited_copy_under_the_old_name_is_kept(self):
+        # The maintainer's choice (2026-12-09): an edited copy is the person's work.
+        target = self._place_under_the_old_name("copy")
+        (target / "SKILL.md").write_text("edited by the person\n", encoding="utf-8")
+        code, out = self._main("--skills", "new-quest", "--tools", "claude", "--mode", "copy")
+        self.assertEqual(code, 0, out)
+        self.assertTrue((target / "SKILL.md").is_file(), out)
+        self.assertEqual((target / "SKILL.md").read_text(encoding="utf-8"),
+                         "edited by the person\n")
+        self.assertRegex(out, r"kept\s+claude\s+new-task\s+\(edited since placed")
+        self.assertNotIn("retired", out)
+        self.assertIn(str(target), self._recorded_targets())
+        self.assertIn("new-quest", self._placed())
+
+    def test_a_copy_whose_record_no_longer_matches_is_kept(self):
+        target = self._place_under_the_old_name("copy", recorded="stale")
+        code, out = self._install()
+        self.assertEqual(code, 0, out)
+        self.assertTrue((target / "SKILL.md").is_file(), out)
+        self.assertIn("edited since placed", out)
+        self.assertNotIn("retired", out)
+
+    @unittest.skipUnless(SYMLINKS_WORK, "needs symlinks")
+    def test_a_link_to_somewhere_other_than_the_recorded_source_is_kept(self):
+        target = self._place_under_the_old_name("symlink")
+        mine = self.root / "mine" / "new-task"
+        mine.mkdir(parents=True)
+        (mine / "SKILL.md").write_text("my own\n", encoding="utf-8")
+        try:
+            target.unlink()
+        except OSError:
+            os.rmdir(target)  # a directory link on Windows
+        os.symlink(mine, target, target_is_directory=True)
+        code, out = self._install(mode="symlink")
+        self.assertEqual(code, 0, out)
+        self.assertTrue(target.is_symlink(), out)
+        self.assertEqual((mine / "SKILL.md").read_text(encoding="utf-8"), "my own\n")
+        self.assertIn("edited since placed", out)
+        self.assertNotIn("retired", out)
 
     def test_check_names_the_rename_for_a_placement_under_the_old_name(self):
         self._place_under_the_old_name("copy")
@@ -3085,8 +3158,7 @@ class RenamedSkillTests(_FixtureKit):
         self.assertIn("kept", out)
         self.assertIn("does not place", out)
         self.assertNotIn("retired", out)
-        recorded = json.loads(inst.MANIFEST.read_text(encoding="utf-8"))
-        self.assertIn(str(target), {e["target"] for e in recorded["entries"]})
+        self.assertIn(str(target), self._recorded_targets())
 
     def test_a_run_that_places_the_successor_retires_the_old_placement(self):
         target = self._place_under_the_old_name("copy")
@@ -3163,7 +3235,8 @@ class RealRenameTableTests(unittest.TestCase):
                 self.assertTrue((inst.SKILLS_DIR / new / "SKILL.md").is_file())
                 self.assertFalse((inst.SKILLS_DIR / old).exists())
 
-    def test_skills_new_task_dry_run_places_new_quest_from_the_real_kit(self):
+    def test_skills_new_task_is_refused_against_the_real_kit(self):
+        # R2-10, v0.3.0 (`chore-0142`): the old name is a tombstone that names the fix.
         home = Path(tempfile.mkdtemp())
         self.addCleanup(shutil.rmtree, home, ignore_errors=True)
         buf = io.StringIO()
@@ -3171,10 +3244,38 @@ class RealRenameTableTests(unittest.TestCase):
             code = inst.main(["--skills", "new-task", "--tools", "claude", "--dry-run",
                               "--home", str(home)])
         out = buf.getvalue()
-        self.assertEqual(code, 0, out)
-        self.assertIn("'new-task' was renamed 'new-quest'", out)
-        self.assertRegex(out, r"new-quest\s+->")
+        self.assertEqual(code, 2, out)
+        self.assertIn("'new-task' was renamed 'new-quest' and removed in v0.3.0; "
+                      "use --skills new-quest", out)
         self.assertNotIn("no skill is named", out)
+        self.assertNotRegex(out, r"new-quest\s+->")
+
+
+class RealRenameTableRetireTests(_FixtureKit):
+    """`chore-0142`: the unpatched table still drives the retire loop.
+
+    The tombstone leaves `--skills` no use for the table, so emptying it would pass every
+    test of the refusal and silently switch retiring off. This reads the shipped table.
+    """
+
+    def test_a_recorded_unedited_new_task_is_retired_by_the_real_table(self):
+        _meta_skill(self.skills, "new-quest", "writes quest files when asked")
+        old_src = self.root / "gone" / "new-task"
+        old_src.mkdir(parents=True)
+        (old_src / "SKILL.md").write_text("---\nname: new-task\n---\n", encoding="utf-8")
+        target = self.home / inst.TOOL_SUBPATHS["claude"] / "new-task"
+        target.parent.mkdir(parents=True)
+        shutil.copytree(old_src, target)
+        placed = hashlib.sha256((target / "SKILL.md").read_bytes()).hexdigest()
+        shutil.rmtree(old_src)
+        inst.MANIFEST.write_text(json.dumps({"entries": [
+            {"tool": "claude", "name": "new-task", "target": str(target), "mode": "copy",
+             "source": str(old_src), "digests": {"SKILL.md": placed}}]}), encoding="utf-8")
+        code, out = self._main("--skills", "new-quest", "--tools", "claude", "--mode", "copy")
+        self.assertEqual(code, 0, out)
+        self.assertFalse(target.exists(), out)
+        self.assertRegex(out, r"retired\s+claude\s+new-task")
+
 
 class InvocationRenderingTests(_FixtureKit):
     """feat-0079: a user-invoked skill reaches Claude Code with the rendered key.

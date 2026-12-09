@@ -84,23 +84,30 @@ class GateTestCase(unittest.TestCase):
 
 
 class TrackerRootMarkerTests(unittest.TestCase):
-    """feat-0101: the walk up to the repository root stops at `.tasks`, the tracker's old name.
+    """The walk up to the repository root stops at `.quests`, and no longer at `.tasks`.
 
-    Built with no `.git` and no `AGENTS.md`, so the tracker directory is the only marker, and
-    a spare level above the root, so a missed marker walks past it instead of stopping there.
+    `.tasks` was the tracker's name before the rename to quests (feat-0101); v0.3.0 removed
+    it (R2-10, `chore-0142`). Built with no `.git` and no `AGENTS.md`, so the tracker
+    directory is the only marker, and a spare level above the root, so a missed marker walks
+    past it instead of stopping there.
     """
 
-    def test_the_old_and_new_tracker_names_both_mark_the_root(self):
-        for name in (".tasks", ".quests"):
-            with self.subTest(tracker=name):
-                outer = Path(tempfile.mkdtemp())
-                self.addCleanup(shutil.rmtree, outer, ignore_errors=True)
-                root = outer / "repo"
-                (root / name).mkdir(parents=True)
-                quest = root / name / "feat-0001-x.md"
-                quest.write_text("x\n", encoding="utf-8")
-                found = gate._repo_root(str(quest), None)
-                self.assertEqual(Path(found).resolve(), root.resolve())
+    def _root_found_from(self, name):
+        outer = Path(tempfile.mkdtemp())
+        self.addCleanup(shutil.rmtree, outer, ignore_errors=True)
+        root = outer / "repo"
+        (root / name).mkdir(parents=True)
+        quest = root / name / "feat-0001-x.md"
+        quest.write_text("x\n", encoding="utf-8")
+        return Path(gate._repo_root(str(quest), None)).resolve(), root.resolve()
+
+    def test_the_tracker_name_marks_the_root(self):
+        found, root = self._root_found_from(".quests")
+        self.assertEqual(found, root)
+
+    def test_the_old_tracker_name_no_longer_marks_the_root(self):
+        found, root = self._root_found_from(".tasks")
+        self.assertNotEqual(found, root)
 
 class ApprovedIsNotTerminalTests(GateTestCase):
     """The deliberate divergence from upstream, pinned so a future sync cannot revert it.
