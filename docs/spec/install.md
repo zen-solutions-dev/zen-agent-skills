@@ -82,6 +82,15 @@ alias expires and the new spelling.
 expiry is named by version, "v0.2.0 warns; v0.3.0 removes the old names", in place of "the kit's
 second tagged release", in `S-030` and the warning. **For re-approval with the amendment above.**
 
+**Amended 2026-12-08 (`bug-0133`), under the round 8 plan the maintainer approved that day.
+Pending the author's re-approval.** The Proposed Surface gains a `--record <path>` flag, naming the
+install record to read and write in place of `scripts/.install-manifest.json`; without it the
+default record is used exactly as before. The `Record` row now says every write of the record, with
+or without the flag, is atomic: a temporary file in the record's own directory replaced over it in
+one step, so an interrupted write leaves the previous record whole rather than a torn file that
+`S-005` would read as no record. The acceptance command gives each run's install gates a record of
+their own this way, so they never touch the checkout's. No scenario changes.
+
 **Amended 2026-07-28 (`bug-0003`) and re-approved by the author on 2026-07-28.** S-007 was scoped to
 the home it was given and S-012 was added. The original wording, "remove the recorded targets and empty the record",
 was satisfied by an implementation that removed every recorded target from every home ever installed
@@ -526,13 +535,14 @@ Added 2026-11-25 by `feat-0101`.
 
 | Element | Detail |
 |---|---|
-| Invocation | `python scripts/install.py [--tools <list>] [--profile <name> \| --skills <list>] [--include-drafts] [--mode <symlink\|copy>] [--home <dir>] [--dry-run] [--with-hooks] [--replace-adopted] [--uninstall \| --check]` |
+| Invocation | `python scripts/install.py [--tools <list>] [--profile <name> \| --skills <list>] [--include-drafts] [--mode <symlink\|copy>] [--home <dir>] [--record <path>] [--dry-run] [--with-hooks] [--replace-adopted] [--uninstall \| --check]` |
 | `--tools` | Comma-separated subset of the supported tools; defaults to all of them |
 | `--profile` | Which skills to place: `core` (the separable front door), `spine` (the delivery loop), or `all`. Defaults to `spine`, which is smaller than `all`. Each is expanded to its closure over sibling references before anything is placed |
 | `--skills` | Comma-separated skill names placed with their closure over sibling references, per S-022. Replaces `--profile` |
 | `--include-drafts` | Also place draft skills, per S-021 |
 | `--mode` | `symlink` or `copy`; defaults to copy on Windows and symlink elsewhere. A user-invoked skill is copied for Claude Code in either mode, per S-023 |
 | `--home` | Base directory to install beneath; defaults to the user's home |
+| `--record` | The install record to read and write; defaults to `scripts/.install-manifest.json` in the checkout. Amended 2026-12-08 (`bug-0133`), pending the author's re-approval |
 | `--dry-run` | Preview: report what would be placed, write nothing |
 | `--replace-adopted` | Overwrite the installed rules module with the kit's copy, discarding the adopter's edits to it. Its own flag and not a `--mode` value, per S-018. Without it, an edited file is preserved and reported |
 | `--uninstall` | Remove the recorded targets beneath `--home` and drop those entries from the record, leaving entries for other homes |
@@ -544,7 +554,7 @@ Added 2026-11-25 by `feat-0101`.
 | Draft marker | Carried by the skill itself, in the `metadata` frontmatter property the skill schema permits: `metadata.status: draft`. No marker, or any other value, means shipped |
 | Invocation marker | Carried by the skill: `metadata.invocation: user`. Rendered as `disable-model-invocation: true` into the Claude Code copy only, per S-023 |
 | Merged rules module | A rules directory the tool did not place is recorded with mode `merged` and only the files the tool placed, per S-019 |
-| Record | A manifest of the targets this tool created, enabling re-run recognition in copy mode. Each entry names its target, tool, name, placement mode, and source, and carries a per-file digest map: the SHA-256 of every file placed, keyed by its path relative to the target (for a rendered copy, the rendered bytes, per S-023). The map is the baseline `--check` compares against and the line S-016 draws between an untouched and an edited adopted file. An entry without one has no baseline (S-026). A record that parses but is the wrong shape stops every command (S-029); one that does not parse is read as no record (S-005) |
+| Record | A manifest of the targets this tool created, enabling re-run recognition in copy mode. Each entry names its target, tool, name, placement mode, and source, and carries a per-file digest map: the SHA-256 of every file placed, keyed by its path relative to the target (for a rendered copy, the rendered bytes, per S-023). The map is the baseline `--check` compares against and the line S-016 draws between an untouched and an edited adopted file. An entry without one has no baseline (S-026). A record that parses but is the wrong shape stops every command (S-029); one that does not parse is read as no record (S-005). Every write is atomic: a temporary file in the record's directory, then one replace over the record (amended 2026-12-08, `bug-0133`, pending the author's re-approval) |
 | Exit code | non-zero on an unrecognised tool or profile, a profile colliding with a draft marker, or any unmanaged-target conflict, zero otherwise. For every command, 2 when the record parses but is the wrong shape, before anything is placed, removed, or checked (S-029). For `--check`: 0 when every entry beneath the home is `ok`, `linked`, or `revised`; 1 when one is `diverged`; 2 when one is `unknown` or `error`, when nothing is recorded beneath the home, or when it is combined with `--uninstall`, 2 outranking 1 (S-024 to S-027) |
 | Output | one line per target with its outcome, then a summary carrying the placed count and the description-character total per profile; conflicts, any closure expansion, any skills held back as drafts, and any adopted file preserved rather than replaced additionally summarised, the last named per file. With `--with-hooks`, one activation note per tool that received the module (S-028). For `--check`, one line per recorded target beneath the home carrying its status and what differs, then a count per status and a remedy line for each of `diverged`, `revised`, and `unknown` that is present |
 

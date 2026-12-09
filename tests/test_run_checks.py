@@ -31,6 +31,12 @@ _spec = importlib.util.spec_from_file_location(
 rc = importlib.util.module_from_spec(_spec)
 _spec.loader.exec_module(rc)
 
+# A run directory for tests that read the gate set's shape (bug-0133). `gates()` only
+# names it; nothing here creates it, which is the property `main()` keeps for itself.
+PINNED_RUN = REPO_ROOT / ".tmp" / "zen-runs" / "run-pinned"
+PINNED_INSTALL = ["--home", str(PINNED_RUN / "home"),
+                  "--record", str(PINNED_RUN / "record.json")]
+
 
 class _Done:
     def __init__(self, returncode, stdout="", stderr=""):
@@ -105,15 +111,15 @@ class GateSetTests(unittest.TestCase):
          [["scripts/build-adapters.py", "--marketplace", "--check"]],
          None),
         ("install dry run",
-         [["scripts/install.py", "--dry-run", "--home", "./.tmp/zen-home"]],
+         [["scripts/install.py", "--dry-run", *PINNED_INSTALL]],
          None),
         # `--with-hooks` added by chore-0067. The cleanup deliberately does not carry it:
         # `install.py`'s uninstall branch returns before it ever reads the flag, and the
         # reversal is driven by the recorded manifest entry instead.
         ("install cycle",
-         [["scripts/install.py", "--with-hooks", "--home", "./.tmp/zen-home"],
-          ["scripts/install.py", "--with-hooks", "--home", "./.tmp/zen-home"]],
-         ["scripts/install.py", "--uninstall", "--home", "./.tmp/zen-home"]),
+         [["scripts/install.py", "--with-hooks", *PINNED_INSTALL],
+          ["scripts/install.py", "--with-hooks", *PINNED_INSTALL]],
+         ["scripts/install.py", "--uninstall", *PINNED_INSTALL]),
         ("doc links",
          [[".quests/validate.py", "--links", "*.md", ".github/**/*.md", "docs/**/*.md"]],
          None),
@@ -163,7 +169,7 @@ class GateSetTests(unittest.TestCase):
         # false of the thing it pins. That is the same count-shaped staleness the
         # cloud-executable `Gate set` element was amended to remove on the same date, and
         # a test name is read far more often than the list beneath it.
-        actual = [self._shape(g) for g in rc.gates()]
+        actual = [self._shape(g) for g in rc.gates(PINNED_RUN)]
         self.assertEqual(self.EXPECTED, actual,
                          "the gate set changed; if that was deliberate, update this list "
                          "and checks.yml's expectations together")
@@ -172,7 +178,7 @@ class GateSetTests(unittest.TestCase):
         # The pin above records `roadmap bookkeeping` as carrying no commands, which is
         # also exactly what a gate whose `check` was deleted would look like. This is the
         # half of its shape the pin cannot express.
-        roadmap = next(g for g in rc.gates() if g.name == "roadmap bookkeeping")
+        roadmap = next(g for g in rc.gates(PINNED_RUN) if g.name == "roadmap bookkeeping")
         self.assertEqual([], roadmap.commands)
         self.assertTrue(callable(roadmap.check),
                         "an empty command list with no check is a gate that never runs")
@@ -180,7 +186,7 @@ class GateSetTests(unittest.TestCase):
     def test_no_gate_carries_both_commands_and_a_check(self):
         # Two gate kinds, and `run_gate` dispatches on the check first, so a gate carrying
         # both would silently never run its commands.
-        for gate_ in rc.gates():
+        for gate_ in rc.gates(PINNED_RUN):
             with self.subTest(gate=gate_.name):
                 self.assertFalse(gate_.commands and gate_.check is not None,
                                  "a gate carries commands or a check, never both")
@@ -190,7 +196,7 @@ class GateSetTests(unittest.TestCase):
         # table and reads like a copy-paste mistake to anyone tidying up. Re-running the
         # install is what proves a second run recognises its own targets rather than
         # reporting a conflict against its own work (install.md S-003).
-        cycle = next(g for g in rc.gates() if g.name == "install cycle")
+        cycle = next(g for g in rc.gates(PINNED_RUN) if g.name == "install cycle")
         self.assertEqual(2, len(cycle.commands),
                          "the second install run is the idempotence proof, not a typo")
         self.assertEqual(cycle.commands[0], cycle.commands[1])
@@ -198,13 +204,24 @@ class GateSetTests(unittest.TestCase):
     def test_only_the_install_cycle_cleans_up_after_itself(self):
         # The cleanup is what makes S-004 hold when a gate fails midway. If another gate
         # grows one, that is a design change worth noticing rather than absorbing.
-        with_cleanup = [g.name for g in rc.gates() if g.cleanup is not None]
+        with_cleanup = [g.name for g in rc.gates(PINNED_RUN) if g.cleanup is not None]
         self.assertEqual(["install cycle"], with_cleanup)
 
     def test_the_install_cycle_reverses_what_it_placed(self):
-        cycle = next(g for g in rc.gates() if g.name == "install cycle")
+        cycle = next(g for g in rc.gates(PINNED_RUN) if g.name == "install cycle")
         self.assertIn("--uninstall", cycle.cleanup)
-        self.assertIn(rc.THROWAWAY_HOME, cycle.cleanup)
+        self.assertEqual(PINNED_INSTALL, cycle.cleanup[-4:],
+                         "the uninstall must name the same home and record as the installs")
+
+    def test_without_a_run_directory_the_install_gates_cannot_run(self):
+        # bug-0133: `gates()` makes nothing, so with no directory from `main()` the
+        # install gates are refused rather than pointed at a shared default.
+        for gate_ in rc.gates():
+            if gate_.name in ("install dry run", "install cycle"):
+                with self.subTest(gate=gate_.name):
+                    status, output, _ = rc.run_gate(gate_, runner=lambda *a, **k: 1 / 0)
+                    self.assertEqual("unrunnable", status)
+                    self.assertIn("could not run: no per-run directory", output)
 
     def test_the_install_cycle_exercises_the_hook_placement_path(self):
         # Called out separately from the pin above for the same reason the duplicate run
@@ -216,7 +233,7 @@ class GateSetTests(unittest.TestCase):
         # The component tests in tests/test_install.py cover placement in-process and in
         # copy mode; this gate is what covers it through the real CLI in whichever mode
         # the platform defaults to, which is symlink on macOS and Linux.
-        cycle = next(g for g in rc.gates() if g.name == "install cycle")
+        cycle = next(g for g in rc.gates(PINNED_RUN) if g.name == "install cycle")
         for command in cycle.commands:
             with self.subTest(command=command):
                 self.assertIn("--with-hooks", command,
@@ -491,7 +508,7 @@ class RealSubprocessTests(unittest.TestCase):
     def test_every_real_gate_names_a_script_that_exists(self):
         # Guards the whole table against the same class: a gate whose script was renamed
         # would report unrunnable at exit 2 on every run.
-        for g in rc.gates():
+        for g in rc.gates(PINNED_RUN):
             for command in g.commands + ([g.cleanup] if g.cleanup else []):
                 script = rc._script_of(command)
                 if script is not None:
@@ -511,7 +528,7 @@ class ReleaseMetadataGateTests(unittest.TestCase):
                  "### v0.1.0 (2026-07-29)\n\nFirst release.\n\n## Task log\n")
 
     def _run_against(self, version):
-        real = next(g for g in rc.gates() if g.name == "release metadata")
+        real = next(g for g in rc.gates(PINNED_RUN) if g.name == "release metadata")
         with tempfile.TemporaryDirectory() as tmp:
             Path(tmp, "VERSION").write_bytes(f"{version}\n".encode("utf-8"))
             Path(tmp, "CHANGELOG.md").write_bytes(self.CHANGELOG.encode("utf-8"))
@@ -550,7 +567,7 @@ class HermeticHomeTests(unittest.TestCase):
         return rc.Gate("probe", [[rc.PY, "-c", code]], hermetic_home=True)
 
     def test_the_test_suite_gate_is_hermetic(self):
-        suite = [g for g in rc.gates() if g.name == "test suite"]
+        suite = [g for g in rc.gates(PINNED_RUN) if g.name == "test suite"]
         self.assertEqual(len(suite), 1)
         self.assertTrue(suite[0].hermetic_home)
 
@@ -607,7 +624,7 @@ class HermeticHomeTests(unittest.TestCase):
     def test_the_private_terms_gate_is_not_hermetic(self):
         # The opposite choice, on purpose: the gate's whole subject is the list in the
         # person's real home.
-        terms = next(g for g in rc.gates() if g.name == "private terms")
+        terms = next(g for g in rc.gates(PINNED_RUN) if g.name == "private terms")
         self.assertFalse(terms.hermetic_home)
 
     def test_a_gate_that_does_not_ask_inherits_the_environment(self):
@@ -682,7 +699,7 @@ class WorkflowWiringTests(unittest.TestCase):
         # gate table rather than hand-listed, so a gate added later is covered without
         # anyone remembering to come back here.
         markers = set()
-        for gate_ in rc.gates():
+        for gate_ in rc.gates(PINNED_RUN):
             for command in gate_.commands + ([gate_.cleanup] if gate_.cleanup else []):
                 script = rc._script_of(command)
                 if script:
@@ -705,7 +722,7 @@ class WorkflowWiringTests(unittest.TestCase):
         # Guards the guard. The rewritten test above is only as strong as the markers it
         # derives, and a gate whose command names neither a script nor a `-m` module would
         # contribute no marker and be silently unprotected.
-        for gate_ in rc.gates():
+        for gate_ in rc.gates(PINNED_RUN):
             with self.subTest(gate=gate_.name):
                 # An in-process gate (chore-0072) names no command, so there is nothing
                 # checks.yml could restate and nothing for a marker to protect. The
@@ -765,7 +782,7 @@ class DocsScopeTests(unittest.TestCase):
 
     def test_every_documentation_gate_names_a_real_gate(self):
         # A typo here would make the docs scope skip a gate it meant to keep, silently.
-        self.assertLessEqual(rc.DOCS_GATES, {g.name for g in rc.gates()})
+        self.assertLessEqual(rc.DOCS_GATES, {g.name for g in rc.gates(PINNED_RUN)})
 
     def test_the_secret_scan_runs_in_both_scopes(self):
         self.assertIn("secret scan", rc.DOCS_GATES)
@@ -1397,6 +1414,7 @@ class PerRunDirectoryTests(unittest.TestCase):
             return _Done(returncode, "1 placed\n")
 
         def fake(the_gates, runner_, out, scope, log_dir):
+            # None only before bug-0133, when main() left the gate set to run_all.
             the_gates = rc.gates() if the_gates is None else the_gates
             commands = test._install_commands(the_gates)
             test.seen.append(commands)
@@ -1457,7 +1475,7 @@ class PerRunDirectoryTests(unittest.TestCase):
                 self.assertTrue((sibling / "kept.txt").is_file(),
                                 "a sibling run's directory was removed")
                 self.assertTrue(self.parent.is_dir(), "the shared parent was removed")
-                self.assertNotIn("(cleanup did not complete)", report)
+                self.assertNotIn("was not removed", report)
 
     def test_an_interrupted_run_still_removes_its_directory(self):
         with self.assertRaises(KeyboardInterrupt):
