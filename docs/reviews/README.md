@@ -1,6 +1,6 @@
 # Reviews, plans and audits
 
-Dated reports about this kit, one per pass. None is loaded into a session unasked; task files and changelog lines link into them, so they stay where they are. Status is as of 2026-11-25: **historical** means a record of a finished pass, **live** means work still executes against it.
+Dated reports about this kit, one per pass. None is loaded into a session unasked; task files and changelog lines link into them, so they stay where they are. Status is as of each row's last change (most recently 2026-12-08): **historical** means a record of a finished pass, **live** means work still executes against it.
 
 | Report | Date | Status | What it produced |
 |---|---|---|---|

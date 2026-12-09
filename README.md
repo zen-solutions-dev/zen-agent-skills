@@ -62,7 +62,7 @@ Kit round 5 (2026-11-30), planned in [the round 5 plan](docs/reviews/2026-11-30-
 - **`sitrep` reads `zen-config`'s `base_branch`** when `.sitrep.json` names no integration branch, and shows the branch it used as a figure with its evidence tier.
 - **A wider re-check.** After one fix round, `house-review` also reads every change the round disclosed beyond its findings, and an undisclosed change is a finding; `orchestrate` has the adversarial read of a one-way door's shape and the relay rules from the round 2 retro.
 
-Also landed since `v0.2.0`, the 2026-11-27 promotions, planned in [the promotions plan](docs/reviews/2026-11-27-promotions-plan.md): `sitrep`, `vet-skill`, `research` and `orchestrate` are promoted from drafts, each refined from its real use first. They come with the plugin, and with the installer in `--profile all`. `agent-observatory` and `quest-tracker` stay drafts, extended until their core actions run on real work.
+Also landed since `v0.2.0`, the 2026-11-27 promotions, planned in [the promotions plan](docs/reviews/2026-11-27-promotions-plan.md): `sitrep`, `vet-skill`, `research` and `orchestrate` are promoted from drafts after real use: three were refined from it, and `vet-skill`'s needed no change (`feat-0113`). They come with the plugin, and with the installer in `--profile all`. `agent-observatory` and `quest-tracker` stay drafts, extended until their core actions run on real work.
 
 Shipped in `v0.2.0`, the 2026-11-25 Marjana round 2, planned in [the round 2 plan](docs/reviews/2026-11-25-marjana-r2-plan.md):
 
