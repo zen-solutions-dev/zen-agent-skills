@@ -86,6 +86,7 @@ Contents, derived from the task log (2026-07-23 to 2026-07-29, now in [`docs/his
 
 ## Task log
 
+- [x] (2026-12-09) Closed [`chore-0145`](.quests/done/chore-0145-research-whether-xcode-agents-load-skills.md): [research note](docs/reviews/2026-12-09-xcode-research.md) on Xcode's hosted Claude Agent and Codex: they read skills from `~/Library/Developer/Xcode/CodingAssistant/`, which no install target reaches; the plugin route is untested; a Mac run must settle six open points.
 - [x] (2026-12-09) Closed [`chore-0140`](.quests/done/chore-0140-round-8-close-round-fixes.md): round 8's close-round fixes: tests for three unexercised run-directory guards and the canonical-age helper; the rmtree handler follows no link; the summary prints last again; the install record's replace retries, then fails plainly; its temporary file is gitignored.
 - [x] (2026-12-09) Closed [`chore-0139`](.quests/done/chore-0139-plan-the-improvement-loops-first-slice.md): [Plan F1, slice 1](docs/reviews/2026-12-08-plan-f1-first-slice.md) planned with the maintainer: the loop brief beside `improve-architecture` (`feat-0129`) and one by-hand run in a claude.ai cloud session (`feat-0130`), building only two-way candidates.
 - [x] (2026-12-09) Closed [`bug-0136`](.quests/done/bug-0136-a-reachability-test-writes-into-the-checkout.md): the reachability test's project-scope install runs on a temporary copy of the real `.agents/skills/` instead of the checkout, so a concurrent run no longer sees a stray kit skill; a guard refuses writes into the checkout.
