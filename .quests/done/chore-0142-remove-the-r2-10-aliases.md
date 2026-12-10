@@ -2,7 +2,7 @@
 id: chore-0142
 title: Remove the R2-10 aliases (.tasks/, tracker tasks, new-task) with tombstones that name the fix
 type: chore
-status: open
+status: done
 priority: P1
 parent: "ROADMAP Campaign A item 11: Ready to share v0.3.0"
 depends_on: []
@@ -52,7 +52,7 @@ created: 2026-12-09
 
 ## Problem
 
-Decision `R2-10` (round 2, 2026-11-25; confirmed by the maintainer on 2026-12-08): v0.2.0 warns on three old names, and v0.3.0 removes them. The old names are the tracker directory `.tasks/` (now `.quests/`), the zen-config value `tracker: tasks` (now `quests`), and the skill name `new-task` (now `new-quest`). Today every tool still accepts them, with a warning: [`scripts/install.py`](../scripts/install.py) maps `--skills new-task` (`RENAMED_SKILLS`, `ALIAS_EXPIRY`); [`.quests/validate.py`](validate.py) and its shipped template warn (`ALIAS_REMOVAL`, `old_name_findings`); `sitrep.py` reads `.tasks/` as the tracker (`TRACKER_DIRS`); the draft `triage` publisher falls back to `.tasks/`; and eleven skill bodies and five documents say an old name still works. v0.3.0 (`chore-0147`) is cut this round and carries the removal.
+Decision `R2-10` (round 2, 2026-11-25; confirmed by the maintainer on 2026-12-08): v0.2.0 warns on three old names, and v0.3.0 removes them. The old names are the tracker directory `.tasks/` (now `.quests/`), the zen-config value `tracker: tasks` (now `quests`), and the skill name `new-task` (now `new-quest`). Today every tool still accepts them, with a warning: [`scripts/install.py`](../../scripts/install.py) maps `--skills new-task` (`RENAMED_SKILLS`, `ALIAS_EXPIRY`); [`.quests/validate.py`](../validate.py) and its shipped template warn (`ALIAS_REMOVAL`, `old_name_findings`); `sitrep.py` reads `.tasks/` as the tracker (`TRACKER_DIRS`); the draft `triage` publisher falls back to `.tasks/`; and eleven skill bodies and five documents say an old name still works. v0.3.0 (`chore-0147`) is cut this round and carries the removal.
 
 An exploration child mapped every place (2026-12-09, at `3778ab4`), and a fresh leaf read the proposed shape adversarially on `house-review`'s security axis. The maintainer approved the shape with every tightening that read proposed, through the question picker on 2026-12-09. This quest is that approved shape.
 
