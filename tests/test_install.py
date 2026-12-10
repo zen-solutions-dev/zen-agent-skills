@@ -2585,8 +2585,8 @@ class UninstallSurvivesAPartialRecordTests(unittest.TestCase):
                       "the record dropped a target that was never reached")
 
     def test_a_target_recorded_under_another_home_is_untouched_by_the_failure(self):
-        """The `finally` writes `others` back too, so a partial run must not take another
-        home's entries with it. That scoping is `S-007` and `S-012` and predates this fix."""
+        """The `except` branches write `others` back too, so a partial run must not take
+        another home's entries with it. That scoping is `S-007` and `S-012` and predates this fix."""
         mine = self._bare_entry("a-skill")
         elsewhere = {"target": str(self.root / "other-home" / ".claude" / "skills" / "x"),
                      "tool": "claude", "name": "x", "mode": "copy"}

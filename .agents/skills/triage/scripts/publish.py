@@ -120,13 +120,33 @@ def load_validator(root):
     return module
 
 
+def quests_links_to_tasks(root):
+    """True when `.quests` is a link that resolves to the repository's `.tasks/`."""
+    link = root / ".quests"
+    if not link.is_symlink():
+        return False
+    try:
+        return link.resolve() == (root / ".tasks").resolve()
+    except OSError:
+        return False
+
+
 def read_config(root, validator):
     """`(config, None)` when publishing is on, or `(None, reason)` when it is off.
 
     The decision is the repository's own validator's, so the publisher never accepts a
     file that `python .quests/validate.py` rejects. Any finding about the publishing keys,
     or a file that does not parse, turns publishing off (S-049, S-050).
+
+    A `.quests` link to `.tasks/` is off too (`chore-0148`): the validator loads through it,
+    but git lists the quest files under `.tasks/`, which is not read, so nothing would be
+    published and nothing would say why. The advice names the link first, as the
+    validator's and sitrep's do, since `git mv .tasks .quests` fails while it is there.
     """
+    if quests_links_to_tasks(root):
+        return None, (".quests is a link to .tasks/, the tracker's old name, removed in "
+                      "v0.3.0, and is not read; remove the link with git rm .quests, then "
+                      "move the directory with git mv .tasks .quests")
     if validator is None:
         if (root / ".tasks").is_dir():
             return None, (".tasks/ is the tracker's old name, removed in v0.3.0, and is not "

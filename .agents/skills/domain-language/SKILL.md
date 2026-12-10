@@ -51,12 +51,13 @@ say so. Say once whether each fact came from `docs/agents/zen.md` or from discov
 does not set, or sets to a value outside its allowed set, is discovered instead, and so is a path it
 names that does not exist, saying that the configured path was missing. Ask the person when
 discovery finds several candidates. When the block does not parse or names a newer `config_version`,
-use none of it and say that `python .quests/validate.py` shows why. The glossary may be `GLOSSARY.md`, `docs/glossary.md`, a
-"Terminology" section of a README or `AGENTS.md`, or a glossary per bounded context with a map file
-at the root. Decision records may be `docs/adr/`, `docs/decisions/`, `adr/`, a numbered series under
-another name, or no directory at all: many repositories record decisions in each quest file's
-Decisions section and keep the reasoning in a rationale directory (`docs/rationale/`). Use what you
-find, in its format; that convention is where step 4 writes.
+use none of it and say that `python .quests/validate.py` shows why. The glossary may be
+`GLOSSARY.md`, `docs/glossary.md`, a "Terminology" section of a README or `AGENTS.md`, or a
+glossary per bounded context with a map file at the root. Decision records may be `docs/adr/`,
+`docs/decisions/`, `adr/`, a numbered series under another name, or no directory at all: many
+repositories record decisions in each quest file's Decisions section and keep the reasoning in a
+rationale directory (`docs/rationale/`). Use what you find, in its format; that convention is where
+step 4 writes.
 
 Done when you can name the glossary file and where decisions are recorded, or state that each does
 not exist yet.

@@ -142,6 +142,15 @@ NOTICE_OLD_TRACKER_LINK = ("{count} under .tasks/, the tracker's old name, went 
                            "the .quests link to it: v0.3.0 removed the old name, so waiting on "
                            "you and blocked are not known; remove the link with git rm .quests, "
                            "then move the directory with git mv .tasks .quests")
+# Any other tracked `.quests` entry that is not a directory (a plain file, a submodule) is the
+# same bare entry to `git ls-files` and blocks the move the same way, but is not a link
+# (`chore-0148`), so only a mode 120000 entry gets the notice above.
+NOTICE_OLD_TRACKER_NOT_DIR = ("{count} under .tasks/, the tracker's old name, went unread: a "
+                              ".quests entry that is not a directory hides the tracker, and "
+                              "v0.3.0 removed the old name, so waiting on you and blocked are "
+                              "not known; remove the entry with git rm .quests, then move the "
+                              "directory with git mv .tasks .quests")
+SYMLINK_MODE = "120000"
 PROVENANCE_NOT_READ = "not read: the task files are under .tasks/, the tracker's old name"
 REASON_OPEN_QUESTION = "open question"
 REASON_HUMAN_EYE = "needs a human eye"
@@ -281,6 +290,15 @@ def load_tasks(top):
     return tasks, notices
 
 
+def index_mode(top, rel):
+    """The mode git's index records for the entry at exactly `rel`, or "" when it has none."""
+    for entry in git(top, "ls-files", "-s", "-z", "--", rel).split("\0"):
+        info, _, path = entry.partition("\t")
+        if path == rel:
+            return info.split(" ", 1)[0]
+    return ""
+
+
 def read_tracker(top):
     """(tasks, notices, known): the tracked task files and whether the board can count them.
 
@@ -292,16 +310,23 @@ def read_tracker(top):
     task counts as not known rather than as a zero it never counted (S-042 as amended). That
     holds whatever else `.quests/` holds: an empty scaffold with only a README, or a tracked
     `.quests` link to `.tasks/`, which git lists as the one bare entry `.quests` and whose
-    notice names removing the link first. Beside task files under `.quests/`, a reworded notice
-    counts what went unread (S-041). Only task-shaped files count, so a `.tasks` link to
-    `.quests`, which git tracks as one entry, raises nothing.
+    notice names removing the link first. A bare `.quests` entry that is not a link (a plain
+    file, a submodule) gets a notice that names removing the entry first, without calling it a
+    link (`chore-0148`). Beside task files under `.quests/`, a reworded notice counts what went
+    unread (S-041). Only task-shaped files count, so a `.tasks` link to `.quests`, which git
+    tracks as one entry, raises nothing.
     """
     listed = [p for p in git(top, "ls-files", "-z", "--", TRACKER_DIR).split("\0") if p]
     unread = [p for p in git(top, "ls-files", "-z", "--", OLD_TRACKER_DIR).split("\0")
               if OLD_TASK_PATH_RE.match(p)]
     if not any(TASK_PATH_RE.match(p) for p in listed):
         if unread:
-            notice = NOTICE_OLD_TRACKER_LINK if TRACKER_DIR in listed else NOTICE_OLD_TRACKER
+            if TRACKER_DIR not in listed:
+                notice = NOTICE_OLD_TRACKER
+            elif index_mode(top, TRACKER_DIR) == SYMLINK_MODE:
+                notice = NOTICE_OLD_TRACKER_LINK
+            else:
+                notice = NOTICE_OLD_TRACKER_NOT_DIR
             return [], [notice.format(count=_files(len(unread)))], False
         if not listed:
             return [], [NOTICE_NO_TASKS], True

@@ -49,7 +49,9 @@ repository declares, each with its tier.
    `.quests/` directory; it does not mean that nothing is waiting. A notice that task files under
    `.tasks/` went unread means the tracker still has its name before the rename to quests, which
    v0.3.0 stopped reading: report the count and the fix it names, `git mv .tasks .quests`, and with
-   no `.quests/` beside it report waiting on you and blocked as not known, never as zero.
+   no task file under `.quests/` report waiting on you and blocked as not known, never as zero.
+   When git tracks `.quests` as a link, or as another entry that is not a directory, the notice
+   names it and puts `git rm .quests` first; report both steps in that order.
    Done when every notice the board printed is in your report in its own words, and no gap it
    names is filled from memory.
 

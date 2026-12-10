@@ -1555,12 +1555,14 @@ def uninstall(home: Path, dry: bool) -> int:
         # there, which is this defect inverted. When the record cannot be written either
         # (bug-0137), the record error alone used to replace the removal error, and that
         # is the one explaining what is left on disk. Both are reported, removal first,
-        # as a record error (exit 2 in `main`) raised from the removal error.
+        # as a record error (exit 2 in `main`) raised from the removal error. "Failed while
+        # removing", not "Could not remove" (`chore-0148`): the error can come after `_rm`
+        # succeeded, from the `print` that reports it, and the wording stays true either way.
         try:
             save_manifest(others + mine[handled:], dry)
         except ManifestWriteError as record:
             raise ManifestWriteError(
-                f"Could not remove {mine[handled]['target']}: {removal}\n{record}"
+                f"Failed while removing {mine[handled]['target']}: {removal}\n{record}"
             ) from removal
         raise
     except BaseException:
@@ -2015,12 +2017,15 @@ def _run(args) -> int:
             return 2
         # A tombstone, not the generic "no skill is named" (R2-10, `chore-0142`): v0.2.0
         # warned and placed the new name; v0.3.0 refuses the whole run before placing
-        # anything, and says which name to use instead.
+        # anything, and says which name to use instead. The suggestion is the whole list
+        # given with each new name in its old one's place (`chore-0148`), so the other
+        # names asked for are not dropped from the command to run next.
         retired = [n for n in only if n in RENAMED_SKILLS]
         if retired:
+            fixed = ",".join(dict.fromkeys(RENAMED_SKILLS.get(n, n) for n in only))
             for old in retired:
                 print(f"{old!r} was renamed {RENAMED_SKILLS[old]!r} and removed in "
-                      f"{REMOVED_IN}; use --skills {RENAMED_SKILLS[old]}")
+                      f"{REMOVED_IN}; use --skills {fixed}")
             return 2
     profile = args.profile or DEFAULT_PROFILE
     if profile not in PROFILE_SEEDS:

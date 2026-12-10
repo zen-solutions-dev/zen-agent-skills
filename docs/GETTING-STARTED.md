@@ -63,6 +63,8 @@ From the cloned release, generate the Copilot prompt files into your project:
 python scripts/build-adapters.py --target vscode --out <path-to-your-project>
 ```
 
+The kit's tests check these files; a live Copilot session loading them has not been verified yet.
+
 ### Cursor
 
 From the cloned release, generate the Cursor rule files into your project:
