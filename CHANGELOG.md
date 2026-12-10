@@ -86,6 +86,7 @@ Contents, derived from the task log (2026-07-23 to 2026-07-29, now in [`docs/his
 
 ## Task log
 
+- [x] (2026-12-09) Closed [`chore-0148`](.quests/done/chore-0148-round-9-close-round-fixes.md): round 9's close-round fixes: the `new-task` refusal suggests the whole `--skills` list, `sitrep` names a `.quests` link only when it is one, the publisher names it, and guide and spec wording.
 - [x] (2026-12-09) Closed [`bug-0137`](.quests/done/bug-0137-three-small-install-and-check-message-defects.md): `install.py`'s record-write error advises on its cause, a failed `uninstall` reports both errors, and a `run-checks.py` spacing fix.
 - [x] (2026-12-09) Closed [`chore-0142`](.quests/done/chore-0142-remove-the-r2-10-aliases.md): **adopter-facing break**: `.tasks/`, `tracker: tasks` and `new-task` are removed (`R2-10`), each refused with a message naming the fix; an edited `new-task` copy is kept.
 - [x] (2026-12-09) Closed [`chore-0143`](.quests/done/chore-0143-refresh-the-getting-started-guide-for-v0-3-0.md): the getting-started guide points at the `v0.3.0` tag, gives a short install per tool and five first skills, and carries no emoji.

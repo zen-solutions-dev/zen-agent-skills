@@ -2,7 +2,7 @@
 id: chore-0148
 title: Round 9's close-round fixes, from the verifiers and the close review
 type: chore
-status: open
+status: done
 priority: P2
 parent: "ROADMAP Campaign A item 11: Ready to share v0.3.0"
 depends_on: []
