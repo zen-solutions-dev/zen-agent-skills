@@ -2,7 +2,7 @@
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
 
-A portable library of agent skills that moves the rigor of AI-assisted work to the two places it compounds: a written agreement before the work, and independent verification with evidence after it. One harness-agnostic `SKILL.md` per skill, installed into Claude Code, OpenCode, Cursor, and VS Code or Copilot from a single source.
+A portable library of agent skills that moves the rigor of AI-assisted work to the two places it compounds: a written agreement before the work, and independent verification with evidence after it. One harness-agnostic `SKILL.md` per skill, installed into Claude Code, OpenCode, Cursor, VS Code or Copilot, and Codex from a single source.
 
 ## Quick start
 
@@ -42,6 +42,12 @@ Cursor, VS Code or Copilot, and Codex use project-level adapters instead, and na
 ## What's new in this release
 
 `v0.2.0` was tagged on 2026-11-25 and carries the two Marjana rounds below. What has landed since, newest first, goes into the next release, cut on the maintainer's go as [`docs/RELEASING.md`](docs/RELEASING.md) describes.
+
+Kit round 9 (2026-12-09), planned in [the round 9 plan](docs/reviews/2026-12-09-kit-r9-plan.md):
+
+- **A breaking change for adopters: the old names are gone.** v0.2.0 warned on `.tasks/`, `tracker: tasks` and the skill name `new-task`; this release refuses each, with a message naming the fix. Rename the directory with `git mv .tasks .quests`, set `tracker: quests` in `docs/agents/zen.md`, and install with `--skills new-quest`. `sitrep` and the `triage` publisher no longer read `.tasks/`, and an install run keeps a `new-task` copy you edited rather than deleting it.
+- **Clearer install errors.** A failed write of the install record says what to check for its cause, and a failed `uninstall` whose record also cannot be saved reports both errors.
+- **A start-here guide pointed at the release.** [`docs/GETTING-STARTED.md`](docs/GETTING-STARTED.md) gives a short install for each tool and five first skills to try, and a [research note](docs/reviews/2026-12-09-xcode-research.md) records what Xcode's hosted agents load.
 
 Kit round 8 (2026-12-08 to 2026-12-09), planned in [the round 8 plan](docs/reviews/2026-12-08-kit-r8-plan.md):
 
