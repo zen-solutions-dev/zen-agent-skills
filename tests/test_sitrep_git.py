@@ -277,6 +277,24 @@ class OldTrackerNameTests(unittest.TestCase):
         self.assertIn("git rm .quests", notice)
         self.assertLess(notice.index("git rm .quests"), notice.index("git mv .tasks .quests"))
 
+    def test_a_tracked_quests_file_that_is_not_a_link_is_not_called_a_link(self):
+        """`chore-0148` item 4: a plain `.quests` file is the same bare entry to `ls-files`.
+
+        Only a symbolic-link entry (mode 120000) is named a link. Any other `.quests` entry
+        that is not a directory still hides the tracker and still has to go first.
+        """
+        repo = ThrowawayRepo(self)
+        self._old_tasks(repo)
+        repo.write(".quests", "not a directory\n")
+        repo.commit()
+        self.assertIn(".quests", run_git(repo.dir, "ls-files", "--", ".quests").splitlines())
+        board = sitrep.build_board(repo.dir)
+        notice = self._assert_not_known_with_the_old_tracker_notice(board)
+        self.assertNotIn("link", notice)
+        self.assertIn("not a directory", notice)
+        self.assertIn("git rm .quests", notice)
+        self.assertLess(notice.index("git rm .quests"), notice.index("git mv .tasks .quests"))
+
     def test_the_printed_board_says_not_known_rather_than_zero(self):
         """The text output carries the White figures as words, never as a count of 0."""
         repo = ThrowawayRepo(self)

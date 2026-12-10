@@ -2708,6 +2708,32 @@ class UninstallReportsBothFailuresTests(unittest.TestCase):
         self.assertLess(message.index("permission denied"),
                         message.index("No space left on device"))
 
+    def test_an_error_after_a_removal_that_succeeded_does_not_say_it_failed(self):
+        # `chore-0148` item 6: the error can come after `_rm` succeeded, here a console that
+        # cannot encode the line `print` reports the removal with. The wording names the
+        # target the run was on when it failed, true whether or not the removal happened.
+        real_print = print
+
+        def console(*args, **kwargs):
+            if any(str(self.doomed) in str(a) for a in args):
+                raise UnicodeEncodeError("cp1252", "x", 0, 1, "character maps to <undefined>")
+            return real_print(*args, **kwargs)
+
+        patcher = mock.patch.object(inst, "print", side_effect=console, create=True)
+        patcher.start()
+        self.addCleanup(patcher.stop)
+        self._fail_record_write()
+
+        with self.assertRaises(inst.ManifestWriteError) as caught:
+            self._uninstall()
+
+        message = str(caught.exception)
+        self.assertFalse(self.doomed.exists(), "the removal under test did not happen")
+        self.assertNotIn("Could not remove", message)
+        self.assertTrue(message.startswith(f"Failed while removing {self.doomed}: "), message)
+        self.assertLess(message.index("character maps to <undefined>"),
+                        message.index("Could not write the install record"), message)
+
     def test_main_prints_both_failures_in_order_and_exits_2(self):
         self._fail_removal_with(self.removal)
         self._fail_record_write()
@@ -3178,11 +3204,17 @@ class RenamedSkillTests(_FixtureKit):
         self.assertEqual(self._placed(), set())
 
     def test_the_old_name_anywhere_in_the_list_refuses_the_whole_run(self):
-        for names in ("alpha,new-task", "new-task,new-quest", "new-quest,alpha,new-task"):
+        # `chore-0148` item 3 (R9-04): the suggestion is the whole list given, with the new
+        # name in the old one's place and a repeat dropped, not the new name alone.
+        cases = {"alpha,new-task": "alpha,new-quest",
+                 "new-task,new-quest": "new-quest",
+                 "new-quest,alpha,new-task": "new-quest,alpha"}
+        for names, fixed in cases.items():
             with self.subTest(names=names):
                 code, out = self._main("--skills", names, "--tools", "claude")
                 self.assertEqual(code, 2, out)
-                self.assertIn(self.TOMBSTONE, out)
+                self.assertIn("'new-task' was renamed 'new-quest' and removed in v0.3.0; "
+                              f"use --skills {fixed}\n", out)
                 self.assertEqual(self._placed(), set())
                 self.assertFalse(inst.MANIFEST.exists(), out)
 
@@ -3380,6 +3412,19 @@ class RealRenameTableTests(unittest.TestCase):
                       "use --skills new-quest", out)
         self.assertNotIn("no skill is named", out)
         self.assertNotRegex(out, r"new-quest\s+->")
+
+    def test_a_list_with_the_old_name_is_suggested_whole_against_the_real_kit(self):
+        # `chore-0148` item 3 (R9-04): the other names given survive into the suggestion.
+        home = Path(tempfile.mkdtemp())
+        self.addCleanup(shutil.rmtree, home, ignore_errors=True)
+        buf = io.StringIO()
+        with contextlib.redirect_stdout(buf):
+            code = inst.main(["--skills", "grill,new-task", "--tools", "claude", "--dry-run",
+                              "--home", str(home), "--record", str(home / "r.json")])
+        out = buf.getvalue()
+        self.assertEqual(code, 2, out)
+        self.assertIn("use --skills grill,new-quest", out)
+        self.assertNotIn("use --skills new-quest", out)
 
 
 class RealRenameTableRetireTests(_FixtureKit):

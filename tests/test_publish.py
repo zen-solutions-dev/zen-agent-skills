@@ -332,6 +332,30 @@ class OffByDefault(unittest.TestCase):
             self.assertEqual(code, 1 if args else 0)
         self.assertEqual(gh.calls, [])
 
+    def test_a_quests_link_to_the_old_tracker_directory_names_the_link(self):
+        # `chore-0148` item 2 (R9-03): through a `.quests` link to `.tasks/` the validator
+        # loads and the setup file parses, but git lists the quest files under `.tasks/`,
+        # so nothing was published and nothing said why. The advice is the validator's and
+        # sitrep's: the link goes first, since `git mv .tasks .quests` fails while it is there.
+        repo = Repo(extra=ON)
+        self.addCleanup(repo.close)
+        (repo.root / ".quests").rename(repo.root / ".tasks")
+        try:
+            (repo.root / ".quests").symlink_to(".tasks", target_is_directory=True)
+        except (OSError, NotImplementedError):
+            self.skipTest("this system cannot make a directory link")
+        repo.write(".tasks/feat-0001-a.md", quest("feat-0001"))
+        gh = FakeGitHub()
+        for args in ([], ["--apply"]):
+            code, out = repo.run(*args, runner=gh)
+            self.assertIn("Publishing is off", out)
+            self.assertIn("link", out)
+            self.assertIn("git rm .quests", out)
+            self.assertIn("git mv .tasks .quests", out)
+            self.assertLess(out.index("git rm .quests"), out.index("git mv .tasks .quests"))
+            self.assertEqual(code, 1 if args else 0)
+        self.assertEqual(gh.calls, [])
+
     def test_validator_without_publishing_is_off(self):
         repo = Repo()
         self.addCleanup(repo.close)
