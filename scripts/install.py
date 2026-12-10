@@ -539,9 +539,30 @@ def _replace_record(temporary):
                 raise ManifestWriteError(
                     f"Could not write the install record at {MANIFEST}: {exc}. The "
                     f"previous record, if there was one, is unchanged, so this run's "
-                    f"changes on disk are not recorded in it. Close whatever holds the "
-                    f"file open and run the same command again.") from exc
+                    f"changes on disk are not recorded in it. "
+                    f"{_record_write_advice(exc)}") from exc
             time.sleep(_REPLACE_PAUSE)
+
+
+def _record_write_advice(exc) -> str:
+    """What to do about a failed record write, for the cause `exc` has (bug-0137).
+
+    Only a sharing refusal is a lock to close. WinError 5 is retried as one, but Windows
+    also returns it for a read-only file or a denied write, so its advice names both. Any
+    other error (a full disk, a read-only directory, a permission error elsewhere) is not
+    a lock, and advice to close one would send the person after something that is not
+    there.
+    """
+    winerror = getattr(exc, "winerror", None)
+    if winerror == 5:
+        return ("Windows denied access to it, which has one of two causes: another "
+                "program holds it open (close whatever holds the file open), or the "
+                "file or its directory is read-only or not writable by you (check its "
+                "permissions). Then run the same command again.")
+    if winerror in _REPLACE_RETRY_ERRORS:
+        return "Close whatever holds the file open and run the same command again."
+    return (f"Check that {MANIFEST.parent} is writable and has free space, then run "
+            f"the same command again.")
 
 
 def _canon(target) -> str:
@@ -1492,7 +1513,7 @@ def uninstall(home: Path, dry: bool) -> int:
         return 0
 
     removed = 0
-    # How many of `mine` have been dealt with, so the `finally` below can write a record
+    # How many of `mine` have been dealt with, so every path below can write a record
     # that matches the disk whatever happens in the loop (bug-0053). Writing the record once
     # after the loop is what let a failure part-way through lose every removal that had
     # already happened: the files were gone and the manifest still claimed them, which is
@@ -1528,11 +1549,26 @@ def uninstall(home: Path, dry: bool) -> int:
             else:
                 print(f"{tag}gone      {label}  ({target})")
             handled += 1
-    finally:
-        # `finally` rather than `except`: the record is made truthful and the failure still
-        # surfaces. Swallowing an OSError from `_rm` would report a successful uninstall
-        # over files that are still there, which is this defect inverted.
+    except Exception as removal:
+        # The record is made truthful and the failure still surfaces: swallowing an
+        # OSError from `_rm` would report a successful uninstall over files that are still
+        # there, which is this defect inverted. When the record cannot be written either
+        # (bug-0137), the record error alone used to replace the removal error, and that
+        # is the one explaining what is left on disk. Both are reported, removal first,
+        # as a record error (exit 2 in `main`) raised from the removal error.
+        try:
+            save_manifest(others + mine[handled:], dry)
+        except ManifestWriteError as record:
+            raise ManifestWriteError(
+                f"Could not remove {mine[handled]['target']}: {removal}\n{record}"
+            ) from removal
+        raise
+    except BaseException:
+        # An interrupt is recorded the same way but never paired with a record error: it
+        # says nothing about what is left on disk, so it is handled exactly as before.
         save_manifest(others + mine[handled:], dry)
+        raise
+    save_manifest(others + mine[handled:], dry)
     print(f"\n{tag}Uninstalled {removed} target(s).")
     if others:
         print(f"{tag}Kept {len(others)} target(s) recorded under other homes.")
