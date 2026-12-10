@@ -3224,6 +3224,34 @@ class RenamedSkillTests(_FixtureKit):
         self.assertNotIn("removed in v0.3.0", out)
         self.assertEqual(self._placed(), {"new-quest"})
 
+    @unittest.skipUnless(SYMLINKS_WORK, "this system cannot create symlinks")
+    def test_a_dangling_link_naming_the_recorded_source_is_unedited(self):
+        # Round 9's CI (PR #129, 2026-12-10): on the Windows runners, whose temp path holds a
+        # short name, resolving the dangling target and resolving the recorded source gave
+        # two spellings of one path, so an unedited link was kept as edited. The link's own
+        # text names the recorded source; that is what "points at the recorded source" means.
+        source = self.root / "gone" / "new-task"
+        source.mkdir(parents=True)
+        target = self.home / inst.TOOL_SUBPATHS["claude"] / "new-task"
+        target.parent.mkdir(parents=True)
+        os.symlink(source, target, target_is_directory=True)
+        shutil.rmtree(source)
+        entry = {"tool": "claude", "name": "new-task", "target": str(target),
+                 "mode": "symlink", "source": str(source)}
+        real_resolve = inst.Path.resolve
+
+        def resolve_elsewhere(path, *args, **kwargs):
+            # The dangling link resolves to another spelling of the path.
+            if os.path.normcase(str(path)) == os.path.normcase(str(target)):
+                return self.root / "ELSEWHERE" / "new-task"
+            return real_resolve(path, *args, **kwargs)
+
+        with mock.patch.object(inst.Path, "resolve", resolve_elsewhere):
+            self.assertTrue(inst._unedited_placement(target, entry))
+        other = dict(entry, source=str(self.root / "someone-else"))
+        with mock.patch.object(inst.Path, "resolve", resolve_elsewhere):
+            self.assertFalse(inst._unedited_placement(target, other))
+
     def test_a_recorded_unedited_placement_under_the_old_name_is_retired(self):
         modes = ["copy"] + (["symlink"] if SYMLINKS_WORK else [])
         for mode in modes:
