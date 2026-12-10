@@ -23,7 +23,7 @@ The "Ready to share: v0.3.0" chain ends in a tagged release on `main`, so the ki
 
 ## Scope
 
-**In scope:** after `chore-0142` (the `R2-10` removal), `chore-0143` (the guide) and the two verified installs have landed, and on the maintainer's explicit go through the question picker: `python scripts/release.py --version 0.3.0` on the round's integration branch, which writes `VERSION` and dates the changelog's release section; then `python scripts/release.py --check`. The tag is the maintainer's: after he merges the round into `developer` and `developer` into `main`, `python scripts/release.py --tag-command --ref origin/main` prints the command he runs.
+**In scope:** after `chore-0142` (the `R2-10` removal), `chore-0143` (the guide) and the two verified installs have landed, and on the maintainer's explicit go through the question picker: `python scripts/release.py --version 0.3.0` on the round's integration branch, which writes `VERSION` and dates the changelog's release section; then `python scripts/release.py --check`. The tag is the maintainer's: after the maintainer merges the round into `developer` and `developer` into `main`, `python scripts/release.py --tag-command --ref origin/main` prints the command the maintainer runs.
 
 **Out of scope:** pushing any tag; merging into `developer` or `main`; a GitHub release page.
 

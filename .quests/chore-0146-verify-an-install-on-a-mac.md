@@ -14,7 +14,7 @@ created: 2026-12-09
 
 ## Problem
 
-The "Ready to share: v0.3.0" chain named a real install and acceptance run on a Mac, beyond CI's macOS cells, as one of three install gates. On 2026-12-09 the maintainer said he has no Mac to test on now, and chose to cut v0.3.0 in round 9 with the Mac gate deferred until he has one. This quest keeps the gate on the record so it is not forgotten.
+The "Ready to share: v0.3.0" chain named a real install and acceptance run on a Mac, beyond CI's macOS cells, as one of three install gates. On 2026-12-09 the maintainer had no Mac to test on, and chose to cut v0.3.0 in round 9 with the Mac gate deferred until one is available. This quest keeps the gate on the record so it is not forgotten.
 
 ## Scope
 

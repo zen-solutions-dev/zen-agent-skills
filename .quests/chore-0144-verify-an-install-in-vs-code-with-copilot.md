@@ -18,7 +18,7 @@ created: 2026-12-09
 
 ## Scope
 
-**In scope:** the maintainer, at his keyboard, follows a runbook the orchestrator prepares: build the adapters for VS Code with Copilot from the round's tip, open a fresh repository in VS Code with Copilot's agent mode, and record what loads. The record is a dogfood-style file at `docs/reviews/2026-12-09-dogfood/vscode-copilot.md` naming the date, the VS Code and Copilot versions, the commit installed from, the exact commands, and these observations:
+**In scope:** the maintainer, at the keyboard, follows a runbook the orchestrator prepares: build the adapters for VS Code with Copilot from the round's tip, open a fresh repository in VS Code with Copilot's agent mode, and record what loads. The record is a dogfood-style file at `docs/reviews/2026-12-09-dogfood/vscode-copilot.md` naming the date, the VS Code and Copilot versions, the commit installed from, the exact commands, and these observations:
 
 1. Whether Copilot lists or uses the kit's instructions and skills at all, and from which file.
 2. Whether a named skill (`sitrep`, then `grill`) is followed when asked for by name.
