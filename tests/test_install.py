@@ -2637,6 +2637,120 @@ class UninstallSurvivesAPartialRecordTests(unittest.TestCase):
                         f"_validate_manifest does not require: read it through .get()")
 
 
+class UninstallReportsBothFailuresTests(unittest.TestCase):
+    """bug-0137, item 3: a removal error and a record error, and the person sees both.
+
+    `uninstall()` saves the record after a removal fails (bug-0053). When that save fails
+    too, the record error replaced the removal error and `main()` printed only the record
+    error, so the error that explains what is left on disk was lost. The removal failure is
+    induced at `_rm` and the record failure at `os.replace`, the two boundaries a real run
+    fails at.
+    """
+
+    def setUp(self):
+        self._tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self._tmp.cleanup)
+        self.root = Path(self._tmp.name)
+        self.home = self.root / "home"
+        real_manifest = inst.MANIFEST
+        inst.MANIFEST = self.root / "manifest.json"
+        self.addCleanup(lambda: setattr(inst, "MANIFEST", real_manifest))
+        self.entries = []
+        for name in ("a-skill", "b-skill"):
+            target = self.home / ".claude" / "skills" / name
+            target.mkdir(parents=True)
+            (target / "SKILL.md").write_text("placed by the test\n", encoding="utf-8")
+            self.entries.append({"target": str(target), "tool": "claude", "name": name,
+                                 "mode": "copy"})
+        inst.MANIFEST.write_text(json.dumps({"entries": self.entries}, indent=2),
+                                 encoding="utf-8")
+        self.doomed = Path(self.entries[1]["target"])
+        self.removal = OSError(13, "permission denied")
+
+    def _fail_removal_with(self, error):
+        real_rm = inst._rm
+
+        def rm(target):
+            if Path(target) == self.doomed:
+                raise error
+            return real_rm(target)
+
+        patcher = mock.patch.object(inst, "_rm", side_effect=rm)
+        patcher.start()
+        self.addCleanup(patcher.stop)
+
+    def _fail_record_write(self):
+        patcher = mock.patch.object(inst.os, "replace",
+                                    side_effect=OSError(28, "No space left on device"))
+        patcher.start()
+        self.addCleanup(patcher.stop)
+
+    def _uninstall(self):
+        with contextlib.redirect_stdout(io.StringIO()):
+            inst.uninstall(self.home, dry=False)
+
+    def test_both_failures_raise_one_record_error_that_leads_with_the_removal(self):
+        self._fail_removal_with(self.removal)
+        self._fail_record_write()
+
+        with self.assertRaises(inst.ManifestWriteError) as caught:
+            self._uninstall()
+
+        message = str(caught.exception)
+        self.assertIs(self.removal, caught.exception.__cause__,
+                      "the removal error is not the cause in the traceback chain")
+        self.assertIn(str(self.doomed), message, "the removal's target is not named")
+        self.assertIn("permission denied", message, "the removal error is not shown")
+        self.assertIn("No space left on device", message, "the record error is not shown")
+        self.assertLess(message.index(str(self.doomed)),
+                        message.index("Could not write the install record"),
+                        "the record error comes before the removal that started it")
+        self.assertLess(message.index("permission denied"),
+                        message.index("No space left on device"))
+
+    def test_main_prints_both_failures_in_order_and_exits_2(self):
+        self._fail_removal_with(self.removal)
+        self._fail_record_write()
+
+        buf = io.StringIO()
+        with contextlib.redirect_stdout(buf), contextlib.redirect_stderr(buf):
+            code = inst.main(["--uninstall", "--home", str(self.home),
+                              "--record", str(inst.MANIFEST)])
+
+        out = buf.getvalue()
+        self.assertEqual(2, code, out)
+        self.assertNotIn("Traceback", out)
+        self.assertIn("permission denied", out, "the removal error was lost")
+        self.assertLess(out.index("permission denied"),
+                        out.index("Could not write the install record"), out)
+
+    def test_a_removal_error_alone_with_the_record_saved_propagates_unchanged(self):
+        # The one failure the fix must not touch: the record is saved, so the removal
+        # error is the whole story and reaches the caller as itself.
+        self._fail_removal_with(self.removal)
+
+        with self.assertRaises(OSError) as caught:
+            self._uninstall()
+
+        self.assertIs(self.removal, caught.exception)
+        self.assertNotIsInstance(caught.exception, inst.ManifestWriteError)
+        self.assertEqual([self.entries[1]["target"]],
+                         [e["target"] for e in json.loads(
+                             inst.MANIFEST.read_text(encoding="utf-8"))["entries"]])
+
+    def test_an_interrupt_is_not_paired_with_the_record_error(self):
+        # Only an `Exception` is paired. An interrupt is not a removal error to explain
+        # what is left on disk, and it is not folded into an `OSError` a caller may catch.
+        self._fail_removal_with(KeyboardInterrupt())
+        self._fail_record_write()
+
+        with self.assertRaises(inst.ManifestWriteError) as caught:
+            self._uninstall()
+
+        self.assertNotIsInstance(caught.exception.__cause__, KeyboardInterrupt)
+        self.assertNotIn(str(self.doomed), str(caught.exception))
+
+
 class OrphanedRecordTests(unittest.TestCase):
     """chore-0082 item 2: a record of an install whose home is gone too.
 
@@ -3707,6 +3821,45 @@ class RecordFlagTests(_FixtureKit):
                          [p.name for p in self.default.parent.iterdir()
                           if p.name.startswith(self.default.name)],
                          "the temporary file was left beside the record")
+
+    def test_the_record_write_error_advises_on_the_cause_it_has(self):
+        # bug-0137, item 2: every record-write failure ended "Close whatever holds the
+        # file open", which fits only the Windows refusals the retry loop recognises. A
+        # full disk or a read-only directory sent the person after a lock that does not
+        # exist. WinError 5 is in the retry set but also means access denied or a
+        # read-only file, so its advice names both causes. Windows error numbers are set
+        # as an attribute, so every row runs on every operating system.
+        lock = r"(?i)close whatever holds the file open"
+        no_winerror = OSError(28, "No space left on device")
+        denied = OSError(13, "Permission denied")
+        disk_full = OSError(28, "There is not enough space on the disk")
+        disk_full.winerror = 112    # ERROR_DISK_FULL: not a refusal the loop retries
+        rows = [
+            ("sharing violation, WinError 32", self._sharing_violation(32),
+             [lock], []),
+            ("access denied, WinError 5", self._sharing_violation(5),
+             [lock, r"(?i)read-only"], []),
+            ("full disk, no winerror", no_winerror,
+             [r"(?i)writable", r"(?i)space"], [lock]),
+            ("permission denied, no winerror", denied,
+             [r"(?i)writable", r"(?i)space"], [lock]),
+            ("full disk, WinError 112", disk_full,
+             [r"(?i)writable", r"(?i)space"], [lock]),
+        ]
+        for label, error, present, absent in rows:
+            with self.subTest(label):
+                with mock.patch.object(inst.os, "replace", side_effect=error), \
+                        mock.patch("time.sleep"):
+                    with self.assertRaises(inst.ManifestWriteError) as caught:
+                        inst.save_manifest([{"name": "new",
+                                             "target": str(self.root / "new")}], False)
+                message = str(caught.exception)
+                self.assertIn(str(self.default), message)
+                for pattern in present:
+                    self.assertRegex(message, pattern)
+                for pattern in absent:
+                    self.assertNotRegex(message, pattern,
+                                        "advice about a lock for an error no lock causes")
 
     def test_the_record_and_its_temporary_file_are_both_gitignored(self):
         # chore-0140 (R8-02): the atomic write's temporary file sits beside the record
