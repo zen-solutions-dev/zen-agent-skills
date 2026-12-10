@@ -1185,6 +1185,8 @@ def _unedited_placement(target: Path, entry) -> bool:
     to keep. False for anything else: a link pointing elsewhere, or a copy changed since.
     """
     if target.is_symlink():
+        if _link_text_names(target, entry.get("source")):
+            return True
         try:
             points_to = target.resolve()
         except OSError:
@@ -1196,6 +1198,30 @@ def _unedited_placement(target: Path, entry) -> bool:
     if not recorded:
         return True
     return digest_tree(target) == recorded
+
+
+def _link_text_names(target: Path, source) -> bool:
+    """Whether the link at `target` holds exactly the path the record names as its source.
+
+    A link this tool made holds the source path it recorded, so reading the link's own text
+    settles where it points without resolving anything. Resolving is not enough on its own
+    for a dangling link: on Windows, where a path may carry a short (8.3) name, resolving a
+    link whose source is gone and resolving the recorded source can give two spellings of
+    one path (round 9's CI, PR #129). False when either side cannot be read.
+    """
+    if not source:
+        return False
+    try:
+        text = os.readlink(target)
+    except (OSError, ValueError):
+        return False
+    if text.startswith("\\\\?\\"):
+        text = text[4:]
+
+    def norm(path: str) -> str:
+        return os.path.normcase(os.path.normpath(path))
+
+    return norm(text) == norm(str(source))
 
 
 def _recorded_link(target: Path, points_to, manifest) -> bool:
