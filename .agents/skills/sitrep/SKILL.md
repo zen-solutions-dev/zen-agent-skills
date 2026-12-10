@@ -15,7 +15,7 @@ Report the state of one repository from what the repository itself records, so t
 status report written from memory goes wrong in both directions and nothing marks which way; this
 reads the tracked quest files and says what they say.
 
-It was built in stages. This body describes what the board does as of 2026-11-30: what waits on
+It was built in stages. This body describes what the board does as of 2026-12-09: what waits on
 you, what is in flight, what is blocked, what changed since you last caught up, and the figures a
 repository declares, each with its tier.
 

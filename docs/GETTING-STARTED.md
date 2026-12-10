@@ -19,7 +19,7 @@ The kit does not build a product for you by itself. It gives you a repeatable wa
 
 ## Install for your tool
 
-This is the short version. Each tool below needs a step or two; the [installation reference](INSTALL.md) has the detail, the options, and what to do when something goes wrong. Every route except the Claude Code plugin needs Git and Python 3.11 or newer (see [Before you begin](#before-you-begin)).
+This is the short version. Each tool below needs a step or two; the [installation reference](INSTALL.md) has the detail, the options, and what to do when something goes wrong. Every route except the Claude Code plugin needs Python 3.11 or newer, and Git unless you download the release as a zip (see [Before you begin](#before-you-begin)).
 
 ### Get the release
 
@@ -96,9 +96,9 @@ These ship in the default install, so they are there whichever route you took. A
 The repository contains:
 
 - Reusable agent skills in [`.agents/skills/`](../.agents/skills/).
-- A Claude Code plugin marketplace in [`.claude-plugin/`](../.claude-plugin/), which updates itself.
+- A Claude Code plugin marketplace in [`.claude-plugin/`](../.claude-plugin/), regenerated whenever a skill changes (the installation reference covers turning on updates).
 - An installer for Claude Code and OpenCode in [`scripts/install.py`](../scripts/install.py).
-- Project adapters for Cursor and VS Code or Copilot in [`scripts/build-adapters.py`](../scripts/build-adapters.py).
+- Project adapters for Cursor, VS Code or Copilot, and Codex in [`scripts/build-adapters.py`](../scripts/build-adapters.py).
 - A skill checker in [`scripts/validate-skills.py`](../scripts/validate-skills.py).
 - A work-tracking system with quests (one file per piece of work), a roadmap, and a changelog.
 - Documentation for both people and agents, including the [architecture guide](ARCHITECTURE.md) and [skill catalog](CATALOG.md).
@@ -298,7 +298,7 @@ A healthy first-project loop looks like this:
 3. Let the assistant build it, test-first where it can (`tdd`).
 4. Ask for a review (`house-review`) and how it was checked.
 5. Try the result yourself.
-6. Run a retro (`retro`) when something needed correcting, so it does not need correcting twice.
+6. Run a retro (`retro`) when something needed correcting, so it does not need correcting twice (in the plugin, or `--profile all` with the installer).
 
 Small loops keep you in charge and make it easier to notice when the project is heading in the wrong direction.
 
