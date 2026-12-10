@@ -86,6 +86,7 @@ Contents, derived from the task log (2026-07-23 to 2026-07-29, now in [`docs/his
 
 ## Task log
 
+- [x] (2026-12-09) Closed [`bug-0137`](.quests/done/bug-0137-three-small-install-and-check-message-defects.md): `run-checks.py`'s summary line is PEP 8 clean; `install.py`'s record-write error advises on its cause (a lock only for a sharing refusal); a failed `uninstall` whose record save also fails reports both errors, removal first, exit 2.
 - [x] (2026-12-09) Closed [`chore-0142`](.quests/done/chore-0142-remove-the-r2-10-aliases.md): **adopter-facing break** for v0.3.0: the `R2-10` aliases are removed. `new-task`, `.tasks/` and `tracker: tasks` are errors naming the fix; `sitrep` and the publisher stop reading `.tasks/`; an edited `new-task` copy is kept. One fix round.
 - [x] (2026-12-09) Closed [`chore-0143`](.quests/done/chore-0143-refresh-the-getting-started-guide-for-v0-3-0.md): [the getting-started guide](docs/GETTING-STARTED.md) refreshed for v0.3.0: a short install for each tool near the top, the reader pointed at the `v0.3.0` tag, five first skills to try, and every emoji removed (the maintainer's choice); emoji-era anchors fixed.
 - [x] (2026-12-09) Closed [`chore-0145`](.quests/done/chore-0145-research-whether-xcode-agents-load-skills.md): [research note](docs/reviews/2026-12-09-xcode-research.md) on Xcode's hosted Claude Agent and Codex: they read skills from `~/Library/Developer/Xcode/CodingAssistant/`, which no install target reaches; the plugin route is untested; a Mac run must settle six open points.

@@ -2,7 +2,7 @@
 id: bug-0137
 title: Fix three small message and error-handling defects round 8's verifier left in install.py and run-checks.py
 type: bug
-status: open
+status: done
 priority: P2
 parent: "ROADMAP Campaign A item 11: Ready to share v0.3.0"
 depends_on: []
@@ -19,8 +19,8 @@ created: 2026-12-09
 
 `chore-0140`'s verifier (round 8, 2026-12-09) passed that quest and left three small findings, recorded in round 8's handoff as owed:
 
-1. [`scripts/run-checks.py`](../scripts/run-checks.py) builds its summary with `skipped =(f", ...` (near line 1104): a dropped space, PEP 8 E225. Cosmetic, but the file is the acceptance command.
-2. [`scripts/install.py`](../scripts/install.py)'s `ManifestWriteError` message (near line 538) always ends "Close whatever holds the file open and run the same command again." That advice fits only a Windows sharing refusal (the `winerror` values the retry loop already recognises). A full disk, a read-only directory or a permission error gets the same advice, which sends the person after a lock that does not exist.
+1. [`scripts/run-checks.py`](../../scripts/run-checks.py) builds its summary with `skipped =(f", ...` (near line 1104): a dropped space, PEP 8 E225. Cosmetic, but the file is the acceptance command.
+2. [`scripts/install.py`](../../scripts/install.py)'s `ManifestWriteError` message (near line 538) always ends "Close whatever holds the file open and run the same command again." That advice fits only a Windows sharing refusal (the `winerror` values the retry loop already recognises). A full disk, a read-only directory or a permission error gets the same advice, which sends the person after a lock that does not exist.
 3. `uninstall` (near line 1440) saves the record in a `finally:` block. When a removal raises and the `save_manifest` call in `finally` then raises `ManifestWriteError`, the second exception replaces the first, and `main` prints only the record error. The removal error that started it is lost to the person, although it is the one that explains what is left on disk.
 
 ## Scope
