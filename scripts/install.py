@@ -1641,8 +1641,11 @@ def _check_entry(entry) -> tuple:
         return "diverged", f"the installed target is gone: {target}"
     if not source.is_dir():
         renamed = RENAMED_SKILLS.get(entry.get("name", ""))
+        # Since `chore-0142` the retire loop keeps an edited copy, so the hint says which
+        # copy a placing run retires rather than promising to retire this one.
         hint = (f" The skill was renamed {renamed!r}: an install run that places "
-                f"{renamed!r} retires this one." if renamed else "")
+                f"{renamed!r} retires this copy if it is unedited, and keeps it if it was "
+                f"edited since it was placed." if renamed else "")
         return "error", (f"the kit no longer has a source at {source}, so the installed "
                          f"copy cannot be compared against anything.{hint}")
     tool = entry.get("tool", "")

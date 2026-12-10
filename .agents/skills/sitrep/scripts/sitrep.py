@@ -136,6 +136,12 @@ NOTICE_BOTH_TRACKERS = ("both .quests/ and .tasks/ are tracked: the board reads 
 NOTICE_OLD_TRACKER = ("{count} under .tasks/, the tracker's old name, went unread: v0.3.0 removed "
                       "the old name, so waiting on you and blocked are not known; move it with "
                       "git mv .tasks .quests")
+# A tracked `.quests` link to `.tasks/`: `git mv .tasks .quests` cannot succeed while the link
+# is there, so the advice names the link first, as the validator's does.
+NOTICE_OLD_TRACKER_LINK = ("{count} under .tasks/, the tracker's old name, went unread through "
+                           "the .quests link to it: v0.3.0 removed the old name, so waiting on "
+                           "you and blocked are not known; remove the link with git rm .quests, "
+                           "then move the directory with git mv .tasks .quests")
 PROVENANCE_NOT_READ = "not read: the task files are under .tasks/, the tracker's old name"
 REASON_OPEN_QUESTION = "open question"
 REASON_HUMAN_EYE = "needs a human eye"
@@ -281,19 +287,25 @@ def read_tracker(top):
     A repository with nothing tracked under `.quests/` and no task file under `.tasks/` has no
     quest tracking, which is a notice and not an error: the board still reports what git can
     tell it (S-010). `.tasks/`, the tracker's old name, is never read since v0.3.0 (S-041 as
-    amended by `chore-0142`). With task files only there, the notice names the move and how many
-    went unread, and `known` is False, so the board shows its task counts as not known rather
-    than as a zero it never counted (S-042 as amended). Beside `.quests/`, a reworded notice
-    counts what went unread there. Only task-shaped files count, so a `.tasks` link to `.quests`,
-    which git tracks as one entry, raises nothing.
+    amended by `chore-0142`). With task files there and no task file under `.quests/`, the
+    notice names the move and how many went unread, and `known` is False, so the board shows its
+    task counts as not known rather than as a zero it never counted (S-042 as amended). That
+    holds whatever else `.quests/` holds: an empty scaffold with only a README, or a tracked
+    `.quests` link to `.tasks/`, which git lists as the one bare entry `.quests` and whose
+    notice names removing the link first. Beside task files under `.quests/`, a reworded notice
+    counts what went unread (S-041). Only task-shaped files count, so a `.tasks` link to
+    `.quests`, which git tracks as one entry, raises nothing.
     """
     listed = [p for p in git(top, "ls-files", "-z", "--", TRACKER_DIR).split("\0") if p]
     unread = [p for p in git(top, "ls-files", "-z", "--", OLD_TRACKER_DIR).split("\0")
               if OLD_TASK_PATH_RE.match(p)]
-    if not listed:
+    if not any(TASK_PATH_RE.match(p) for p in listed):
         if unread:
-            return [], [NOTICE_OLD_TRACKER.format(count=_files(len(unread)))], False
-        return [], [NOTICE_NO_TASKS], True
+            notice = NOTICE_OLD_TRACKER_LINK if TRACKER_DIR in listed else NOTICE_OLD_TRACKER
+            return [], [notice.format(count=_files(len(unread)))], False
+        if not listed:
+            return [], [NOTICE_NO_TASKS], True
+        return [], [], True
     tasks, notices = [], []
     if unread:
         notices.append(NOTICE_BOTH_TRACKERS.format(count=_files(len(unread))))

@@ -229,7 +229,7 @@ was re-derived.
 
 ## Amended by feat-0101, 2026-11-25, by the implementer, not re-audited
 
-The rename from tasks to quests (maintainer decision R2-4) amended the contract: `quests` joins the `tracker` set, `tasks` stays as its alias, and the validator names the directory it sits in. These rows supersede the S-007, S-008 and S-033 rows above for the amended clauses; like the fix rounds above, they are the implementer's, and wait on a fresh audit (`A7`) and the maintainer's re-approval of the amendment.
+The rename from tasks to quests (maintainer decision R2-4) amended the contract: `quests` joins the `tracker` set, `tasks` stays as its alias, and the validator names the directory it sits in. (2026-12-09: `chore-0142` removed the `tasks` alias under decision R2-10; the rows below record that removal where they cite it.) These rows supersede the S-007, S-008 and S-033 rows above for the amended clauses; like the fix rounds above, they are the implementer's, and wait on a fresh audit (`A7`) and the maintainer's re-approval of the amendment.
 
 | Section | Element | Status | Implementation | Evidence |
 |---|---|---|---|---|

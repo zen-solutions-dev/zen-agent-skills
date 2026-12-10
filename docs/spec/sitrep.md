@@ -82,11 +82,15 @@ record.
 
 **Amended 2026-12-09 by `chore-0142`**, under maintainer decision R2-10 (v0.2.0 warns, v0.3.0
 removes the old names) and the shape the maintainer approved on 2026-12-09, **pending the
-maintainer's re-approval.** `.tasks/` is no longer read. With task files only under `.tasks/`, the
-board carries a notice naming the move, `git mv .tasks .quests`, and how many files went unread, and
-shows waiting on you and blocked as not known, tier White, never a Green zero: the maintainer's
-choice on 2026-12-09 (S-010 and S-042 as amended, and the White row under Evidence tiers). Beside
-`.quests/`, a reworded notice says how many files under `.tasks/` went unread (S-041 as amended).
+maintainer's re-approval.** `.tasks/` is no longer read. With task files under `.tasks/` and no
+task file under `.quests/`, the board carries a notice naming the move, `git mv .tasks .quests`, and
+how many files went unread, and shows waiting on you and blocked as not known, tier White, never a
+Green zero: the maintainer's choice on 2026-12-09 (S-010 and S-042 as amended, and the White row
+under Evidence tiers). "No task file under `.quests/`" includes a `.quests/` holding only a
+scaffolded README and a tracked `.quests` link to `.tasks/`, whose notice names removing the link
+before the move. Beside task files under `.quests/`, a reworded notice says how many files under
+`.tasks/` went unread (S-041 as amended). The two scenarios do not overlap: S-042 is the board with
+no task file under `.quests/`, S-041 the board with task files under both.
 Changed since you caught up counts a closure or an update only when the file's destination is
 under `.quests/`; `.tasks/` counts only as the source of a rename, so the commit that moves it
 closes nothing, and a file added under `.tasks/done/` closes nothing either. A `.tasks` link to
@@ -482,7 +486,8 @@ Added 2026-11-25 by `feat-0101`. Amended 2026-12-09 by `chore-0142`, pending the
 re-approval.
 
 - **Given** a repository that tracks task files under `.tasks/`, the tracker's name before the
-  rename to quests, beside `.quests/`
+  rename to quests, beside task files under `.quests/` (with no task file under `.quests/`, S-042
+  applies instead)
 - **When** the board is generated
 - **Then** only `.quests/` is read, and the board carries a notice saying how many files under
   `.tasks/` went unread and naming the fix: finish the move with `git mv` into `.quests/`
@@ -499,12 +504,15 @@ re-approval.
 Added 2026-11-25 by `feat-0103`. Amended 2026-12-09 by `chore-0142`, pending the maintainer's
 re-approval.
 
-- **Given** a repository with task files tracked only under `.tasks/`
+- **Given** a repository with task files tracked under `.tasks/` and no task file tracked under
+  `.quests/`: no `.quests/` at all, a `.quests/` holding only a scaffolded README or other non-task
+  files, or a tracked `.quests` link to `.tasks/`
 - **When** the board is generated
 - **Then** the board carries a notice saying how many files under `.tasks/` went unread and that
-  v0.3.0 removed the old name, naming the fix: `git mv .tasks .quests`
+  v0.3.0 removed the old name, naming the fix: `git mv .tasks .quests`, preceded, when `.quests` is
+  a tracked link to `.tasks/`, by removing that link (`git rm .quests`)
 - **And** it shows waiting on you and blocked as not known, tier White, never as a Green zero, and
-  does not carry the notice `no task tracking`
+  carries neither the notice `no task tracking` nor S-041's notice for task files under both
 - **And** a repository tracking files only under `.quests/` carries no such notice
 
 ### Scenario S-043: zen-config's base branch is used when `.sitrep.json` names none
