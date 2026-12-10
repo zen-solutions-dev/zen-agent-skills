@@ -19,6 +19,7 @@ import re
 import shutil
 import stat
 import tempfile
+import tokenize
 import unittest
 from pathlib import Path
 from unittest import mock
@@ -649,6 +650,29 @@ class SummaryTests(unittest.TestCase):
         buf = io.StringIO()
         rc.run_all([gate("a", "one")], stub_runner({}), buf)
         self.assertIn("necessary but not sufficient", buf.getvalue())
+
+    def test_every_assignment_in_the_acceptance_command_is_spaced_evenly(self):
+        # bug-0137, item 1: the summary line read `skipped =(f"...`, a space on one side of
+        # `=` only (pycodestyle E225). The file is the acceptance command, so it is held to
+        # PEP 8 here without pycodestyle, which the kit does not depend on. A keyword
+        # argument (`a=b`) is spaced on neither side and an assignment (`a = b`) on both;
+        # one side only is the defect. Tokenized, so an `=` inside a string is not read.
+        path = REPO_ROOT / "scripts" / "run-checks.py"
+        with path.open("rb") as handle:
+            tokens = [t for t in tokenize.tokenize(handle.readline)
+                      if t.type not in (tokenize.NL, tokenize.COMMENT,
+                                        tokenize.ENCODING)]
+        uneven = []
+        for before, tok, after in zip(tokens, tokens[1:], tokens[2:]):
+            if tok.type != tokenize.OP or tok.string != "=":
+                continue
+            spaced_before = (before.end[0] != tok.start[0]
+                             or tok.start[1] > before.end[1])
+            spaced_after = (after.start[0] != tok.end[0]
+                            or after.start[1] > tok.end[1])
+            if spaced_before != spaced_after:
+                uneven.append(f"line {tok.start[0]}: {tok.line.strip()}")
+        self.assertEqual([], uneven, "an `=` spaced on one side only (PEP 8 E225)")
 
     def test_agents_md_states_the_bound_in_those_words(self):
         # S-006's second half, and S-007's. The bound has to be where an agent reads the

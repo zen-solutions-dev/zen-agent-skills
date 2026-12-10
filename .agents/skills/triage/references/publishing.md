@@ -149,8 +149,9 @@ that issue's current title, is read before any apply. A marker naming another fi
 ## What is never published
 
 - Anything while publishing is off: `publish` absent or `none`, `publish_repo` absent or
-  malformed, a tracker other than `quests` (or its old name `tasks`), a file that does not
-  parse, or a validator from before publishing.
+  malformed, a tracker other than `quests` (`tasks`, its old name, was
+  removed in v0.3.0), a tracker still in `.tasks/`, a file that does not parse, or a validator
+  from before publishing.
 - A quest or a spec whose frontmatter sets `private: true`. One made private after it was
   published keeps its issue as it was, reported, never edited or closed.
 - A quest file `.quests/validate.py` reports an error against; fix it and publish again.

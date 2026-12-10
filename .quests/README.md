@@ -2,7 +2,7 @@
 
 Atomic, agent-assignable work. One file per quest. This directory is the 1,000-foot layer of the work-altitude model; strategy lives one level up in [`../ROADMAP.md`](../ROADMAP.md), and finished work is logged in [`../CHANGELOG.md`](../CHANGELOG.md). The full model is in [`../AGENTS.md`](../AGENTS.md).
 
-This directory was `.tasks/` until 2026-11-25, when the kit renamed tasks to quests (`feat-0101`); completed files keep their ids, and the kit's tools still read `.tasks/` in a repository that has not moved.
+This directory was `.tasks/` until 2026-11-25, when the kit renamed tasks to quests (`feat-0101`); completed files keep their ids. The kit's tools read `.tasks/` as an alias until v0.3.0 removed it (`chore-0142`); a repository that has not moved runs `git mv .tasks .quests`.
 
 ## For an assigned agent
 

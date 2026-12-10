@@ -68,11 +68,19 @@ SCHEMA_VERSION = 1
 TIERS = ("white", "green", "blue", "purple", "gold")
 TIER_NAMES = {tier: tier.capitalize() for tier in TIERS}
 
-# The tracker directory, `.quests/`, and its name before the rename to quests (feat-0101),
-# `.tasks/`, which a repository scaffolded earlier may still use. Both are read.
-TRACKER_DIRS = (".quests", ".tasks")
-TASK_PATH_RE = re.compile(r"^\.(?:quests|tasks)/(?:done/)?([a-z]+-\d{4})-[^/]+\.md$")
-DONE_PATH_RE = re.compile(r"^\.(?:quests|tasks)/done/")
+# The tracker directory, `.quests/`. Its name before the rename to quests (feat-0101),
+# `.tasks/`, was read as an alias until v0.3.0 removed it (R2-10, `chore-0142`). It is listed
+# only to count what goes unread and, in the changed-since diff, as the source of a rename, so a
+# commit that moves it to `.quests/` is recognised as a move rather than as files arriving.
+TRACKER_DIR = ".quests"
+OLD_TRACKER_DIR = ".tasks"
+TRACKER_DIRS = (TRACKER_DIR, OLD_TRACKER_DIR)
+TASK_PATH_RE = re.compile(r"^\.quests/(?:done/)?([a-z]+-\d{4})-[^/]+\.md$")
+DONE_PATH_RE = re.compile(r"^\.quests/done/")
+# A task file under the old name, counted for the notice and never read. A rename's source may
+# sit under either `done/`, so the history diff asks this of it.
+OLD_TASK_PATH_RE = re.compile(r"^\.tasks/(?:done/)?[a-z]+-\d{4}-[^/]+\.md$")
+ANY_DONE_PATH_RE = re.compile(r"^\.(?:quests|tasks)/done/")
 TASK_ID_RE = re.compile(r"\b[a-z]+-\d{4}\b")
 FRONTMATTER_RE = re.compile(r"\A---\r?\n(.*?)\r?\n---[ \t]*(?:\r?\n|\Z)", re.S)
 FIELD_RE = re.compile(r"^([A-Za-z_][A-Za-z0-9_]*):[ \t]*(.*)$")
@@ -120,11 +128,30 @@ NOTICE_BASE_NONE = "no base branch: docs/agents/zen.md sets base_branch: none"
 NOTICE_ZEN_UNPARSED = ("docs/agents/zen.md could not be parsed, so its base_branch was not used: "
                        "python .quests/validate.py shows why")
 NOTICE_RESET = "watermark reset"
-NOTICE_BOTH_TRACKERS = ("both .quests/ and .tasks/ are tracked: the board reads them together, so "
-                        "finish the move with git mv of what is left in .tasks/ into .quests/")
-# The old name is an alias (R2-10, feat-0103); the versions were named at the round 2 close.
-NOTICE_OLD_TRACKER = (".tasks/ is the tracker's old name, read as an alias (v0.2.0 warns; v0.3.0 "
-                      "removes the old names): move it with git mv .tasks .quests")
+# The old name went in v0.3.0 (R2-10, `chore-0142`; v0.2.0 warned, `feat-0103`). Each notice
+# says how many task files went unread, so nobody takes a short board for a complete one.
+NOTICE_BOTH_TRACKERS = ("both .quests/ and .tasks/ are tracked: the board reads only .quests/, so "
+                        "{count} under .tasks/ went unread; finish the move with git mv of what is "
+                        "left in .tasks/ into .quests/")
+NOTICE_OLD_TRACKER = ("{count} under .tasks/, the tracker's old name, went unread: v0.3.0 removed "
+                      "the old name, so waiting on you and blocked are not known; move it with "
+                      "git mv .tasks .quests")
+# A tracked `.quests` link to `.tasks/`: `git mv .tasks .quests` cannot succeed while the link
+# is there, so the advice names the link first, as the validator's does.
+NOTICE_OLD_TRACKER_LINK = ("{count} under .tasks/, the tracker's old name, went unread through "
+                           "the .quests link to it: v0.3.0 removed the old name, so waiting on "
+                           "you and blocked are not known; remove the link with git rm .quests, "
+                           "then move the directory with git mv .tasks .quests")
+# Any other tracked `.quests` entry that is not a directory (a plain file, a submodule) is the
+# same bare entry to `git ls-files` and blocks the move the same way, but is not a link
+# (`chore-0148`), so only a mode 120000 entry gets the notice above.
+NOTICE_OLD_TRACKER_NOT_DIR = ("{count} under .tasks/, the tracker's old name, went unread: a "
+                              ".quests entry that is not a directory hides the tracker, and "
+                              "v0.3.0 removed the old name, so waiting on you and blocked are "
+                              "not known; remove the entry with git rm .quests, then move the "
+                              "directory with git mv .tasks .quests")
+SYMLINK_MODE = "120000"
+PROVENANCE_NOT_READ = "not read: the task files are under .tasks/, the tracker's old name"
 REASON_OPEN_QUESTION = "open question"
 REASON_HUMAN_EYE = "needs a human eye"
 LABEL_UNTRACKED = "untracked"
@@ -253,23 +280,60 @@ def parse_task(rel, text):
     }
 
 
-def load_tasks(top):
-    """Every tracked task file, parsed, plus any notice the reading raised.
+def _files(count):
+    return f"{count} file{'' if count == 1 else 's'}"
 
-    A repository with nothing tracked under `.quests/` (or `.tasks/`) has no quest tracking,
-    which is a notice and not an error: the board still reports what git can tell it (S-010).
-    Files tracked under both names are a move left half done, which is a notice too (S-041), and
-    any file tracked under the old name carries a notice that the alias expires (S-042).
+
+def load_tasks(top):
+    """Every tracked task file under `.quests/`, parsed, plus any notice the reading raised."""
+    tasks, notices, _ = read_tracker(top)
+    return tasks, notices
+
+
+def index_mode(top, rel):
+    """The mode git's index records for the entry at exactly `rel`, or "" when it has none."""
+    for entry in git(top, "ls-files", "-s", "-z", "--", rel).split("\0"):
+        info, _, path = entry.partition("\t")
+        if path == rel:
+            return info.split(" ", 1)[0]
+    return ""
+
+
+def read_tracker(top):
+    """(tasks, notices, known): the tracked task files and whether the board can count them.
+
+    A repository with nothing tracked under `.quests/` and no task file under `.tasks/` has no
+    quest tracking, which is a notice and not an error: the board still reports what git can
+    tell it (S-010). `.tasks/`, the tracker's old name, is never read since v0.3.0 (S-041 as
+    amended by `chore-0142`). With task files there and no task file under `.quests/`, the
+    notice names the move and how many went unread, and `known` is False, so the board shows its
+    task counts as not known rather than as a zero it never counted (S-042 as amended). That
+    holds whatever else `.quests/` holds: an empty scaffold with only a README, or a tracked
+    `.quests` link to `.tasks/`, which git lists as the one bare entry `.quests` and whose
+    notice names removing the link first. A bare `.quests` entry that is not a link (a plain
+    file, a submodule) gets a notice that names removing the entry first, without calling it a
+    link (`chore-0148`). Beside task files under `.quests/`, a reworded notice counts what went
+    unread (S-041). Only task-shaped files count, so a `.tasks` link to `.quests`, which git
+    tracks as one entry, raises nothing.
     """
-    listed = [p for p in git(top, "ls-files", "-z", "--", *TRACKER_DIRS).split("\0") if p]
-    if not listed:
-        return [], [NOTICE_NO_TASKS]
+    listed = [p for p in git(top, "ls-files", "-z", "--", TRACKER_DIR).split("\0") if p]
+    unread = [p for p in git(top, "ls-files", "-z", "--", OLD_TRACKER_DIR).split("\0")
+              if OLD_TASK_PATH_RE.match(p)]
+    if not any(TASK_PATH_RE.match(p) for p in listed):
+        if unread:
+            if TRACKER_DIR not in listed:
+                notice = NOTICE_OLD_TRACKER
+            elif index_mode(top, TRACKER_DIR) == SYMLINK_MODE:
+                notice = NOTICE_OLD_TRACKER_LINK
+            else:
+                notice = NOTICE_OLD_TRACKER_NOT_DIR
+            return [], [notice.format(count=_files(len(unread)))], False
+        if not listed:
+            return [], [NOTICE_NO_TASKS], True
+        return [], [], True
     tasks, notices = [], []
-    tops = {rel.split("/", 1)[0] for rel in listed}
-    if tops >= set(TRACKER_DIRS):
-        notices.append(NOTICE_BOTH_TRACKERS)
-    if ".tasks" in tops:
-        notices.append(NOTICE_OLD_TRACKER)
+    if unread:
+        notices.append(NOTICE_BOTH_TRACKERS.format(count=_files(len(unread))))
     for rel in sorted(listed):
         if not TASK_PATH_RE.match(rel):
             continue
@@ -282,7 +346,7 @@ def load_tasks(top):
             notices.append(f"task file could not be read: {rel} ({exc.__class__.__name__})")
             continue
         tasks.append(parse_task(rel, text))
-    return tasks, notices
+    return tasks, notices, True
 
 
 def priority_rank(priority):
@@ -513,10 +577,12 @@ def changes_since(top, base):
     """What changed between `base` and HEAD: how many commits, which tasks closed, which updated.
 
     `base` may be `EMPTY_TREE`, for a first look over a repository younger than the window, and then
-    the whole history counts. A task is closed when its file arrives under `.quests/done/` (or
-    `.tasks/done/`) in the range, and updated when its file changed in place outside it. A file
-    already done that only moved between the two directory names is neither. Ids come from the file names,
-    which the kit's validator keeps equal to each file's `id`.
+    the whole history counts. A task is closed when its file arrives under `.quests/done/` in the
+    range, and updated when its file changed in place under `.quests/` outside it. Only a
+    destination under `.quests/` counts (`chore-0142`): `.tasks/`, the tracker's old name, is read
+    only as the source of a rename, so a file planted under `.tasks/done/` closes nothing, and a
+    file already done that only moved from `.tasks/done/` to `.quests/done/` is neither closed nor
+    updated. Ids come from the file names, which the kit's validator keeps equal to each file's `id`.
     """
     if not base:
         return {"commits": 0, "closed": [], "updated": []}
@@ -531,8 +597,8 @@ def changes_since(top, base):
         code, path = parts[0][:1], parts[-1]
         match = TASK_PATH_RE.match(path)
         if not match:
-            continue
-        moved_done = code == "R" and bool(DONE_PATH_RE.match(parts[1]))
+            continue  # includes every destination under `.tasks/`
+        moved_done = code == "R" and bool(ANY_DONE_PATH_RE.match(parts[1]))
         if DONE_PATH_RE.match(path) and code in ("A", "R", "C") and not moved_done:
             closed.add(match.group(1))
         elif code == "M" and not DONE_PATH_RE.match(path):
@@ -565,6 +631,15 @@ def count_figure(name, entries, default):
     return {"name": name, "value": len(entries),
             "tier": lowest_tier([e.get("tier") for e in entries], default),
             "provenance": "count of board entries"}
+
+
+def unknown_figure(name):
+    """A count the board could not make: no value, tier White, and the reason as provenance.
+
+    Used when the task files sit under `.tasks/`, which is not read (`chore-0142`). A Green zero
+    there would say nothing waits on the person, which nobody counted.
+    """
+    return {"name": name, "value": None, "tier": "white", "provenance": PROVENANCE_NOT_READ}
 
 
 def load_config(top):
@@ -869,7 +944,7 @@ def build_board(repo=".", *, since=None, integration=None, now=None):
     repository, revision = repository_facts(repo)
     top = repository["path"]
     config, notices = load_config(top)
-    tasks, task_notices = load_tasks(top)
+    tasks, task_notices, tasks_known = read_tracker(top)
     notices += task_notices
     waiting, blocked, planned = classify(tasks)
     in_flight = worktree_entries(top)
@@ -884,9 +959,12 @@ def build_board(repo=".", *, since=None, integration=None, now=None):
     notices += figure_notices
     base, kind, since_notices = resolve_since(top, revision, since, now)
     notices += since_notices
-    figures = [
-        count_figure("waiting on you", waiting, "green"),
-        count_figure("blocked", blocked, "green"),
+    if tasks_known:
+        task_figures = [count_figure("waiting on you", waiting, "green"),
+                        count_figure("blocked", blocked, "green")]
+    else:
+        task_figures = [unknown_figure("waiting on you"), unknown_figure("blocked")]
+    figures = task_figures + [
         count_figure("in flight", in_flight, "purple"),
     ] + ([chosen] if chosen else []) + declared
     return {
@@ -921,9 +999,10 @@ def main(argv=None):
     except SitrepError as exc:
         print(f"sitrep could not be produced: {exc}", file=sys.stderr)
         return 1
+    unknown = {f["name"] for f in board["figures"] if f.get("provenance") == PROVENANCE_NOT_READ}
     for title, key in (("waiting on you", "waiting"), ("in flight", "in_flight"),
                        ("blocked", "blocked")):
-        print(f"{title} ({len(board[key])})")
+        print(f"{title} ({'not known' if title in unknown else len(board[key])})")
         for entry in board[key]:
             print(f"  {_describe(entry)}")
     changed = board["changed"]
@@ -931,7 +1010,8 @@ def main(argv=None):
           f"closed {changed['closed']}, updated {changed['updated']}")
     print("figures")
     for figure in board["figures"]:
-        print(f"  {figure['name']}: {figure['value']}  [{TIER_NAMES[figure['tier']]}] "
+        value = "not known" if figure["name"] in unknown else figure["value"]
+        print(f"  {figure['name']}: {value}  [{TIER_NAMES[figure['tier']]}] "
               f"{figure['provenance']}")
     for notice in board["notices"]:
         print(f"notice: {notice}")

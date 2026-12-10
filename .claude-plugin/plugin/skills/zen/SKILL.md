@@ -21,7 +21,7 @@ Conventions: your answer follows [`house-style.md`](../../rules/house-style.md).
 
 ## How to answer
 
-1. **Place the person.** From what they said and what the repository shows (a `.quests/` directory, or `.tasks/`, its old name,
+1. **Place the person.** From what they said and what the repository shows (a `.quests/` directory,
    a spec under `docs/spec/`, an open branch, a failing command), name the stage they are in: no
    project yet, an idea, a plan, a build, a change to verify, a change to ship, or a look back.
    Look beyond the current checkout too: another worktree or an unmerged branch may already hold

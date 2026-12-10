@@ -95,6 +95,19 @@ refusing the replace while another process holds the file, after a short retry) 
 plain message naming the record and exit 2, the previous record unchanged; the `Exit code` row
 says so.
 
+**Amended 2026-12-09 (`chore-0142`), under maintainer decision R2-10 (v0.2.0 warns, v0.3.0 removes
+the old names) and the shape the maintainer approved on 2026-12-09, pending the maintainer's
+re-approval.** `S-030` changes in two places. Its first Then: `--skills` naming `new-task` anywhere
+in its list now refuses the whole run before placing anything, with exit 2 and a message naming
+`new-quest` and v0.3.0, where v0.2.0 warned and placed `new-quest`. The retire rule gains the
+edited-copy case: a placing run that places `new-quest` retires a recorded `new-task` placement only
+when it is unedited (its files match the recorded digests), is a link to the recorded source, or
+has no recorded digests (a v0.1.x record); any other is kept with its record and reported
+`kept (edited since placed)`, the maintainer's choice on 2026-12-09. The table of old and new names
+stays, read by the retire rule and by `--check`'s hint, which now says that a placing run retires an
+unedited copy and keeps an edited one. The `Exit code` row gains this refusal's exit 2. `status` is
+left as it is.
+
 **Amended 2026-07-28 (`bug-0003`) and re-approved by the author on 2026-07-28.** S-007 was scoped to
 the home it was given and S-012 was added. The original wording, "remove the recorded targets and empty the record",
 was satisfied by an implementation that removed every recorded target from every home ever installed
@@ -513,20 +526,27 @@ overwritten exists only as a branch.
   `S-005`, since it never named an install; and a key the tool does not recognise leaves a record
   valid, so a record written by a later version is not mistaken for damage.
 
-### Scenario S-030: a renamed skill's old name is an alias
+### Scenario S-030: a renamed skill's old name is refused, and its old placement retired
 
-Added 2026-11-25 by `feat-0101`.
+Added 2026-11-25 by `feat-0101`. Amended 2026-12-09 by `chore-0142`, pending the maintainer's
+re-approval.
 
 - **Given** a skill that was renamed, recorded in the tool's table of old and new names
-  (`new-task`, now `new-quest`)
-- **When** `--skills` names the old name
-- **Then** the tool warns that the skill was renamed, that the old name is an alias (v0.2.0 warns;
-  v0.3.0 removes the old names), and which name to use, and places the new one, with its closure, as if the
-  new name had been given.
+  (`new-task`, now `new-quest`), whose old name v0.3.0 removed
+- **When** `--skills` names the old name, anywhere in its list
+- **Then** the tool places nothing, says that the skill was renamed, that v0.3.0 removed the old
+  name, and which name to use (`--skills new-quest`), and exits 2, rather than reporting that no
+  skill has that name.
 - **And when** a placing run finds a target this tool recorded under the old name, in a tool
-  directory where the same run placed the new name
+  directory where the same run placed the new name, and the target is unedited: its files match the
+  digests the record holds, it is a link to the source the record names, or the record holds no
+  digests for it (a v0.1.x record)
 - **Then** it removes that target and its entry in the record, and reports it as `retired`, naming
   the new name; a target under the old name that the record does not name is left alone.
+- **And when** such a target was edited since it was placed: its files differ from the recorded
+  digests, or it is a link to somewhere other than the recorded source
+- **Then** it leaves the target and its record untouched and reports it as
+  `kept (edited since placed)`.
 - **And when** the run does not place the new name in that tool directory (a profile or `--skills`
   selection without it, or a conflict at its target)
 - **Then** it leaves the old target and its record untouched and reports it as `kept`, saying the
@@ -559,7 +579,7 @@ Added 2026-11-25 by `feat-0101`.
 | Invocation marker | Carried by the skill: `metadata.invocation: user`. Rendered as `disable-model-invocation: true` into the Claude Code copy only, per S-023 |
 | Merged rules module | A rules directory the tool did not place is recorded with mode `merged` and only the files the tool placed, per S-019 |
 | Record | A manifest of the targets this tool created, enabling re-run recognition in copy mode. Each entry names its target, tool, name, placement mode, and source, and carries a per-file digest map: the SHA-256 of every file placed, keyed by its path relative to the target (for a rendered copy, the rendered bytes, per S-023). The map is the baseline `--check` compares against and the line S-016 draws between an untouched and an edited adopted file. An entry without one has no baseline (S-026). A record that parses but is the wrong shape stops every command (S-029); one that does not parse is read as no record (S-005). Every write is atomic: a temporary file in the record's directory, then one replace over the record (amended 2026-12-08, `bug-0133`, pending the author's re-approval) |
-| Exit code | non-zero on an unrecognised tool or profile, a profile colliding with a draft marker, or any unmanaged-target conflict, zero otherwise. For every command, 2 when the record parses but is the wrong shape, before anything is placed, removed, or checked (S-029). For `--check`: 0 when every entry beneath the home is `ok`, `linked`, or `revised`; 1 when one is `diverged`; 2 when one is `unknown` or `error`, when nothing is recorded beneath the home, or when it is combined with `--uninstall`, 2 outranking 1 (S-024 to S-027). 2 when the record cannot be written, the previous record left unchanged (amended 2026-12-09, `chore-0140`, pending the author's re-approval) |
+| Exit code | non-zero on an unrecognised tool or profile, a profile colliding with a draft marker, or any unmanaged-target conflict, zero otherwise. For every command, 2 when the record parses but is the wrong shape, before anything is placed, removed, or checked (S-029). For `--check`: 0 when every entry beneath the home is `ok`, `linked`, or `revised`; 1 when one is `diverged`; 2 when one is `unknown` or `error`, when nothing is recorded beneath the home, or when it is combined with `--uninstall`, 2 outranking 1 (S-024 to S-027). 2 when the record cannot be written, the previous record left unchanged (amended 2026-12-09, `chore-0140`, pending the author's re-approval). 2 when `--skills` names a skill's removed old name (`new-task`), before anything is placed (S-030; amended 2026-12-09, `chore-0142`, pending the maintainer's re-approval) |
 | Output | one line per target with its outcome, then a summary carrying the placed count and the description-character total per profile; conflicts, any closure expansion, any skills held back as drafts, and any adopted file preserved rather than replaced additionally summarised, the last named per file. With `--with-hooks`, one activation note per tool that received the module (S-028). For `--check`, one line per recorded target beneath the home carrying its status and what differs, then a count per status and a remedy line for each of `diverged`, `revised`, and `unknown` that is present |
 
 A note on what the default change does **not** do, because the quiet version of it would be a defect.

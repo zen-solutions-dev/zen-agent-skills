@@ -4,34 +4,108 @@ This guide is for founders, builders, creators, and curious newcomers who want a
 
 You do not need to be a professional developer to begin. You need a project idea, a place to keep the project, and an AI coding tool you are willing to learn one small step at a time.
 
-## 🌱 Start here
+## Start here
 
 Zen Agent Skills is a collection of reusable playbooks for working with an AI coding assistant.
 
 Think of it like a well-organized studio shelf:
 
-- 🧭 **The kit** is the shelf of playbooks.
-- 🛠️ **A skill** is one playbook for a recurring job, such as setting up a project, turning an idea into a quest (one tracked piece of work), reviewing a change, or preparing a handoff.
-- 🤖 **Your AI coding tool** is the assistant that follows the playbook. Examples include Claude Code, Cursor, VS Code with Copilot, and OpenCode.
-- 📁 **Your project** is the thing you are building: a website, app, automation, internal tool, research project, or other digital product.
+- **The kit** is the shelf of playbooks.
+- **A skill** is one playbook for a recurring job, such as setting up a project, turning an idea into a quest (one tracked piece of work), reviewing a change, or preparing a handoff.
+- **Your AI coding tool** is the assistant that follows the playbook. Examples include Claude Code, Cursor, VS Code with Copilot, and OpenCode.
+- **Your project** is the thing you are building: a website, app, automation, internal tool, research project, or other digital product.
 
 The kit does not build a product for you by itself. It gives you a repeatable way to ask your AI assistant for help, keep decisions organized, and move from idea to verified progress.
 
-## ✨ What this repository does
+## Install for your tool
+
+This is the short version. Each tool below needs a step or two; the [installation reference](INSTALL.md) has the detail, the options, and what to do when something goes wrong. Every route except the Claude Code plugin needs Python 3.11 or newer, and Git unless you download the release as a zip (see [Before you begin](#before-you-begin)).
+
+### Get the release
+
+This guide describes release `v0.3.0`. Download that release, not the latest work in progress:
+
+```bash
+git clone --branch v0.3.0 https://github.com/zen-solutions-dev/zen-agent-skills.git
+cd zen-agent-skills
+```
+
+A release tag is a fixed snapshot that never changes, so what you install matches this guide; a branch keeps moving as new work lands. Git may say you are in a "detached HEAD" state after this clone: that is normal for a release and needs no action. If you prefer not to use Git here, the repository's page on GitHub offers the `v0.3.0` tag as a zip download under Tags.
+
+Run the commands below from inside the `zen-agent-skills` folder. Where a command says `<path-to-your-project>`, put the folder of the project you want to use the skills in. Add `--dry-run` to any `python scripts/...` command first to see what it would do without changing anything.
+
+### Claude Code
+
+The plugin needs no clone and no Python. Inside a terminal:
+
+```bash
+claude plugin marketplace add zen-solutions-dev/zen-agent-skills#v0.3.0
+claude plugin install zen-agent-skills@zen-agent-skills
+```
+
+Or, from the cloned release, use the installer instead: `python scripts/install.py --tools claude`. Choose one of the two, not both, or every skill loads twice.
+
+### Codex
+
+From the cloned release, place the skills into one project:
+
+```bash
+python scripts/build-adapters.py --target codex --out <path-to-your-project>
+```
+
+Or place them once for every project with `python scripts/install.py --tools opencode`, which writes to the shared skills folder Codex also reads. The kit's tests check these files; a live Codex session loading them has not been verified yet.
+
+### VS Code with GitHub Copilot
+
+From the cloned release, generate the Copilot prompt files into your project:
+
+```bash
+python scripts/build-adapters.py --target vscode --out <path-to-your-project>
+```
+
+The kit's tests check these files; a live Copilot session loading them has not been verified yet.
+
+### Cursor
+
+From the cloned release, generate the Cursor rule files into your project:
+
+```bash
+python scripts/build-adapters.py --target cursor --out <path-to-your-project>
+```
+
+### OpenCode
+
+From the cloned release:
+
+```bash
+python scripts/install.py --tools opencode
+```
+
+### First skills to try
+
+These ship in the default install, so they are there whichever route you took. Ask your assistant for one by name in plain words, for example "use the `grill` skill".
+
+- `grill` interviews you about a plan or idea, a few questions at a time, until nothing is silently assumed.
+- `project-bootstrap` sets up a new project's basic files after asking you to confirm each choice. You start it by name.
+- `new-quest` turns a decision into one small, written piece of work with a clear check for "done".
+- `house-review` reviews a change and reports what it found, without editing anything.
+- `pr-describe` drafts the summary of a finished change for whoever reviews it.
+
+## What this repository does
 
 The repository contains:
 
-- 🧰 Reusable agent skills in [`.agents/skills/`](../.agents/skills/).
-- 🧩 A Claude Code plugin marketplace in [`.claude-plugin/`](../.claude-plugin/), which updates itself.
-- 📦 An installer for Claude Code and OpenCode in [`scripts/install.py`](../scripts/install.py).
-- 🔌 Project adapters for Cursor and VS Code or Copilot in [`scripts/build-adapters.py`](../scripts/build-adapters.py).
-- ✅ A skill checker in [`scripts/validate-skills.py`](../scripts/validate-skills.py).
-- 🗺️ A work-tracking system with quests (one file per piece of work), a roadmap, and a changelog.
-- 📚 Documentation for both people and agents, including the [architecture guide](ARCHITECTURE.md) and [skill catalog](CATALOG.md).
+- Reusable agent skills in [`.agents/skills/`](../.agents/skills/).
+- A Claude Code plugin marketplace in [`.claude-plugin/`](../.claude-plugin/), regenerated whenever a skill changes (the installation reference covers turning on updates).
+- An installer for Claude Code and OpenCode in [`scripts/install.py`](../scripts/install.py).
+- Project adapters for Cursor, VS Code or Copilot, and Codex in [`scripts/build-adapters.py`](../scripts/build-adapters.py).
+- A skill checker in [`scripts/validate-skills.py`](../scripts/validate-skills.py).
+- A work-tracking system with quests (one file per piece of work), a roadmap, and a changelog.
+- Documentation for both people and agents, including the [architecture guide](ARCHITECTURE.md) and [skill catalog](CATALOG.md).
 
 The kit is intentionally lightweight. It is Markdown plus standard-library Python scripts. It does not require a database, hosted service, or special Zen platform account.
 
-## 🧠 The simple mental model
+## The simple mental model
 
 There are three layers to understand:
 
@@ -50,26 +124,26 @@ flowchart LR
   E --> B
 ```
 
-## 🧭 Choose your starting path
+## Choose your starting path
 
 Choose the description that sounds most like you today:
 
-- 🌟 **I have a new idea or an empty project folder.** Follow [the new-project journey](#-the-new-project-journey).
-- 🏗️ **I already have a project, but it feels scattered or hard to hand off.** Follow [the existing-project journey](#the-existing-project-journey).
-- 🧹 **I already have a project process and only want better AI instructions.** Start with [the light-touch path](#-the-light-touch-path).
-- 👥 **I am building with a team or several AI agents.** Read [the collaboration journey](#-the-collaboration-journey).
+- **I have a new idea or an empty project folder.** Follow [the new-project journey](#the-new-project-journey).
+- **I already have a project, but it feels scattered or hard to hand off.** Follow [the existing-project journey](#the-existing-project-journey).
+- **I already have a project process and only want better AI instructions.** Start with [the light-touch path](#the-light-touch-path).
+- **I am building with a team or several AI agents.** Read [the collaboration journey](#the-collaboration-journey).
 
 You can start small. You do not need to adopt every skill on day one.
 
-## 💻 Before you begin
+## Before you begin
 
 You will need:
 
-- 🐍 **Python 3.11 or newer.** The kit's small setup tools use Python.
-- 🌿 **Git.** Git is the version history for your project. It lets you see what changed and return to an earlier point when needed.
-- 🤖 **An AI coding tool.** Use the tool you already have or want to try.
-- 📂 **A project folder or repository.** This can be empty for a new project or already full of work.
-- 🧪 **A willingness to review changes.** AI is a collaborator, not an autopilot. You remain the person who approves important decisions and changes.
+- **Python 3.11 or newer.** The kit's small setup tools use Python.
+- **Git.** Git is the version history for your project. It lets you see what changed and return to an earlier point when needed.
+- **An AI coding tool.** Use the tool you already have or want to try.
+- **A project folder or repository.** This can be empty for a new project or already full of work.
+- **A willingness to review changes.** AI is a collaborator, not an autopilot. You remain the person who approves important decisions and changes.
 
 Check Python from a terminal:
 
@@ -79,7 +153,7 @@ python --version
 
 If your computer uses `python3` instead of `python`, use `python3` in the commands in this guide.
 
-## 🚀 The new-project journey
+## The new-project journey
 
 This path is for a new idea, a nearly empty repository, or a project that has not yet developed a reliable structure.
 
@@ -104,10 +178,10 @@ You can replace `my-project` with the name of your project.
 
 ### 2. Get Zen Agent Skills
 
-Keep the kit in its own folder. It can then be reused across multiple projects.
+Keep the kit in its own folder. It can then be reused across multiple projects. Clone the `v0.3.0` release, as in [Get the release](#get-the-release):
 
 ```bash
-git clone https://github.com/zen-solutions-dev/zen-agent-skills.git
+git clone --branch v0.3.0 https://github.com/zen-solutions-dev/zen-agent-skills.git
 cd zen-agent-skills
 ```
 
@@ -116,7 +190,7 @@ The kit is not copied into every project. Its skills are installed into your AI 
 If you use Claude Code and do not need the draft skills, the plugin is the shortest route and needs no Python at all:
 
 ```bash
-claude plugin marketplace add zen-solutions-dev/zen-agent-skills
+claude plugin marketplace add zen-solutions-dev/zen-agent-skills#v0.3.0
 claude plugin install zen-agent-skills@zen-agent-skills
 ```
 
@@ -194,12 +268,12 @@ You can begin with this prompt:
 
 The assistant will inspect the project and, after confirmation, can create a sensible baseline such as:
 
-- 🧹 A `.gitignore` for files that should not be committed.
-- 📝 An `.editorconfig` for consistent editor behavior.
-- 🎨 Linter and formatter configuration for supported Python or JavaScript and TypeScript projects.
-- ⚖️ A license, usually MIT unless you choose another one.
-- 📖 A starter README.
-- 🗂️ A work-tracking system through `init-worktracking`.
+- A `.gitignore` for files that should not be committed.
+- An `.editorconfig` for consistent editor behavior.
+- Linter and formatter configuration for supported Python or JavaScript and TypeScript projects.
+- A license, usually MIT unless you choose another one.
+- A starter README.
+- A work-tracking system through `init-worktracking`.
 
 The skill creates configuration. It does not install your programming language packages for you. After setup, follow the package manager instructions for your chosen stack, such as `uv sync`, `npm install`, `pnpm install`, or another command your assistant confirms for this project.
 
@@ -219,12 +293,12 @@ Then turn the decisions into work. For a small change, `new-quest` writes one qu
 
 A healthy first-project loop looks like this:
 
-1. 💡 Explain one outcome, and say "grill me".
-2. 🧩 Turn the decisions into a small task, or a specification if it needs agreeing.
-3. ✍️ Let the assistant build it, test-first where it can (`tdd`).
-4. 🔍 Ask for a review (`house-review`) and how it was checked.
-5. 🧪 Try the result yourself.
-6. 🔁 Run a retro (`retro`) when something needed correcting, so it does not need correcting twice.
+1. Explain one outcome, and say "grill me".
+2. Turn the decisions into a small task, or a specification if it needs agreeing.
+3. Let the assistant build it, test-first where it can (`tdd`).
+4. Ask for a review (`house-review`) and how it was checked.
+5. Try the result yourself.
+6. Run a retro (`retro`) when something needed correcting, so it does not need correcting twice (in the plugin, or `--profile all` with the installer).
 
 Small loops keep you in charge and make it easier to notice when the project is heading in the wrong direction.
 
@@ -238,10 +312,10 @@ The goal is not to make the project look brand new. The goal is to give the work
 
 Before asking an assistant to reorganize anything:
 
-- 💾 Make sure your current work is saved.
-- 🌿 Check your Git status and create a commit or backup if that matches your normal practice.
-- 📋 Write down any files or systems that must remain untouched.
-- 🧭 Tell the assistant what you already use for tasks, planning, and releases.
+- Make sure your current work is saved.
+- Check your Git status and create a commit or backup if that matches your normal practice.
+- Write down any files or systems that must remain untouched.
+- Tell the assistant what you already use for tasks, planning, and releases.
 
 A useful opening prompt is:
 
@@ -268,9 +342,9 @@ python scripts/build-adapters.py --target cursor,vscode --out <path-to-your-proj
 
 The `init-worktracking` skill offers three footprints:
 
-- 🪶 **Lite:** basic agent instructions and quest files. Good for a solo project or a small experiment.
-- 🗺️ **Standard:** lite plus a roadmap and changelog. Good for most projects.
-- 👥 **Team:** standard plus mechanical enforcement, wiring the validator into CI or a pre-commit hook. Good for teams, multiple agents, or projects where drift is expensive. The validator itself ships at every tier.
+- **Lite:** basic agent instructions and quest files. Good for a solo project or a small experiment.
+- **Standard:** lite plus a roadmap and changelog. Good for most projects.
+- **Team:** standard plus mechanical enforcement, wiring the validator into CI or a pre-commit hook. Good for teams, multiple agents, or projects where drift is expensive. The validator itself ships at every tier.
 
 Ask the assistant to recommend a tier based on the project, then confirm the choice yourself.
 
@@ -288,11 +362,11 @@ Its last step **configures the skills for this repository**. It looks around fir
 
 After the structure is agreed, use the assistant to answer practical questions:
 
-- 🔎 Where is the main entry point?
-- 🧱 What parts of the project already work?
-- 🧪 How do I run the current checks?
-- 🗃️ What decisions are undocumented?
-- 🎯 What is the next smallest valuable outcome?
+- Where is the main entry point?
+- What parts of the project already work?
+- How do I run the current checks?
+- What decisions are undocumented?
+- What is the next smallest valuable outcome?
 
 A useful request is:
 
@@ -302,38 +376,38 @@ A useful request is:
 
 You do not need to reorganize the whole project. Good first improvements include:
 
-- 📝 Turning one recurring request into a task.
-- 📚 Updating a stale README or setup note.
-- 🤝 Creating a handoff for a collaborator.
-- 🔍 Reviewing a small change before merging it.
-- 🧭 Recording an important product or architecture decision.
+- Turning one recurring request into a task.
+- Updating a stale README or setup note.
+- Creating a handoff for a collaborator.
+- Reviewing a small change before merging it.
+- Recording an important product or architecture decision.
 
 The kit is most useful when it reduces repeated confusion.
 
-## 🪶 The light-touch path
+## The light-touch path
 
 You can use the kit without adopting its full work-tracking system.
 
-Install the skills for your tool, then use one skill when the need appears. If you cannot remember which, ask `zen`, the router. The default `spine` profile places most of the skills below; `zen`, `retro`, `agent-handoff` and `human-handoff` need `--profile all` or the plugin (measured 2026-11-24 with `install.py --dry-run`):
+Install the skills for your tool, then use one skill when the need appears. If you cannot remember which, ask `zen`, the router. The default `spine` profile places most of the skills below; `zen`, `retro`, `agent-handoff` and `human-handoff` need `--profile all` or the plugin (measured 2026-12-09 with `install.py --dry-run`):
 
-- 🔥 `grill` for being interviewed about a plan or idea until nothing is silently assumed.
-- 📝 `doc-author` for a new, code-grounded guide.
-- 🔧 `doc-revise` for bringing an existing document back into alignment.
-- 🔎 `doc-sync` for finding out which documents a change made wrong, before you fix any of them.
-- 🤝 `human-handoff` for a partner, client, or teammate update.
-- 🧳 `agent-handoff` for handing work to another AI session or agent.
-- 🔍 `house-review` for a report-only review of a change.
-- 📬 `pr-describe` for a draft pull request description and changelog entry, including a reference that closes the linked GitHub issue when the pull request merges.
-- 📜 `spec-author` for writing down what a feature should do before anyone builds it.
-- 🧪 `test-author` for turning an agreed specification into real tests.
-- 🔴 `tdd` for building something new test-first.
-- 🔁 `retro` for turning a correction you keep making into a check.
+- `grill` for being interviewed about a plan or idea until nothing is silently assumed.
+- `doc-author` for a new, code-grounded guide.
+- `doc-revise` for bringing an existing document back into alignment.
+- `doc-sync` for finding out which documents a change made wrong, before you fix any of them.
+- `human-handoff` for a partner, client, or teammate update.
+- `agent-handoff` for handing work to another AI session or agent.
+- `house-review` for a report-only review of a change.
+- `pr-describe` for a draft pull request description and changelog entry, including a reference that closes the linked GitHub issue when the pull request merges.
+- `spec-author` for writing down what a feature should do before anyone builds it.
+- `test-author` for turning an agreed specification into real tests.
+- `tdd` for building something new test-first.
+- `retro` for turning a correction you keep making into a check.
 
 This approach is useful when your existing task or project-management system already works for you.
 
 Even with the full system in place, most changes do not need all of it. The README's [choosing a path](../README.md#choosing-a-path) section says which changes are made directly, which get a quest file, and which earn a written specification first.
 
-## 👥 The collaboration journey
+## The collaboration journey
 
 The kit becomes especially useful when more than one person or agent is involved.
 
@@ -357,27 +431,27 @@ flowchart LR
 
 A typical collaboration loop is:
 
-0. 🔥 `grill` interviews you about the idea until every decision is made, and `spec-author` runs the same interview before it writes anything.
-1. 📜 `spec-author` turns a rough idea into a written specification of what the result should do, then stops and waits for you to approve it. Nothing is built until you do.
-2. 📝 `new-quest` breaks the approved specification into focused quests, each small enough for one fresh agent session.
-3. 🧑‍💻 A builder or agent completes the quest.
-4. ✅ The acceptance command proves the intended result.
-5. 🧪 `test-author` derives tests from the specification, so each test traces back to the behavior it protects.
-6. 📐 `spec-conformance` audits whether the implementation actually matches the specification, which is a different question from whether the tests pass.
-7. ✅ `verifier-agent` independently runs the agreed commands and answers one question with evidence: pass, fail, or blocked. "Blocked" means it could not check, which is deliberately different from "it failed".
-8. 🔍 `house-review` checks the change twice, once against what the specification or quest asked and once against your written standards, and reports findings without editing.
-9. 🌳 `fix-batch` can dispatch independent quests to isolated worktrees when a team is ready for parallel work. Each agent it starts begins with a fresh context, may not start agents of its own, and works at medium effort; the verification runs at high effort.
-10. 🔄 `reconcile-worktrees` brings verified work back into the main project.
-11. 🔎 `doc-sync` reports which documents the change made wrong. It never edits one without your approval, and it will not touch a document that governs the code, because a disagreement there means the code is wrong.
-12. 📬 `pr-describe` drafts the change summary for review. If the quest named a GitHub issue, the description carries a reference that closes it on merge, so the board stays honest without anyone tidying it up afterwards.
-13. 🤝 `human-handoff` or `agent-handoff` carries context to the next person or session.
-14. 🔁 `retro` looks back at what needed correcting and proposes a check or a written standard so it never needs correcting again.
+0. `grill` interviews you about the idea until every decision is made, and `spec-author` runs the same interview before it writes anything.
+1. `spec-author` turns a rough idea into a written specification of what the result should do, then stops and waits for you to approve it. Nothing is built until you do.
+2. `new-quest` breaks the approved specification into focused quests, each small enough for one fresh agent session.
+3. A builder or agent completes the quest.
+4. The acceptance command proves the intended result.
+5. `test-author` derives tests from the specification, so each test traces back to the behavior it protects.
+6. `spec-conformance` audits whether the implementation actually matches the specification, which is a different question from whether the tests pass.
+7. `verifier-agent` independently runs the agreed commands and answers one question with evidence: pass, fail, or blocked. "Blocked" means it could not check, which is deliberately different from "it failed".
+8. `house-review` checks the change twice, once against what the specification or quest asked and once against your written standards, and reports findings without editing.
+9. `fix-batch` can dispatch independent quests to isolated worktrees when a team is ready for parallel work. Each agent it starts begins with a fresh context, may not start agents of its own, and works at medium effort; the verification runs at high effort.
+10. `reconcile-worktrees` brings verified work back into the main project.
+11. `doc-sync` reports which documents the change made wrong. It never edits one without your approval, and it will not touch a document that governs the code, because a disagreement there means the code is wrong.
+12. `pr-describe` drafts the change summary for review. If the quest named a GitHub issue, the description carries a reference that closes it on merge, so the board stays honest without anyone tidying it up afterwards.
+13. `human-handoff` or `agent-handoff` carries context to the next person or session.
+14. `retro` looks back at what needed correcting and proposes a check or a written standard so it never needs correcting again.
 
 You do not need all of this at once. Step 0 and steps 2 to 4 work on their own, and you can add the specification and testing steps when a piece of work is big enough to be worth agreeing on in writing first.
 
 The reason the specification comes first is worth stating plainly: an agent that is told what "done" means can be checked against it afterwards. Without that written agreement, "it works" is only an opinion, and the only person who can verify the result is whoever wrote the original prompt.
 
-## 🗣️ Prompts you can copy
+## Prompts you can copy
 
 ### For a new idea
 
@@ -407,19 +481,19 @@ The reason the specification comes first is worth stating plainly: an agent that
 
 > Use `retro` on this session. What did you have to be corrected on, and what check or written standard would mean nobody has to make that correction again? Propose; do not apply anything until I approve it.
 
-## 🛡️ Safety and trust
+## Safety and trust
 
 The kit encourages a few habits that protect your project:
 
-- 👀 **Read before approving.** Ask the assistant to explain proposed changes in ordinary language.
-- 🧪 **Preview first.** Use `--dry-run` for installation and migration-sensitive operations when available.
-- 🧱 **Avoid silent overwrites.** `project-bootstrap` and `init-worktracking` are designed to inspect existing files and avoid clobbering them.
-- 🔁 **Keep one source of truth.** Generated adapters come from the canonical `SKILL.md` files.
-- 🧾 **Use version history.** Git gives you a record of what changed and who approved it.
-- 🔐 **Review skills as instructions.** A skill can influence what an AI assistant does, so inspect skills from outside sources before installing them.
-- 🧠 **Keep humans in the decision loop.** Product priorities, access to sensitive information, spending, publishing, and destructive actions should have human approval.
+- **Read before approving.** Ask the assistant to explain proposed changes in ordinary language.
+- **Preview first.** Use `--dry-run` for installation and migration-sensitive operations when available.
+- **Avoid silent overwrites.** `project-bootstrap` and `init-worktracking` are designed to inspect existing files and avoid clobbering them.
+- **Keep one source of truth.** Generated adapters come from the canonical `SKILL.md` files.
+- **Use version history.** Git gives you a record of what changed and who approved it.
+- **Review skills as instructions.** A skill can influence what an AI assistant does, so inspect skills from outside sources before installing them.
+- **Keep humans in the decision loop.** Product priorities, access to sensitive information, spending, publishing, and destructive actions should have human approval.
 
-## 🧰 Common questions
+## Common questions
 
 ### Do I need to understand code before using the kit?
 
@@ -445,28 +519,28 @@ Yes. The kit itself is a set of local files and scripts. Follow your organizatio
 
 Start with one workflow: describe an outcome, ask for a small task, review the proposed change, and verify the result. The [skill catalog](CATALOG.md) is there when you are ready to explore further.
 
-## 🎬 A simple first week
+## A simple first week
 
 You can use this as a gentle starting plan for a new project or community workshop:
 
-- 🌱 **Day 1:** Install the kit and ask for a plain-language tour of your project.
-- 🎯 **Day 2:** Choose one small user outcome, ask to be grilled on it, and turn the decisions into a task.
-- 🛠️ **Day 3:** Let the assistant implement the task while you review each step.
-- ✅ **Day 4:** Try the result yourself and record what you learned.
-- 📝 **Day 5:** Update the README or create a handoff so another person can understand the project.
-- 🧭 **Day 6:** Run a retro on the week, then review what should happen next, without committing to a giant roadmap.
-- 🎉 **Day 7:** Share the result, the lesson, or the question with your community.
+- **Day 1:** Install the kit and ask for a plain-language tour of your project.
+- **Day 2:** Choose one small user outcome, ask to be grilled on it, and turn the decisions into a task.
+- **Day 3:** Let the assistant implement the task while you review each step.
+- **Day 4:** Try the result yourself and record what you learned.
+- **Day 5:** Update the README or create a handoff so another person can understand the project.
+- **Day 6:** Run a retro on the week, then review what should happen next, without committing to a giant roadmap.
+- **Day 7:** Share the result, the lesson, or the question with your community.
 
 Progress is not measured by how much code appeared. It is measured by whether the next step became clearer and more trustworthy.
 
-## 📚 Where to go next
+## Where to go next
 
-- 🚪 Read the main [README](../README.md) for the repository overview.
-- ⚙️ Read the [installation reference](INSTALL.md) for every profile, harness, and troubleshooting step.
-- 🔗 Read [linking quests to GitHub issues](ISSUE-LINKING.md) if your team plans work on a GitHub board.
-- 🧰 Browse the [skill catalog](CATALOG.md) to see what is shipped, planned, or still being tested.
-- 🧱 Read the [architecture guide](ARCHITECTURE.md) if you want to understand how the kit stays portable.
-- 🗺️ Read [`AGENTS.md`](../AGENTS.md) if an AI assistant is working directly inside this repository.
-- 💬 Bring your project, question, or first task to the Zen Solutions YouTube, Patreon, or Discord community.
+- Read the main [README](../README.md) for the repository overview.
+- Read the [installation reference](INSTALL.md) for every profile, harness, and troubleshooting step.
+- Read [linking quests to GitHub issues](ISSUE-LINKING.md) if your team plans work on a GitHub board.
+- Browse the [skill catalog](CATALOG.md) to see what is shipped, planned, or still being tested.
+- Read the [architecture guide](ARCHITECTURE.md) if you want to understand how the kit stays portable.
+- Read [`AGENTS.md`](../AGENTS.md) if an AI assistant is working directly inside this repository.
+- Bring your project, question, or first task to the Zen Solutions YouTube, Patreon, or Discord community.
 
 You do not need to master the whole kit before using it. Pick the next useful conversation, make the next step visible, and let the system grow with your project.

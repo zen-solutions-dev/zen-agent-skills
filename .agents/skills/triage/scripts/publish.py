@@ -106,15 +106,29 @@ def neutralise(text):
 # --- reading the repository -------------------------------------------------------------
 
 def load_validator(root):
-    """The repository's own validate.py, imported, or None when it has none."""
-    for name in (".quests", ".tasks"):
-        path = root / name / "validate.py"
-        if path.is_file():
-            spec = importlib.util.spec_from_file_location("zen_publish_validate", path)
-            module = importlib.util.module_from_spec(spec)
-            spec.loader.exec_module(module)
-            return module
-    return None
+    """The repository's own `.quests/validate.py`, imported, or None when it has none.
+
+    Only `.quests/`: `.tasks/`, the tracker's name before the rename to quests, was read as
+    an alias until v0.3.0 removed it (R2-10, `chore-0142`). read_config() names the move.
+    """
+    path = root / ".quests" / "validate.py"
+    if not path.is_file():
+        return None
+    spec = importlib.util.spec_from_file_location("zen_publish_validate", path)
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+def quests_links_to_tasks(root):
+    """True when `.quests` is a link that resolves to the repository's `.tasks/`."""
+    link = root / ".quests"
+    if not link.is_symlink():
+        return False
+    try:
+        return link.resolve() == (root / ".tasks").resolve()
+    except OSError:
+        return False
 
 
 def read_config(root, validator):
@@ -123,8 +137,20 @@ def read_config(root, validator):
     The decision is the repository's own validator's, so the publisher never accepts a
     file that `python .quests/validate.py` rejects. Any finding about the publishing keys,
     or a file that does not parse, turns publishing off (S-049, S-050).
+
+    A `.quests` link to `.tasks/` is off too (`chore-0148`): the validator loads through it,
+    but git lists the quest files under `.tasks/`, which is not read, so nothing would be
+    published and nothing would say why. The advice names the link first, as the
+    validator's and sitrep's do, since `git mv .tasks .quests` fails while it is there.
     """
+    if quests_links_to_tasks(root):
+        return None, (".quests is a link to .tasks/, the tracker's old name, removed in "
+                      "v0.3.0, and is not read; remove the link with git rm .quests, then "
+                      "move the directory with git mv .tasks .quests")
     if validator is None:
+        if (root / ".tasks").is_dir():
+            return None, (".tasks/ is the tracker's old name, removed in v0.3.0, and is not "
+                          "read; move it with git mv .tasks .quests")
         return None, "no .quests/validate.py to check docs/agents/zen.md with"
     if not hasattr(validator, "ZEN_PUBLISH_REPO_RE"):
         return None, ("this repository's validate.py predates publishing; update it from "
@@ -190,13 +216,13 @@ def rejected_files(validator):
 
 
 def read_quests(root, tracked, validator):
-    """Every tracked quest file in the tracker directory and its done/, as dicts.
+    """Every tracked quest file in `.quests/` and its done/, as dicts.
 
     A file validate.py rejects, or whose path or id a marker cannot carry, is returned with
     `refused` set to the reason: it is never published, and an issue it already has is left
-    alone (F4 of the feat-0106 review).
+    alone (F4 of the feat-0106 review). A file under `.tasks/` is never read (`chore-0142`).
     """
-    tracker = ".quests" if (root / ".quests").is_dir() else ".tasks"
+    tracker = ".quests"
     rejected = rejected_files(validator)
     quests = []
     for rel in sorted(tracked):

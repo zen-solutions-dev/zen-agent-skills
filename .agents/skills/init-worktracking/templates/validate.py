@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Validate the .quests/ backlog, or a .tasks/ one: the directory this file sits in.
+"""Validate the .quests/ backlog: the directory this file sits in.
 
 Ships with the init-worktracking scaffold. Checks the mechanical integrity a
 multi-agent workflow depends on: every task file has a well-formed frontmatter,
@@ -82,12 +82,12 @@ SCAFFOLD_MANIFEST = ".scaffold.json"
 ZEN_CONFIG_PATH = "docs/agents/zen.md"
 ZEN_CONFIG_VERSION = 1
 ZEN_ROLES = {"ready-agent", "ready-human", "needs-info", "blocked", "out-of-scope"}
-# `tasks` is the tracker's name before the rename to quests (feat-0101), kept as an alias so
-# a repository configured before it still validates. Both mean the directory this file
-# sits in, `.quests/` or its old name `.tasks/`.
+# `quests` means the directory this file sits in. `tasks`, its name before the rename to
+# quests (feat-0101), was an alias until v0.3.0 removed it (R2-10, `chore-0142`); it is
+# reported by name rather than as a value outside the set (see zen_config_findings()).
 # `publish` is the opt-in to mirroring the tracker to GitHub issues (feat-0106): off when
 # absent or `none`, so a repository never publishes because a key was left out.
-ZEN_CHOICES = {"tracker": {"quests", "tasks", "github", "gitlab", "other"},
+ZEN_CHOICES = {"tracker": {"quests", "github", "gitlab", "other"},
                "default_mode": {"afk", "hitl"},
                "publish": {"github", "none"}}
 ZEN_FILES = {"glossary", "memory"}
@@ -106,7 +106,7 @@ ZEN_KEYS = ({"config_version", "standards", "session_logs"} | set(ZEN_CHOICES)
 # reads are the local ones only: the issues are a mirror, never the source.
 ZEN_PUBLISH_REPO_RE = re.compile(r"^[A-Za-z0-9](?:[A-Za-z0-9-]*[A-Za-z0-9])?/"
                                  r"(?!\.{1,2}$)[A-Za-z0-9_.-]+$")
-ZEN_PUBLISH_TRACKERS = {"quests", "tasks"}
+ZEN_PUBLISH_TRACKERS = {"quests"}
 # The optional quest field that keeps one quest off GitHub when publishing is on.
 PRIVATE_VALUES = {"true", "false"}
 # The optional per-task field naming who has to be present while the work runs.
@@ -759,33 +759,34 @@ def both_tracker_dirs(repo_root):
             ".tasks/ into .quests/, then remove .tasks/"]
 
 
-# The rename to quests (feat-0101) kept the old names as aliases (R2-10); the maintainer
-# named the expiry at the round 2 close: v0.2.0 warns, v0.3.0 removes them. Until then a run
-# that meets one says so.
-ALIAS_REMOVAL = "the old names are aliases: v0.2.0 warns; v0.3.0 removes the old names"
+# The rename to quests (feat-0101) kept the old names as aliases, and the maintainer's
+# decision R2-10 removed them: v0.2.0 warned, v0.3.0 refuses (`chore-0142`). A run that
+# meets one reports an error naming the fix.
+REMOVED_IN = "v0.3.0"
 
 
 def old_name_findings(repo_root):
-    """A warning for each old tracker name this repository still uses; none otherwise.
+    """An error when this validator runs from `.tasks/`, the tracker's old name; else none.
 
-    Two names reach this validator: the directory it sits in being `.tasks/`, and the
-    setup file's `tracker: tasks`. An unreadable setup file is left to
-    zen_config_findings(), which reports it as an error.
+    The setup file's `tracker: tasks` is the other old name; zen_config_findings() reports
+    it. When `.quests` is a link to `.tasks/`, the directory this file resolves to is
+    `.tasks/` and `git mv .tasks .quests` cannot succeed while the link is there, so the
+    advice names the link first.
     """
-    found = []
-    if TASKS_DIR.name == ".tasks":
-        found.append(".tasks/ is the tracker's old name: rename it with "
-                     f"`git mv .tasks .quests`; {ALIAS_REMOVAL}")
-    path = Path(repo_root) / ZEN_CONFIG_PATH
-    if path.is_file():
+    if TASKS_DIR.name != ".tasks":
+        return []
+    link = Path(repo_root) / ".quests"
+    if link.is_symlink():
         try:
-            values, _ = parse_zen_config(read_text_utf8(path))
-        except NotUTF8:
-            values = {}
-        if values.get("tracker") == "tasks":
-            found.append("`tracker: tasks` is the old name of `tracker: quests`; "
-                         f"change the value; {ALIAS_REMOVAL}")
-    return found
+            through_link = link.resolve() == TASKS_DIR.resolve()
+        except OSError:
+            through_link = False
+        if through_link:
+            return [f".quests is a link to .tasks/, the tracker's old name, removed in "
+                    f"{REMOVED_IN}: remove the .quests link (`git rm .quests` if git "
+                    f"tracks it), then rename the directory with `git mv .tasks .quests`"]
+    return [f".tasks/ is the tracker's old name, removed in {REMOVED_IN}: rename it "
+            f"with `git mv .tasks .quests`"]
 
 
 def zen_config_findings(repo_root):
@@ -822,7 +823,12 @@ def zen_config_findings(repo_root):
         found.append(f"config_version {version!r} must be a positive whole number")
 
     for key, allowed in ZEN_CHOICES.items():
-        if key in values and values[key] not in allowed:
+        if key == "tracker" and values.get(key) == "tasks":
+            # Named rather than reported as outside the set (R2-10, `chore-0142`): the
+            # person had a valid value until v0.3.0, and the fix is one word.
+            found.append(f"`tracker: tasks` was renamed `quests` and removed in "
+                         f"{REMOVED_IN}; change the value")
+        elif key in values and values[key] not in allowed:
             found.append(f"{key} {values[key]!r} is not one of {sorted(allowed)}")
 
     # Publishing (S-047 to S-050): a malformed opt-in is an error here, and off at the
@@ -838,7 +844,7 @@ def zen_config_findings(repo_root):
         tracker = values.get("tracker")
         if tracker is not None and tracker not in ZEN_PUBLISH_TRACKERS:
             found.append(f"publish: github mirrors the local tracker, and tracker is "
-                         f"{tracker!r}; publish only with tracker quests (or tasks)")
+                         f"{tracker!r}; publish only with tracker quests")
 
     checked = [(key, values[key], key in ZEN_DIRS)
                for key in sorted(ZEN_PATHS) if key in values]
@@ -1091,16 +1097,16 @@ def main(argv=None) -> int:
 
     # A half-finished move from the tracker's old name (feat-0101): this run reads only
     # the directory it sits in, so the other one's files go unchecked, and a reader that
-    # takes both (sitrep) merges them, duplicate ids and all. A warning, like the
+    # takes only `.quests/` (sitrep) never sees `.tasks/`. A warning, like the
     # manifest's: it names the fix, and failing an adopter's tree mid-move helps nobody.
     for msg in both_tracker_dirs(REPO_ROOT):
         warn(TASKS_DIR.name + "/", msg)
 
-    # An old name (R2-10). Always a warning, even under --strict: the alias is a promise
-    # that an adopter's repository keeps working until v0.3.0 removes the old names, and a
-    # strict gate failing on the day the kit is updated would break that promise early.
+    # An old name (R2-10). An error in every run since v0.3.0 removed the aliases
+    # (`chore-0142`); v0.2.0 warned. The rest of the tree is still checked below, so once
+    # the files are right the move is the only error left.
     for msg in old_name_findings(REPO_ROOT):
-        warnings.append((TASKS_DIR.name + "/", msg))
+        err(TASKS_DIR.name + "/", msg)
 
     # The setup file the kit's skills read, when the repository has one. Errors rather
     # than warnings: a skill reads these values as facts, so a wrong one misleads every

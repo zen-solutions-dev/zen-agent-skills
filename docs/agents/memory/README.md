@@ -7,6 +7,9 @@ line, marked. The layout and the lint are described in the `orchestrate` skill's
 
 ## Entries
 
+- 2026-12-09 [lesson] [A pipe to `tail` hides the validator's exit code](2026-12-09-a-pipe-hides-the-gate.md): round 9 pushed a close the `backlog` gate had refused.
+- 2026-12-09 [lesson] [Resume a stalled child rather than re-dispatch it](2026-12-09-resume-a-stalled-child.md): `chore-0142`'s fix child finished after a relay.
+- 2026-12-09 [lesson] [The shape read found a reader the exploration did not weigh](2026-12-09-the-shape-read-named-a-reader-nobody-listed.md): the draft publisher, round 9.
 - 2026-12-09 [decision] [An approved spec with no digest does not block a verifier; a draft one does](2026-12-09-an-unbound-approved-spec-does-not-block.md): supersedes the 2026-12-08 entry's decision line.
 - 2026-12-09 [lesson] [A verifier never sees the child's report](2026-12-09-show-the-verifier-report-only-evidence.md): `bug-0135` failed on evidence that lived only in the report.
 - 2026-12-09 [lesson] [The adversarial shape read found the real bug](2026-12-09-the-shape-read-found-the-real-bug.md): the shared install record behind `bug-0133`.

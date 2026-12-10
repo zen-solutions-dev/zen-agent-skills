@@ -2585,8 +2585,8 @@ class UninstallSurvivesAPartialRecordTests(unittest.TestCase):
                       "the record dropped a target that was never reached")
 
     def test_a_target_recorded_under_another_home_is_untouched_by_the_failure(self):
-        """The `finally` writes `others` back too, so a partial run must not take another
-        home's entries with it. That scoping is `S-007` and `S-012` and predates this fix."""
+        """The `except` branches write `others` back too, so a partial run must not take
+        another home's entries with it. That scoping is `S-007` and `S-012` and predates this fix."""
         mine = self._bare_entry("a-skill")
         elsewhere = {"target": str(self.root / "other-home" / ".claude" / "skills" / "x"),
                      "tool": "claude", "name": "x", "mode": "copy"}
@@ -2635,6 +2635,146 @@ class UninstallSurvivesAPartialRecordTests(unittest.TestCase):
                         spelling, consumers,
                         f"{spelling} subscripts an optional manifest key, which "
                         f"_validate_manifest does not require: read it through .get()")
+
+
+class UninstallReportsBothFailuresTests(unittest.TestCase):
+    """bug-0137, item 3: a removal error and a record error, and the person sees both.
+
+    `uninstall()` saves the record after a removal fails (bug-0053). When that save fails
+    too, the record error replaced the removal error and `main()` printed only the record
+    error, so the error that explains what is left on disk was lost. The removal failure is
+    induced at `_rm` and the record failure at `os.replace`, the two boundaries a real run
+    fails at.
+    """
+
+    def setUp(self):
+        self._tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self._tmp.cleanup)
+        self.root = Path(self._tmp.name)
+        self.home = self.root / "home"
+        real_manifest = inst.MANIFEST
+        inst.MANIFEST = self.root / "manifest.json"
+        self.addCleanup(lambda: setattr(inst, "MANIFEST", real_manifest))
+        self.entries = []
+        for name in ("a-skill", "b-skill"):
+            target = self.home / ".claude" / "skills" / name
+            target.mkdir(parents=True)
+            (target / "SKILL.md").write_text("placed by the test\n", encoding="utf-8")
+            self.entries.append({"target": str(target), "tool": "claude", "name": name,
+                                 "mode": "copy"})
+        inst.MANIFEST.write_text(json.dumps({"entries": self.entries}, indent=2),
+                                 encoding="utf-8")
+        self.doomed = Path(self.entries[1]["target"])
+        self.removal = OSError(13, "permission denied")
+
+    def _fail_removal_with(self, error):
+        real_rm = inst._rm
+
+        def rm(target):
+            if Path(target) == self.doomed:
+                raise error
+            return real_rm(target)
+
+        patcher = mock.patch.object(inst, "_rm", side_effect=rm)
+        patcher.start()
+        self.addCleanup(patcher.stop)
+
+    def _fail_record_write(self):
+        patcher = mock.patch.object(inst.os, "replace",
+                                    side_effect=OSError(28, "No space left on device"))
+        patcher.start()
+        self.addCleanup(patcher.stop)
+
+    def _uninstall(self):
+        with contextlib.redirect_stdout(io.StringIO()):
+            inst.uninstall(self.home, dry=False)
+
+    def test_both_failures_raise_one_record_error_that_leads_with_the_removal(self):
+        self._fail_removal_with(self.removal)
+        self._fail_record_write()
+
+        with self.assertRaises(inst.ManifestWriteError) as caught:
+            self._uninstall()
+
+        message = str(caught.exception)
+        self.assertIs(self.removal, caught.exception.__cause__,
+                      "the removal error is not the cause in the traceback chain")
+        self.assertIn(str(self.doomed), message, "the removal's target is not named")
+        self.assertIn("permission denied", message, "the removal error is not shown")
+        self.assertIn("No space left on device", message, "the record error is not shown")
+        self.assertLess(message.index(str(self.doomed)),
+                        message.index("Could not write the install record"),
+                        "the record error comes before the removal that started it")
+        self.assertLess(message.index("permission denied"),
+                        message.index("No space left on device"))
+
+    def test_an_error_after_a_removal_that_succeeded_does_not_say_it_failed(self):
+        # `chore-0148` item 6: the error can come after `_rm` succeeded, here a console that
+        # cannot encode the line `print` reports the removal with. The wording names the
+        # target the run was on when it failed, true whether or not the removal happened.
+        real_print = print
+
+        def console(*args, **kwargs):
+            if any(str(self.doomed) in str(a) for a in args):
+                raise UnicodeEncodeError("cp1252", "x", 0, 1, "character maps to <undefined>")
+            return real_print(*args, **kwargs)
+
+        patcher = mock.patch.object(inst, "print", side_effect=console, create=True)
+        patcher.start()
+        self.addCleanup(patcher.stop)
+        self._fail_record_write()
+
+        with self.assertRaises(inst.ManifestWriteError) as caught:
+            self._uninstall()
+
+        message = str(caught.exception)
+        self.assertFalse(self.doomed.exists(), "the removal under test did not happen")
+        self.assertNotIn("Could not remove", message)
+        self.assertTrue(message.startswith(f"Failed while removing {self.doomed}: "), message)
+        self.assertLess(message.index("character maps to <undefined>"),
+                        message.index("Could not write the install record"), message)
+
+    def test_main_prints_both_failures_in_order_and_exits_2(self):
+        self._fail_removal_with(self.removal)
+        self._fail_record_write()
+
+        buf = io.StringIO()
+        with contextlib.redirect_stdout(buf), contextlib.redirect_stderr(buf):
+            code = inst.main(["--uninstall", "--home", str(self.home),
+                              "--record", str(inst.MANIFEST)])
+
+        out = buf.getvalue()
+        self.assertEqual(2, code, out)
+        self.assertNotIn("Traceback", out)
+        self.assertIn("permission denied", out, "the removal error was lost")
+        self.assertLess(out.index("permission denied"),
+                        out.index("Could not write the install record"), out)
+
+    def test_a_removal_error_alone_with_the_record_saved_propagates_unchanged(self):
+        # The one failure the fix must not touch: the record is saved, so the removal
+        # error is the whole story and reaches the caller as itself.
+        self._fail_removal_with(self.removal)
+
+        with self.assertRaises(OSError) as caught:
+            self._uninstall()
+
+        self.assertIs(self.removal, caught.exception)
+        self.assertNotIsInstance(caught.exception, inst.ManifestWriteError)
+        self.assertEqual([self.entries[1]["target"]],
+                         [e["target"] for e in json.loads(
+                             inst.MANIFEST.read_text(encoding="utf-8"))["entries"]])
+
+    def test_an_interrupt_is_not_paired_with_the_record_error(self):
+        # Only an `Exception` is paired. An interrupt is not a removal error to explain
+        # what is left on disk, and it is not folded into an `OSError` a caller may catch.
+        self._fail_removal_with(KeyboardInterrupt())
+        self._fail_record_write()
+
+        with self.assertRaises(inst.ManifestWriteError) as caught:
+            self._uninstall()
+
+        self.assertNotIsInstance(caught.exception.__cause__, KeyboardInterrupt)
+        self.assertNotIn(str(self.doomed), str(caught.exception))
 
 
 class OrphanedRecordTests(unittest.TestCase):
@@ -3004,7 +3144,16 @@ class NamedSkillsTests(_FixtureKit):
 
 
 class RenamedSkillTests(_FixtureKit):
-    """feat-0101: `new-task` became `new-quest`, and the old name stays an alias."""
+    """feat-0101 renamed `new-task` to `new-quest`; R2-10 removed the old name in v0.3.0.
+
+    `--skills new-task` is a tombstone now: it refuses the run and names the fix
+    (`chore-0142`). The rename table stays, because two readers still use it: the retire
+    loop, which removes a recorded `new-task` placement when the same run places
+    `new-quest` and the placement is unedited, and `--check`'s hint.
+    """
+
+    TOMBSTONE = ("'new-task' was renamed 'new-quest' and removed in v0.3.0; "
+                 "use --skills new-quest")
 
     def setUp(self):
         super().setUp()
@@ -3015,12 +3164,18 @@ class RenamedSkillTests(_FixtureKit):
         self._renamed.start()
         self.addCleanup(self._renamed.stop)
 
-    def _place_under_the_old_name(self, mode):
-        # What an install before the rename left: a recorded target named `new-task`
-        # whose source directory no longer exists.
+    def _place_under_the_old_name(self, mode, recorded="match"):
+        """What an install before the rename left: a recorded `new-task` target.
+
+        Its source directory no longer exists. `recorded` says what the record holds for
+        it: `match`, the digest of the placed bytes, read here with hashlib rather than
+        through install.py; `stale`, a digest nothing on disk has (the copy was edited
+        since); `none`, no digests at all, as a v0.1.x record wrote.
+        """
         old_src = self.root / "gone" / "new-task"
         old_src.mkdir(parents=True)
         (old_src / "SKILL.md").write_text("---\nname: new-task\n---\n", encoding="utf-8")
+        placed = hashlib.sha256((old_src / "SKILL.md").read_bytes()).hexdigest()
         target = self.home / inst.TOOL_SUBPATHS["claude"] / "new-task"
         target.parent.mkdir(parents=True)
         if mode == "symlink":
@@ -3028,32 +3183,76 @@ class RenamedSkillTests(_FixtureKit):
         else:
             shutil.copytree(old_src, target)
         shutil.rmtree(old_src)
-        inst.MANIFEST.write_text(json.dumps({"entries": [
-            {"tool": "claude", "name": "new-task", "target": str(target),
-             "mode": mode, "source": str(old_src),
-             "digests": {"SKILL.md": "0" * 64}}]}), encoding="utf-8")
+        entry = {"tool": "claude", "name": "new-task", "target": str(target),
+                 "mode": mode, "source": str(old_src)}
+        if recorded == "match":
+            entry["digests"] = {"SKILL.md": placed}
+        elif recorded == "stale":
+            entry["digests"] = {"SKILL.md": "0" * 64}
+        inst.MANIFEST.write_text(json.dumps({"entries": [entry]}), encoding="utf-8")
         return target
 
-    def test_the_old_name_places_the_new_skill(self):
-        code, out = self._main("--skills", "new-task", "--tools", "claude")
-        self.assertEqual(code, 0, out)
-        self.assertEqual(self._placed(), {"new-quest"})
-        self.assertIn("'new-task' was renamed 'new-quest'", out)
+    def _recorded_targets(self):
+        recorded = json.loads(inst.MANIFEST.read_text(encoding="utf-8"))
+        return {e["target"] for e in recorded["entries"]}
 
-    def test_the_old_name_warns_that_the_alias_expires(self):
-        # R2-10 (feat-0103): a warning that names the expiry and the new spelling.
+    def test_the_old_name_is_refused_with_the_fix_and_the_version(self):
         code, out = self._main("--skills", "new-task", "--tools", "claude")
-        self.assertEqual(code, 0, out)
-        self.assertIn("warning: 'new-task' was renamed 'new-quest'", out)
-        self.assertIn("v0.2.0 warns; v0.3.0 removes the old names", out)
-        self.assertIn("Use --skills new-quest.", out)
+        self.assertEqual(code, 2, out)
+        self.assertIn(self.TOMBSTONE, out)
+        self.assertNotIn("no skill is named", out)
+        self.assertEqual(self._placed(), set())
 
-    def test_the_new_name_carries_no_alias_warning(self):
+    def test_the_old_name_anywhere_in_the_list_refuses_the_whole_run(self):
+        # `chore-0148` item 3 (R9-04): the suggestion is the whole list given, with the new
+        # name in the old one's place and a repeat dropped, not the new name alone.
+        cases = {"alpha,new-task": "alpha,new-quest",
+                 "new-task,new-quest": "new-quest",
+                 "new-quest,alpha,new-task": "new-quest,alpha"}
+        for names, fixed in cases.items():
+            with self.subTest(names=names):
+                code, out = self._main("--skills", names, "--tools", "claude")
+                self.assertEqual(code, 2, out)
+                self.assertIn("'new-task' was renamed 'new-quest' and removed in v0.3.0; "
+                              f"use --skills {fixed}\n", out)
+                self.assertEqual(self._placed(), set())
+                self.assertFalse(inst.MANIFEST.exists(), out)
+
+    def test_the_new_name_carries_no_tombstone(self):
         code, out = self._main("--skills", "new-quest", "--tools", "claude")
         self.assertEqual(code, 0, out)
-        self.assertNotIn("v0.3.0 removes the old names", out)
+        self.assertNotIn("removed in v0.3.0", out)
+        self.assertEqual(self._placed(), {"new-quest"})
 
-    def test_a_recorded_placement_under_the_old_name_is_retired(self):
+    @unittest.skipUnless(SYMLINKS_WORK, "this system cannot create symlinks")
+    def test_a_dangling_link_naming_the_recorded_source_is_unedited(self):
+        # Round 9's CI (PR #129, 2026-12-10): on the Windows runners, whose temp path holds a
+        # short name, resolving the dangling target and resolving the recorded source gave
+        # two spellings of one path, so an unedited link was kept as edited. The link's own
+        # text names the recorded source; that is what "points at the recorded source" means.
+        source = self.root / "gone" / "new-task"
+        source.mkdir(parents=True)
+        target = self.home / inst.TOOL_SUBPATHS["claude"] / "new-task"
+        target.parent.mkdir(parents=True)
+        os.symlink(source, target, target_is_directory=True)
+        shutil.rmtree(source)
+        entry = {"tool": "claude", "name": "new-task", "target": str(target),
+                 "mode": "symlink", "source": str(source)}
+        real_resolve = inst.Path.resolve
+
+        def resolve_elsewhere(path, *args, **kwargs):
+            # The dangling link resolves to another spelling of the path.
+            if os.path.normcase(str(path)) == os.path.normcase(str(target)):
+                return self.root / "ELSEWHERE" / "new-task"
+            return real_resolve(path, *args, **kwargs)
+
+        with mock.patch.object(inst.Path, "resolve", resolve_elsewhere):
+            self.assertTrue(inst._unedited_placement(target, entry))
+        other = dict(entry, source=str(self.root / "someone-else"))
+        with mock.patch.object(inst.Path, "resolve", resolve_elsewhere):
+            self.assertFalse(inst._unedited_placement(target, other))
+
+    def test_a_recorded_unedited_placement_under_the_old_name_is_retired(self):
         modes = ["copy"] + (["symlink"] if SYMLINKS_WORK else [])
         for mode in modes:
             with self.subTest(mode=mode):
@@ -3065,14 +3264,79 @@ class RenamedSkillTests(_FixtureKit):
                 self.assertFalse(target.is_symlink() or target.exists(), out)
                 self.assertIn("retired", out)
                 self.assertEqual(self._placed(), {"alpha", "new-quest"})
-                recorded = json.loads(inst.MANIFEST.read_text(encoding="utf-8"))
-                self.assertNotIn(str(target), {e["target"] for e in recorded["entries"]})
+                self.assertNotIn(str(target), self._recorded_targets())
+
+    def test_a_recorded_copy_with_no_digests_is_retired(self):
+        # A v0.1.x record holds no digests, so whether it was edited cannot be told.
+        target = self._place_under_the_old_name("copy", recorded="none")
+        code, out = self._install()
+        self.assertEqual(code, 0, out)
+        self.assertFalse(target.exists(), out)
+        self.assertIn("retired", out)
+        self.assertNotIn(str(target), self._recorded_targets())
+
+    def test_an_edited_copy_under_the_old_name_is_kept(self):
+        # The maintainer's choice (2026-12-09): an edited copy is the person's work.
+        target = self._place_under_the_old_name("copy")
+        (target / "SKILL.md").write_text("edited by the person\n", encoding="utf-8")
+        code, out = self._main("--skills", "new-quest", "--tools", "claude", "--mode", "copy")
+        self.assertEqual(code, 0, out)
+        self.assertTrue((target / "SKILL.md").is_file(), out)
+        self.assertEqual((target / "SKILL.md").read_text(encoding="utf-8"),
+                         "edited by the person\n")
+        self.assertRegex(out, r"kept\s+claude\s+new-task\s+\(edited since placed")
+        self.assertNotIn("retired", out)
+        self.assertIn(str(target), self._recorded_targets())
+        self.assertIn("new-quest", self._placed())
+
+    def test_a_copy_whose_record_no_longer_matches_is_kept(self):
+        target = self._place_under_the_old_name("copy", recorded="stale")
+        code, out = self._install()
+        self.assertEqual(code, 0, out)
+        self.assertTrue((target / "SKILL.md").is_file(), out)
+        self.assertIn("edited since placed", out)
+        self.assertNotIn("retired", out)
+
+    @unittest.skipUnless(SYMLINKS_WORK, "needs symlinks")
+    def test_a_link_to_somewhere_other_than_the_recorded_source_is_kept(self):
+        target = self._place_under_the_old_name("symlink")
+        mine = self.root / "mine" / "new-task"
+        mine.mkdir(parents=True)
+        (mine / "SKILL.md").write_text("my own\n", encoding="utf-8")
+        try:
+            target.unlink()
+        except OSError:
+            os.rmdir(target)  # a directory link on Windows
+        os.symlink(mine, target, target_is_directory=True)
+        code, out = self._install(mode="symlink")
+        self.assertEqual(code, 0, out)
+        self.assertTrue(target.is_symlink(), out)
+        self.assertEqual((mine / "SKILL.md").read_text(encoding="utf-8"), "my own\n")
+        self.assertIn("edited since placed", out)
+        self.assertNotIn("retired", out)
+
+    def test_a_recorded_placement_whose_target_is_gone_is_retired(self):
+        # Removed by hand since it was placed: nothing is left to keep, so only the record
+        # entry goes, and the run does not call a missing copy edited.
+        target = self._place_under_the_old_name("copy")
+        shutil.rmtree(target)
+        code, out = self._install()
+        self.assertEqual(code, 0, out)
+        self.assertRegex(out, r"retired\s+claude\s+new-task")
+        self.assertNotIn("edited since placed", out)
+        self.assertNotIn(str(target), self._recorded_targets())
 
     def test_check_names_the_rename_for_a_placement_under_the_old_name(self):
         self._place_under_the_old_name("copy")
         code, out = self._call(inst.check, self.home)
         self.assertEqual(code, 2, out)
         self.assertIn("renamed 'new-quest'", out)
+        # Since `chore-0142` a placing run keeps an edited copy, so the hint says which
+        # copy it retires rather than promising to retire this one.
+        flat = " ".join(out.split())
+        self.assertIn("retires this copy if it is unedited", flat)
+        self.assertIn("keeps it if it was edited since it was placed", flat)
+        self.assertNotIn("retires this one", flat)
 
     def test_a_run_that_does_not_place_the_successor_keeps_the_old_placement(self):
         _meta_skill(self.skills, "zeta", "does zeta things when asked")
@@ -3085,8 +3349,7 @@ class RenamedSkillTests(_FixtureKit):
         self.assertIn("kept", out)
         self.assertIn("does not place", out)
         self.assertNotIn("retired", out)
-        recorded = json.loads(inst.MANIFEST.read_text(encoding="utf-8"))
-        self.assertIn(str(target), {e["target"] for e in recorded["entries"]})
+        self.assertIn(str(target), self._recorded_targets())
 
     def test_a_run_that_places_the_successor_retires_the_old_placement(self):
         target = self._place_under_the_old_name("copy")
@@ -3163,7 +3426,8 @@ class RealRenameTableTests(unittest.TestCase):
                 self.assertTrue((inst.SKILLS_DIR / new / "SKILL.md").is_file())
                 self.assertFalse((inst.SKILLS_DIR / old).exists())
 
-    def test_skills_new_task_dry_run_places_new_quest_from_the_real_kit(self):
+    def test_skills_new_task_is_refused_against_the_real_kit(self):
+        # R2-10, v0.3.0 (`chore-0142`): the old name is a tombstone that names the fix.
         home = Path(tempfile.mkdtemp())
         self.addCleanup(shutil.rmtree, home, ignore_errors=True)
         buf = io.StringIO()
@@ -3171,10 +3435,51 @@ class RealRenameTableTests(unittest.TestCase):
             code = inst.main(["--skills", "new-task", "--tools", "claude", "--dry-run",
                               "--home", str(home)])
         out = buf.getvalue()
-        self.assertEqual(code, 0, out)
-        self.assertIn("'new-task' was renamed 'new-quest'", out)
-        self.assertRegex(out, r"new-quest\s+->")
+        self.assertEqual(code, 2, out)
+        self.assertIn("'new-task' was renamed 'new-quest' and removed in v0.3.0; "
+                      "use --skills new-quest", out)
         self.assertNotIn("no skill is named", out)
+        self.assertNotRegex(out, r"new-quest\s+->")
+
+    def test_a_list_with_the_old_name_is_suggested_whole_against_the_real_kit(self):
+        # `chore-0148` item 3 (R9-04): the other names given survive into the suggestion.
+        home = Path(tempfile.mkdtemp())
+        self.addCleanup(shutil.rmtree, home, ignore_errors=True)
+        buf = io.StringIO()
+        with contextlib.redirect_stdout(buf):
+            code = inst.main(["--skills", "grill,new-task", "--tools", "claude", "--dry-run",
+                              "--home", str(home), "--record", str(home / "r.json")])
+        out = buf.getvalue()
+        self.assertEqual(code, 2, out)
+        self.assertIn("use --skills grill,new-quest", out)
+        self.assertNotIn("use --skills new-quest", out)
+
+
+class RealRenameTableRetireTests(_FixtureKit):
+    """`chore-0142`: the unpatched table still drives the retire loop.
+
+    The tombstone leaves `--skills` no use for the table, so emptying it would pass every
+    test of the refusal and silently switch retiring off. This reads the shipped table.
+    """
+
+    def test_a_recorded_unedited_new_task_is_retired_by_the_real_table(self):
+        _meta_skill(self.skills, "new-quest", "writes quest files when asked")
+        old_src = self.root / "gone" / "new-task"
+        old_src.mkdir(parents=True)
+        (old_src / "SKILL.md").write_text("---\nname: new-task\n---\n", encoding="utf-8")
+        target = self.home / inst.TOOL_SUBPATHS["claude"] / "new-task"
+        target.parent.mkdir(parents=True)
+        shutil.copytree(old_src, target)
+        placed = hashlib.sha256((target / "SKILL.md").read_bytes()).hexdigest()
+        shutil.rmtree(old_src)
+        inst.MANIFEST.write_text(json.dumps({"entries": [
+            {"tool": "claude", "name": "new-task", "target": str(target), "mode": "copy",
+             "source": str(old_src), "digests": {"SKILL.md": placed}}]}), encoding="utf-8")
+        code, out = self._main("--skills", "new-quest", "--tools", "claude", "--mode", "copy")
+        self.assertEqual(code, 0, out)
+        self.assertFalse(target.exists(), out)
+        self.assertRegex(out, r"retired\s+claude\s+new-task")
+
 
 class InvocationRenderingTests(_FixtureKit):
     """feat-0079: a user-invoked skill reaches Claude Code with the rendered key.
@@ -3589,6 +3894,45 @@ class RecordFlagTests(_FixtureKit):
                          [p.name for p in self.default.parent.iterdir()
                           if p.name.startswith(self.default.name)],
                          "the temporary file was left beside the record")
+
+    def test_the_record_write_error_advises_on_the_cause_it_has(self):
+        # bug-0137, item 2: every record-write failure ended "Close whatever holds the
+        # file open", which fits only the Windows refusals the retry loop recognises. A
+        # full disk or a read-only directory sent the person after a lock that does not
+        # exist. WinError 5 is in the retry set but also means access denied or a
+        # read-only file, so its advice names both causes. Windows error numbers are set
+        # as an attribute, so every row runs on every operating system.
+        lock = r"(?i)close whatever holds the file open"
+        no_winerror = OSError(28, "No space left on device")
+        denied = OSError(13, "Permission denied")
+        disk_full = OSError(28, "There is not enough space on the disk")
+        disk_full.winerror = 112    # ERROR_DISK_FULL: not a refusal the loop retries
+        rows = [
+            ("sharing violation, WinError 32", self._sharing_violation(32),
+             [lock], []),
+            ("access denied, WinError 5", self._sharing_violation(5),
+             [lock, r"(?i)read-only"], []),
+            ("full disk, no winerror", no_winerror,
+             [r"(?i)writable", r"(?i)space"], [lock]),
+            ("permission denied, no winerror", denied,
+             [r"(?i)writable", r"(?i)space"], [lock]),
+            ("full disk, WinError 112", disk_full,
+             [r"(?i)writable", r"(?i)space"], [lock]),
+        ]
+        for label, error, present, absent in rows:
+            with self.subTest(label):
+                with mock.patch.object(inst.os, "replace", side_effect=error), \
+                        mock.patch("time.sleep"):
+                    with self.assertRaises(inst.ManifestWriteError) as caught:
+                        inst.save_manifest([{"name": "new",
+                                             "target": str(self.root / "new")}], False)
+                message = str(caught.exception)
+                self.assertIn(str(self.default), message)
+                for pattern in present:
+                    self.assertRegex(message, pattern)
+                for pattern in absent:
+                    self.assertNotRegex(message, pattern,
+                                        "advice about a lock for an error no lock causes")
 
     def test_the_record_and_its_temporary_file_are_both_gitignored(self):
         # chore-0140 (R8-02): the atomic write's temporary file sits beside the record

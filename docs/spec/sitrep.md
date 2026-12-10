@@ -80,6 +80,23 @@ argument keep their names, because adopters' files and callers already use them.
 obligation changes beyond the names. `status` is left as it is; the digest is the maintainer's to
 record.
 
+**Amended 2026-12-09 by `chore-0142`**, under maintainer decision R2-10 (v0.2.0 warns, v0.3.0
+removes the old names) and the shape the maintainer approved on 2026-12-09, **pending the
+maintainer's re-approval.** `.tasks/` is no longer read. With task files under `.tasks/` and no
+task file under `.quests/`, the board carries a notice naming the move, `git mv .tasks .quests`, and
+how many files went unread, and shows waiting on you and blocked as not known, tier White, never a
+Green zero: the maintainer's choice on 2026-12-09 (S-010 and S-042 as amended, and the White row
+under Evidence tiers). "No task file under `.quests/`" includes a `.quests/` holding only a
+scaffolded README and a tracked `.quests` link to `.tasks/`, whose notice names removing the link
+before the move. Beside task files under `.quests/`, a reworded notice says how many files under
+`.tasks/` went unread (S-041 as amended). The two scenarios do not overlap: S-042 is the board with
+no task file under `.quests/`, S-041 the board with task files under both.
+Changed since you caught up counts a closure or an update only when the file's destination is
+under `.quests/`; `.tasks/` counts only as the source of a rename, so the commit that moves it
+closes nothing, and a file added under `.tasks/done/` closes nothing either. A `.tasks` link to
+`.quests` raises no notice. The Constraints line on the old directory changes to match. `status` is
+left as it is; the digest is the maintainer's to record.
+
 ## Problem
 
 Agent sessions produce work faster than the person directing them can hold its state, and that state
@@ -166,8 +183,8 @@ far to trust a number.
 - Task files are read in the format that
   [`init-worktracking`](../../.agents/skills/init-worktracking/SKILL.md) scaffolds: frontmatter `id`,
   `title`, `status`, `priority` and `depends_on`, with completed tasks under `.quests/done/`.
-  A repository scaffolded before the rename to quests keeps them under `.tasks/` and `.tasks/done/`,
-  and is read the same way (S-041).
+  A repository that still keeps them under `.tasks/`, their directory before the rename to quests,
+  is not read since v0.3.0, and the board names the move (S-041, S-042).
 - `docs/agents/zen.md` is read as the [`zen-config`](zen-config.md) contract's Readers rule says: only
   from a block that parses, at a `config_version` this reader knows (`1`), without running the
   validator, and only for `base_branch` (S-043 to S-048, from `feat-0111`).
@@ -239,7 +256,7 @@ far to trust a number.
 
 ### Scenario S-010: a repository without task tracking still gets a board
 
-- **Given** a git repository with neither a `.quests/` nor a `.tasks/` directory
+- **Given** a git repository with no `.quests/` directory and no task file tracked under `.tasks/`
 - **When** the board is generated
 - **Then** the board carries in flight and changed since you caught up, carries the notice
   `no task tracking`, and lists nothing under waiting on you or blocked
@@ -463,27 +480,39 @@ Amended 2026-11-30 by `feat-0111`: the Given now also excludes a usable `base_br
 - **Then** that session does not move the person's watermark
 
 
-### Scenario S-041: the tracker's old name is read
+### Scenario S-041: the tracker's old name is not read
 
-Added 2026-11-25 by `feat-0101`.
+Added 2026-11-25 by `feat-0101`. Amended 2026-12-09 by `chore-0142`, pending the maintainer's
+re-approval.
 
-- **Given** a repository whose task files sit under `.tasks/` and `.tasks/done/`, the tracker's name
-  before the rename to quests, or whose history moves them from there to `.quests/`
+- **Given** a repository that tracks task files under `.tasks/`, the tracker's name before the
+  rename to quests, beside task files under `.quests/` (with no task file under `.quests/`, S-042
+  applies instead)
 - **When** the board is generated
-- **Then** the files are read as they would be under `.quests/`, and a file already under a `done/`
-  directory that only moved between the two names is not listed as closed
-- **And** when files are tracked under both names at once, the board reads them together and carries
-  a notice naming the fix: finish the move with `git mv` into `.quests/`
+- **Then** only `.quests/` is read, and the board carries a notice saying how many files under
+  `.tasks/` went unread and naming the fix: finish the move with `git mv` into `.quests/`
+- **And when** the history since the watermark moves the files from `.tasks/` to `.quests/`, or adds
+  a file under `.tasks/done/`
+- **Then** changed since you caught up counts a task closed or updated only when its file's
+  destination is under `.quests/`: a file already under a `done/` directory that only moved between
+  the two names is not listed as closed, and a file added under `.tasks/done/` closes nothing
+- **And** a `.tasks` link to `.quests` raises no notice
 
 
-### Scenario S-042: the tracker's old name carries an expiry notice
+### Scenario S-042: a tracker only under its old name is named, not counted
 
-Added 2026-11-25 by `feat-0103`.
+Added 2026-11-25 by `feat-0103`. Amended 2026-12-09 by `chore-0142`, pending the maintainer's
+re-approval.
 
-- **Given** a repository with task files tracked under `.tasks/`, alone or beside `.quests/`
+- **Given** a repository with task files tracked under `.tasks/` and no task file tracked under
+  `.quests/`: no `.quests/` at all, a `.quests/` holding only a scaffolded README or other non-task
+  files, or a tracked `.quests` link to `.tasks/`
 - **When** the board is generated
-- **Then** the board carries a notice that `.tasks/` is the old name, read as an alias (v0.2.0
-  warns; v0.3.0 removes the old names), naming the fix: `git mv .tasks .quests`
+- **Then** the board carries a notice saying how many files under `.tasks/` went unread and that
+  v0.3.0 removed the old name, naming the fix: `git mv .tasks .quests`, preceded, when `.quests` is
+  a tracked link to `.tasks/`, by removing that link (`git rm .quests`)
+- **And** it shows waiting on you and blocked as not known, tier White, never as a Green zero, and
+  carries neither the notice `no task tracking` nor S-041's notice for task files under both
 - **And** a repository tracking files only under `.quests/` carries no such notice
 
 ### Scenario S-043: zen-config's base branch is used when `.sitrep.json` names none
@@ -637,7 +666,7 @@ in both the light and the dark theme.
 
 | Tier | Assigned to |
 |---|---|
-| White | a figure over a file git does not track; a hand-entered value; the base branch read from a `.sitrep.json` or `docs/agents/zen.md` git does not track (S-049) |
+| White | a figure over a file git does not track; a hand-entered value; the base branch read from a `.sitrep.json` or `docs/agents/zen.md` git does not track (S-049); a task count the board could not make because the task files are under `.tasks/`, shown as not known (S-042) |
 | Green | a task entry, read from a task file |
 | Blue | a figure of kind `value` read from a tracked file; the base branch read from a tracked `.sitrep.json` or `docs/agents/zen.md` (S-049) |
 | Purple | a figure of kind `count` computed over a tracked file; an entry read from git's current state, including the base branch discovered as `origin`'s default branch or `main` (S-049) |

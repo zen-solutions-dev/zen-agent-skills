@@ -15,7 +15,7 @@ Report the state of one repository from what the repository itself records, so t
 status report written from memory goes wrong in both directions and nothing marks which way; this
 reads the tracked quest files and says what they say.
 
-It was built in stages. This body describes what the board does as of 2026-11-30: what waits on
+It was built in stages. This body describes what the board does as of 2026-12-09: what waits on
 you, what is in flight, what is blocked, what changed since you last caught up, and the figures a
 repository declares, each with its tier.
 
@@ -46,8 +46,12 @@ repository declares, each with its tier.
    Done when every quest the board printed is in your report with its file, its reason, and every
    figure's tier.
 3. If it printed a notice, report the notice. `no task tracking` means the repository has no tracked
-   `.quests/` directory, nor `.tasks/`, its name before the rename to quests, which the board reads
-   the same way; it does not mean that nothing is waiting.
+   `.quests/` directory; it does not mean that nothing is waiting. A notice that task files under
+   `.tasks/` went unread means the tracker still has its name before the rename to quests, which
+   v0.3.0 stopped reading: report the count and the fix it names, `git mv .tasks .quests`, and with
+   no task file under `.quests/` report waiting on you and blocked as not known, never as zero.
+   When git tracks `.quests` as a link, or as another entry that is not a directory, the notice
+   names it and puts `git rm .quests` first; report both steps in that order.
    Done when every notice the board printed is in your report in its own words, and no gap it
    names is filled from memory.
 

@@ -1101,7 +1101,7 @@ def run_all(the_gates=None, runner=None, out=None, scope=None, log_dir=None,
     if before_summary is not None:
         before_summary()
 
-    skipped =(f", {counts['skipped']} skipped because the change is documentation only"
+    skipped = (f", {counts['skipped']} skipped because the change is documentation only"
                if counts["skipped"] else "")
     out.write(f"\n{counts['ok']} passed, {counts['failed']} failed, "
               f"{counts['unrunnable']} could not run{skipped}.\n")

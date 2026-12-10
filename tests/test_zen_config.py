@@ -294,18 +294,31 @@ class ZenConfigTests(Fixture):
         self.assert_one_finding(GOOD.replace("tracker: github", "tracker: jira"),
                                 "tracker", "jira", "gitlab")
 
-    def test_s043_the_old_tracker_name_is_accepted(self):
-        # `tasks` is the name before the rename to quests (feat-0101): a repository
-        # configured before it must still validate, wherever its validator sits.
-        for line in ("tracker: tasks", "tracker: quests"):
-            self.write_config(GOOD.replace("tracker: github", line))
-            for module in self.each():
-                for folder in (".tasks", ".quests"):
-                    with self.subTest(line=line, folder=folder):
-                        module.TASKS_DIR = self.root / folder
-                        self.assertEqual(self.findings(module), [])
-                        code, out = self.run_main(module)
-                        self.assertEqual(code, 0, out)
+    def test_s043_the_old_tracker_name_is_a_named_error(self):
+        # `tasks` was the name before the rename to quests (feat-0101). v0.2.0 accepted it
+        # with a warning; v0.3.0 removed it (R2-10, `chore-0142`), so it is an error that
+        # names the new value rather than the generic not-one-of message.
+        self.write_config(GOOD.replace("tracker: github", "tracker: tasks"))
+        for module in self.each():
+            with self.subTest(module=module.__name__):
+                self.assertEqual(self.findings(module), [
+                    "`tracker: tasks` was renamed `quests` and removed in v0.3.0; "
+                    "change the value"])
+        self.write_config(GOOD.replace("tracker: github", "tracker: quests"))
+        for module in self.each():
+            with self.subTest(module=module.__name__, value="quests"):
+                self.assertEqual(self.findings(module), [])
+                code, out = self.run_main(module)
+                self.assertEqual(code, 0, out)
+
+    def test_s008_tasks_is_no_longer_an_allowed_tracker(self):
+        # The not-one-of message for any other value lists the set, which no longer names it.
+        self.write_config(GOOD.replace("tracker: github", "tracker: jira"))
+        for module in self.each():
+            with self.subTest(module=module.__name__):
+                found = self.findings(module)
+                self.assertEqual(len(found), 1, found)
+                self.assertNotIn("'tasks'", found[0])
 
     def test_s007_the_update_message_names_the_directory_the_validator_sits_in(self):
         self.write_config(GOOD.replace("config_version: 1", "config_version: 2"))

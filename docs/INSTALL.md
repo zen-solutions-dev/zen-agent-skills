@@ -113,6 +113,7 @@ Pass the same `--home` you installed with. The check reads the manifest, re-read
 | `diverged` | At least one file no longer matches, named individually, with the installed and source digests. For the rules module it means one of two things, and never that you edited a lens: a file the install placed is gone, or the kit revised a lens you have **not** touched, so nothing there is yours yet and re-installing simply takes the change |
 | `linked` | The target is a symlink to its source, so it cannot go stale |
 | `revised` | The kit revised a lens you have edited, so the change is news rather than a fault and your copy is left alone. The report says which of the revised files are yours and which are still as the install placed them, because that is what decides what re-installing would move |
+| `error` | The kit no longer has a source for the entry, or could not read it, so nothing can be compared; counts toward exit `2` |
 | `unknown` | The entry predates this baseline, so its state is not known. Re-install to establish one, or `--replace-adopted` for the rules module, where a re-install preserves your files and records nothing |
 
 Exit codes are `0` when everything current, `1` when something diverged, and `2` when the check could not answer (an entry with no baseline, or a source the kit no longer has). Nothing recorded beneath the given home is also a `2`, not a clean result: a check that never saw your install has learned nothing about it.

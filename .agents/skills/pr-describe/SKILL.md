@@ -62,7 +62,7 @@ Settled; not up for re-litigation:
    may want to `git switch -c` before opening a PR), but still produce the description.
 5. Survey, do not dump: `--stat` for the shape and the actual diff for substance. Use
    `git log --oneline <base>..HEAD` for intent **when commits exist**; for an uncommitted
-   changeset there are no commit messages, so draw intent from any matching `.quests/` files (`.tasks/` in a repository that keeps the old name),
+   changeset there are no commit messages, so draw intent from any matching `.quests/` files,
    the branch name, or the user. Note the files/areas touched and the test files among them.
 
 Done when the changeset is fixed (a committed range, working-tree changes, or both) and you can
