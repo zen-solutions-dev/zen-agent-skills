@@ -26,6 +26,7 @@ import subprocess
 import sys
 import tempfile
 import unittest
+import unittest.mock
 from pathlib import Path
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
@@ -355,6 +356,151 @@ class OffByDefault(unittest.TestCase):
             self.assertLess(out.index("git rm .quests"), out.index("git mv .tasks .quests"))
             self.assertEqual(code, 1 if args else 0)
         self.assertEqual(gh.calls, [])
+
+    # `bug-0139`: on Windows without the right to make links, git checks a tracked `.quests`
+    # link out as a plain file holding the target's text. The publisher reads git's index for
+    # it (mode 120000), lexically, never resolving or opening the text as a path. Each entry
+    # is written straight into the index, so these run on every system, links or not.
+
+    def _old_tracker_with_quests_entry(self, text, mode="120000", commit=True,
+                                       disk_text=".tasks"):
+        """A repository whose quests live in `.tasks/`, with `.quests` indexed at `mode`."""
+        repo = Repo(extra=ON)
+        self.addCleanup(repo.close)
+        (repo.root / ".quests").rename(repo.root / ".tasks")
+        repo.write(".tasks/feat-0001-a.md", quest("feat-0001"))
+        if disk_text is not None:
+            (repo.root / ".quests").write_bytes(disk_text.encode("utf-8"))
+        data = text if isinstance(text, bytes) else text.encode("utf-8")
+        blob = subprocess.run(["git", "-C", str(repo.root), "hash-object", "-w", "--stdin"],
+                              input=data, capture_output=True, check=True).stdout.decode().strip()
+        if not commit:
+            self._commit(repo, "the old tracker, before the link")
+        subprocess.run(["git", "-C", str(repo.root), "update-index", "--add", "--cacheinfo",
+                        f"{mode},{blob},.quests"], check=True)
+        if commit:
+            self._commit(repo, "link the new name to the old directory")
+        return repo
+
+    @staticmethod
+    def _commit(repo, message):
+        subprocess.run(["git", "-C", str(repo.root), "-c", "user.name=fixture",
+                        "-c", "user.email=fixture@example.invalid", "-c", "commit.gpgsign=false",
+                        "commit", "-q", "-m", message], check=True)
+
+    def _off_twice(self, repo):
+        """The reason, after checking both runs are off, exit as before, and call nothing."""
+        gh = FakeGitHub()
+        outs = []
+        for args in ([], ["--apply"]):
+            code, out = repo.run(*args, runner=gh)
+            self.assertIn("Publishing is off", out)
+            self.assertEqual(code, 1 if args else 0)
+            outs.append(out)
+        self.assertEqual(gh.calls, [])
+        self.assertEqual(outs[0], outs[1])
+        return outs[0]
+
+    def assert_called_a_link(self, out, remove="git rm .quests"):
+        self.assertIn("link", out)
+        self.assertIn(remove, out)
+        self.assertIn("git mv .tasks .quests", out)
+        self.assertLess(out.index(remove), out.index("git mv .tasks .quests"))
+
+    def assert_not_called_a_link(self, out):
+        self.assertNotIn("link", out)
+        self.assertNotIn("git rm", out)
+
+    def test_an_indexed_quests_link_checked_out_as_a_file_names_the_link(self):
+        out = self._off_twice(self._old_tracker_with_quests_entry(".tasks"))
+        self.assert_called_a_link(out)
+        self.assertNotIn("--cached", out)
+
+    def test_indexed_link_texts_that_name_the_old_directory_lexically(self):
+        for text in (".tasks/", "./.tasks", ".\\.tasks", ".tasks\n", ".tasks\r", "a/../.tasks"):
+            with self.subTest(text=text):
+                out = self._off_twice(self._old_tracker_with_quests_entry(text))
+                self.assert_called_a_link(out)
+
+    def test_a_tracked_quests_plain_file_is_not_called_a_link(self):
+        out = self._off_twice(self._old_tracker_with_quests_entry(".tasks", mode="100644"))
+        self.assert_not_called_a_link(out)
+        self.assertIn("git mv .tasks .quests", out)
+
+    def test_indexed_link_texts_that_do_not_name_the_old_directory_are_not_links(self):
+        texts = ("/abs/repo/.tasks", "C:/repo/.tasks", "C:\\repo\\.tasks",
+                 "\\\\server\\share\\.tasks", "//server/share/.tasks", "../elsewhere/.tasks",
+                 ".tasks\0", ".tasks\0/x", ".tasks\n\n", "", ".tasksx", ".quests")
+        for text in texts:
+            with self.subTest(text=text):
+                out = self._off_twice(self._old_tracker_with_quests_entry(text))
+                self.assert_not_called_a_link(out)
+
+    def test_an_indexed_link_text_over_the_bound_is_refused(self):
+        # Lexically `.tasks`, but past the 4 KiB the publisher reads of a blob.
+        out = self._off_twice(self._old_tracker_with_quests_entry(".tasks" + "/" * 5000))
+        self.assert_not_called_a_link(out)
+
+    def test_the_blob_is_read_not_the_working_tree_file(self):
+        out = self._off_twice(self._old_tracker_with_quests_entry(
+            "../elsewhere/.tasks", disk_text=".tasks"))
+        self.assert_not_called_a_link(out)
+        out = self._off_twice(self._old_tracker_with_quests_entry(
+            ".tasks", disk_text="../elsewhere/.tasks"))
+        self.assert_called_a_link(out)
+
+    def test_a_staged_uncommitted_link_is_removed_with_force(self):
+        # `--cached` would leave the plain file on disk, and `git mv .tasks .quests` would
+        # then stop with "destination exists"; `-f` removes both the entry and the file.
+        out = self._off_twice(self._old_tracker_with_quests_entry(".tasks", commit=False))
+        self.assert_called_a_link(out, remove="git rm -f .quests")
+        self.assertNotIn("--cached", out)
+
+    def test_a_quests_directory_on_disk_wins_over_the_index(self):
+        repo = Repo(extra=ON)
+        self.addCleanup(repo.close)
+        repo.write(".tasks/feat-0001-a.md", quest("feat-0001"))
+        blob = subprocess.run(["git", "-C", str(repo.root), "hash-object", "-w", "--stdin"],
+                              input=b".tasks", capture_output=True,
+                              check=True).stdout.decode().strip()
+        subprocess.run(["git", "-C", str(repo.root), "update-index", "--add", "--cacheinfo",
+                        f"120000,{blob},.quests"], check=True)
+        code, out = repo.run(runner=FakeGitHub())
+        self.assertEqual(code, 0, out)
+        self.assertNotIn("Publishing is off", out)
+        self.assertNotIn("git rm", out)
+
+    def test_outside_a_git_repository_the_reason_is_as_before(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp) / "plain"
+            (root / ".tasks").mkdir(parents=True)
+            (root / ".quests").write_text(".tasks", encoding="utf-8")
+            env = {"GIT_CEILING_DIRECTORIES": tmp}
+            with unittest.mock.patch.dict("os.environ", env):
+                for args in ([], ["--apply"]):
+                    out = io.StringIO()
+                    code = publish.main(["--repo-root", str(root), *args],
+                                        runner=FakeGitHub(), out=out)
+                    self.assertIn("Publishing is off: .tasks/ is the tracker's old name",
+                                  out.getvalue())
+                    self.assert_not_called_a_link(out.getvalue())
+                    self.assertEqual(code, 1 if args else 0)
+
+    def test_git_missing_or_refusing_gives_the_reason_as_before(self):
+        # Git missing (OSError) or refusing, as `safe.directory` does (a non-zero exit).
+        repo = self._old_tracker_with_quests_entry(".tasks")
+        failures = (FileNotFoundError("git"),
+                    subprocess.CalledProcessError(128, ["git"], b"", b"dubious ownership"))
+        for failure in failures:
+            def failing(*args, **kwargs):
+                raise failure
+
+            with self.subTest(failure=type(failure).__name__), \
+                    unittest.mock.patch.object(publish.subprocess, "run", failing):
+                code, out = repo.run(runner=FakeGitHub())
+                self.assertEqual(code, 0, out)
+                self.assertIn("Publishing is off: .tasks/ is the tracker's old name", out)
+                self.assert_not_called_a_link(out)
 
     def test_validator_without_publishing_is_off(self):
         repo = Repo()
