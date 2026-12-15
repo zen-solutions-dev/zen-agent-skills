@@ -38,6 +38,20 @@ Three defects round 9's verifiers and review left in [`install.py`](../scripts/i
 - The fix must not widen what a relink may overwrite beyond the record (the answers to the shape read, carried in the brief, are binding).
 - CI's Windows runners use an 8.3 short temp path: run the touched tests once with `TEMP` and `TMP` set to a short path as well.
 
+## The shape read's tightenings (approved by the maintainer, 2026-12-14)
+
+A fresh leaf read this shape on `house-review`'s security axis on 2026-12-14 (verdict: sound with tightenings). The maintainer approved every tightening through the question picker; each is binding:
+
+1. **One entry decides.** The relink is accepted only when one and the same record entry names this target (compared as `_place` already compares targets) and its `source` is what the link's text names. A link whose text names a source that belongs to a different entry stays `CONFLICT` (a test for it).
+2. **No `..` in the link's text.** A text holding a `..` component never matches, because `normpath` collapses it lexically while a POSIX kernel resolves it through a linked directory.
+3. **Both sides absolute.** The link's text and the recorded `source` must both be absolute paths (`os.path.isabs`); a relative one never matches, so a hand-edited relative `source` cannot either.
+4. **Text check first.** In `_recorded_link`, the text check runs before the `points_to is None` guard (a dangling link may resolve to nothing), still gated by item 1.
+5. **UNC.** The `\\?\UNC\` prefix is matched case-insensitively and mapped to `\\` before `\\?\` is stripped, only when `os.name == "nt"` (on POSIX a backslash is a filename character).
+6. **Cleanup cannot mask the advice.** `temporary` starts as `None`, and the cleanup unlinks only when it is set; a failure of `mkstemp` itself must reach the person as `ManifestWriteError`, not `UnboundLocalError`. If `os.fdopen` fails, the raw handle is closed.
+7. **No double wrap.** A `ManifestWriteError` from `_replace_record` passes through unchanged (its `winerror`-based advice kept); only a bare `OSError` is wrapped. Never catch `BaseException` for the wrap, so `KeyboardInterrupt` still passes through.
+
+Accepted as residual, recorded here rather than fixed: on Windows `normcase` folds case, so two paths differing only in case inside an NTFS per-directory case-sensitive folder compare equal.
+
 ## Risks and rollback
 
 Item 2 changes which on-disk links `install.py` will rewrite. The guard is that the record still names the target and the link's text names the recorded source. Rollback is reverting the fix commit; the record format does not change.
@@ -48,7 +62,8 @@ Item 2 changes which on-disk links `install.py` will rewrite. The guard is that 
 
 - [ ] A red test per item, committed before the fix and failing at its parent for the stated reason.
 - [ ] Item 1: with `mkstemp` or `mkdir` raising `OSError`, `save_manifest` raises `ManifestWriteError` naming the record, no temporary file is left, and `main()` returns 2 without a traceback.
-- [ ] Item 2: a dangling link whose text names the recorded source returns `relinked`; a link whose text names any other path stays `CONFLICT` (a test for each).
+- [ ] Item 2: a dangling link whose text names the recorded source returns `relinked`; a link whose text names any other path, another entry's source, a relative path, or a path with a `..` component stays `CONFLICT` (a test for each).
+- [ ] Item 1: a failure of `mkstemp` itself raises `ManifestWriteError`, not `UnboundLocalError`; a failure of the final replace keeps `_replace_record`'s message and advice, not wrapped twice.
 - [ ] Item 3: `_link_text_names` returns True for `\\?\UNC\srv\share\src` against `\\srv\share\src`, and False against another share.
 - [ ] `ForeignSymlinkTests` and `RenamedSkillTests` pass unchanged.
 - [ ] The acceptance command passes.

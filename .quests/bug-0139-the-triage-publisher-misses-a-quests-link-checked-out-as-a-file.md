@@ -31,12 +31,24 @@ The draft `triage` skill's publisher (`.agents/skills/triage/scripts/publish.py`
 - Mirror the two `sitrep` tests named above in `tests/test_publish.py`, using `git update-index --cacheinfo 120000,<blob>,.quests` so the test runs on every operating system, link rights or not.
 - Standard library only; call `git` the way the publisher already does.
 
+## The shape read's tightenings (approved by the maintainer, 2026-12-14)
+
+A fresh leaf read this shape on `house-review`'s security axis on 2026-12-14 (verdict: sound with tightenings, if the comparison is lexical). The maintainer approved the lexical shape through the question picker; each item is binding:
+
+1. **Lexical only, never resolved or opened.** The blob's text comes from a cloned repository, and resolving a UNC text on Windows opens a network connection. Read the indexed blob (`git cat-file blob <sha>` from `git ls-files -s -z -- .quests`), never the working-tree file; replace `\` with `/`, apply `posixpath.normpath`, and call it a link to `.tasks` only when the result is exactly `.tasks` (so `.tasks/` and `./.tasks` count; an absolute path or `../elsewhere/.tasks` does not).
+2. **Bounded input.** Read at most 4 KiB of the blob, decode with `errors="replace"`, strip one trailing newline or carriage return, and refuse any text holding a NUL.
+3. **Fail closed.** Not a git repository, git missing, or a `safe.directory` refusal: the index check returns False rather than raising (catch `OSError` and `subprocess.CalledProcessError`), since `read_config` is called outside any `try`.
+4. **The disk wins for a directory.** Consult the index only when `.quests` on disk is not a directory.
+5. **Staged, not committed.** When `.quests` is in the index but not in `HEAD`, the advice names `git rm --cached .quests` in place of `git rm .quests` (a test for it).
+6. Match the mode exactly (`"120000"`), pass `--` before the path, and set `GIT_OPTIONAL_LOCKS=0` for the git calls, as `sitrep` does.
+
 ## Acceptance criteria (mechanically verifiable)
 
     python scripts/run-checks.py
 
 - [ ] A red test, committed before the fix: a `.quests` plain file indexed at mode `120000` whose text names `.tasks` gets output containing `git rm .quests` before `git mv .tasks .quests`.
 - [ ] A test: a tracked `.quests` plain file at mode `100644` is not called a link.
+- [ ] Tests: a mode-`120000` blob naming an absolute path, `../elsewhere/.tasks`, or text holding a NUL is not called a link; outside a git repository the publisher reports as before, with no traceback; a staged, uncommitted link gets `git rm --cached .quests`.
 - [ ] `OffByDefault.test_a_quests_link_to_the_old_tracker_directory_names_the_link` still passes where links can be made.
 - [ ] The acceptance command passes.
 

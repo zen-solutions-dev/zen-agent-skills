@@ -6,9 +6,10 @@ status: open
 priority: P2
 parent: "ROADMAP Campaign A: broadly shareable (the public kit)"
 depends_on: []
+mode: afk
 touched_files:
-  - .claude/settings.json
-  - tests/test_hooks.py
+  - docs/rationale/agents-md.md
+  - .quests/chore-0084-the-hook-registration-path-form-must-survive-cmd-exe.md
 created: 2026-08-31
 ---
 
@@ -61,6 +62,31 @@ Whatever is chosen, `TheCommittedRegistrationActuallyRuns` (added by `bug-0050`)
 since it runs the committed command through the platform's default shell and is the test that
 would have caught the original inert registration.
 
+## The maintainer's decision (2026-12-14, round 10, through the question picker)
+
+**Keep the relative command, and record why.** A fresh leaf read three shapes adversarially on
+2026-12-14 and measured them on Windows, through `cmd.exe` (`subprocess.run(shell=True)`) and Git
+Bash, from a working directory other than the project:
+
+- **Relative, as today**: exits 2 from another directory under both shells; exits 0 from the
+  project root. At `SessionStart` with matcher `startup` the working directory is the launch
+  directory, and the hook already takes the project root from the payload's `cwd`
+  (`.agents/hooks/skill-reachability-reminder.py`). It adds no execution surface and is correct in a
+  worktree.
+- **A Python one-liner reading `CLAUDE_PROJECT_DIR`** (`python3 -c "...runpy.run_path(...)"`): runs
+  from any directory under both shells, with stdin passed through, but `python -c` puts the working
+  directory on `sys.path`, so a planted `json.py` there was imported (measured); it needs `-I`. In a
+  worktree the variable names the main checkout, so it would run another checkout's hook; a hybrid
+  that tries the working directory first is about 450 characters. Unset variable from another
+  directory: exit 1. Rejected.
+- **Two registrations, or a launcher**: two registrations fire twice and fail
+  `test_the_committed_file_registers_exactly_one_hook`; a launcher must itself be found by path,
+  which is the same problem. Rejected.
+- Also measured: the `$CLAUDE_PROJECT_DIR` form exits 2 under `cmd.exe` and 0 under Git Bash, so the
+  original criterion 2 would have discriminated the test's shell rather than the harness's.
+
+The build half goes out as an `afk` child with this decision in its brief.
+
 ## Risks and rollback
 
 The risk is the one `bug-0050` recorded: a registration that looks right, exits non-zero or
@@ -72,13 +98,20 @@ three platforms.
 
 ## Acceptance criteria (mechanically verifiable)
 
-1. The committed registration in `.claude/settings.json` runs successfully through the platform's
-   default shell from a working directory other than the repository root, proven by a test.
-2. That test fails against a `$CLAUDE_PROJECT_DIR`-prefixed registration on Windows, so it
-   demonstrably discriminates rather than passing vacuously.
-3. `TheCommittedRegistrationActuallyRuns` still passes.
-4. The chosen shape and the two rejected alternatives are recorded in this file's `## Decisions`.
-5. `python scripts/run-checks.py` passes.
+Rewritten on 2026-12-14 for the shape the maintainer chose (below); the original criteria 1 and 2
+asked for a command that runs from any working directory, which the chosen shape does not.
+
+    python scripts/run-checks.py
+
+1. `.claude/settings.json` and `tests/test_hooks.py` are unchanged, and
+   `TheCommittedRegistrationActuallyRuns` still passes.
+2. This file's `## Decisions` records the chosen shape and the two rejected ones, each with the
+   measurement that decided it (the round 10 shape read, 2026-12-14).
+3. `docs/rationale/agents-md.md` states, in a dated paragraph outside the verbatim `_comment` block,
+   that the committed command assumes the session starts in the project root, that the hook takes
+   the project root from its payload's `cwd`, and the two residual cases (a session started from a
+   subdirectory; a UNC working directory under `cmd.exe`).
+4. `python scripts/run-checks.py` passes.
 
 ## Definition of done
 
