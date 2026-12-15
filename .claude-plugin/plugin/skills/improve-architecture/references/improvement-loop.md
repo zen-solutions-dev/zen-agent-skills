@@ -88,24 +88,25 @@ report (section 5) in the final message as the run's record.
 
 Build the chosen candidate with these skills, in this order, each read and followed in full:
 
-1. [`new-quest`](../../new-quest/SKILL.md): write the candidate as one quest file in the
+1. `new-quest`: write the candidate as one quest file in the
    repository's tracker, `mode: afk`, its acceptance the repository's acceptance command. When
    `new-quest` would mark it `mode: hitl`, the candidate was one-way after all: return to section 2,
    list it as one-way, and take the next two-way candidate, or none.
-2. [`tdd`](../../tdd/SKILL.md): build the change test-first. A change with no behaviour to drive
+2. `tdd`: build the change test-first. A change with no behaviour to drive
    (documentation alone) skips this step and says so.
 3. **The repository's acceptance command**, as its `docs/agents/zen.md` names it under `acceptance`,
    or as its agent-instructions file names it. Run it on the branch head; on a failure, fix and
    re-run, and when it still fails, open no pull request and report the failure.
-4. [`house-review`](../../house-review/SKILL.md): review the change; fix what it finds once, then
+4. `house-review`: review the change; fix what it finds once, then
    re-check only the fixed findings. A finding that would make the change one-way stops the build:
    open no pull request and report it. This review runs in the author's own session, so the report
    names it as the author's own verdict (`A7`); the person's review is the independent one.
-5. [`pr-describe`](../../pr-describe/SKILL.md): write the pull request body, ending in the merge
+5. `pr-describe`: write the pull request body, ending in the merge
    danger, with the door stated as two-way and the guard 2 reasoning behind it.
 
-Every skill named here is shipped. Should this brief ever need a draft skill, it names it only in
-the guarded form ``If `<name>` is installed, read and follow it; otherwise ...``, never by link.
+Every skill named here is shipped, and is named rather than linked, so that no link dangles in an
+install without it. Should this brief ever need a draft skill, it names it only in the guarded
+form ``If `<name>` is installed, read and follow it; otherwise ...``, never by link.
 
 ## 4. The branch and the one draft pull request
 
