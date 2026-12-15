@@ -2,7 +2,7 @@
 id: bug-0139
 title: The triage publisher misses a .quests link that Windows checked out as a plain file
 type: bug
-status: open
+status: done
 priority: P2
 parent: "ROADMAP Campaign A item 11: Ready to share v0.3.0"
 depends_on: []
@@ -39,7 +39,7 @@ A fresh leaf read this shape on `house-review`'s security axis on 2026-12-14 (ve
 2. **Bounded input.** Read at most 4 KiB of the blob, decode with `errors="replace"`, strip one trailing newline or carriage return, and refuse any text holding a NUL.
 3. **Fail closed.** Not a git repository, git missing, or a `safe.directory` refusal: the index check returns False rather than raising (catch `OSError` and `subprocess.CalledProcessError`), since `read_config` is called outside any `try`.
 4. **The disk wins for a directory.** Consult the index only when `.quests` on disk is not a directory.
-5. **Staged, not committed.** When `.quests` is in the index but not in `HEAD`, the advice names `git rm --cached .quests` in place of `git rm .quests` (a test for it).
+5. **Staged, not committed.** When `.quests` is in the index but not in `HEAD`, the advice names `git rm -f .quests` in place of `git rm .quests` (a test for it). Amended 2026-12-14 by the orchestrator, a two-way decision recorded in the round 10 plan: the approved text named `git rm --cached .quests`, which leaves the plain file on disk, so the following `git mv .tasks .quests` stops with "destination exists" (measured by the verifier); the shape read had named `-f` as the alternative.
 6. Match the mode exactly (`"120000"`), pass `--` before the path, and set `GIT_OPTIONAL_LOCKS=0` for the git calls, as `sitrep` does.
 
 ## Acceptance criteria (mechanically verifiable)
@@ -48,7 +48,7 @@ A fresh leaf read this shape on `house-review`'s security axis on 2026-12-14 (ve
 
 - [ ] A red test, committed before the fix: a `.quests` plain file indexed at mode `120000` whose text names `.tasks` gets output containing `git rm .quests` before `git mv .tasks .quests`.
 - [ ] A test: a tracked `.quests` plain file at mode `100644` is not called a link.
-- [ ] Tests: a mode-`120000` blob naming an absolute path, `../elsewhere/.tasks`, or text holding a NUL is not called a link; outside a git repository the publisher reports as before, with no traceback; a staged, uncommitted link gets `git rm --cached .quests`.
+- [ ] Tests: a mode-`120000` blob naming an absolute path, `../elsewhere/.tasks`, or text holding a NUL is not called a link; outside a git repository the publisher reports as before, with no traceback; a staged, uncommitted link gets `git rm -f .quests` (amended, item 5).
 - [ ] `OffByDefault.test_a_quests_link_to_the_old_tracker_directory_names_the_link` still passes where links can be made.
 - [ ] The acceptance command passes.
 
