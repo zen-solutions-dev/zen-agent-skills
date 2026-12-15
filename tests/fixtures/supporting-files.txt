@@ -11,6 +11,7 @@ markdown fix-batch/references/claude-code.md
 markdown fix-batch/references/incidents.md
 markdown house-review/references/claude-code.md
 markdown house-review/references/rationale.md
+markdown improve-architecture/references/improvement-loop.md
 markdown improve-architecture/references/report.md
 markdown init-worktracking/references/migrate-a-tracker.md
 markdown init-worktracking/references/tier-stripping.md

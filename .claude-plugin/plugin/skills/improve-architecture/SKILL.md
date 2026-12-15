@@ -16,8 +16,10 @@ shallow modules into deep ones, so more behaviour sits behind a smaller interfac
 an agent can explore, change and test without bouncing across a dozen files. Poorly organised code
 is harder to explore, and an agent pays for that on every task in it.
 
-It reports and proposes. It refactors nothing. A candidate the person picks becomes a spec
-(`spec-author`) or a task (`new-quest`).
+Run by a person, it reports and proposes, and refactors nothing: a candidate the person picks
+becomes a spec (`spec-author`) or a task (`new-quest`).
+
+When it runs unattended as the daily improvement loop, it follows [`references/improvement-loop.md`](references/improvement-loop.md) instead.
 
 Every suggestion uses the vocabulary in the deep-module lens, [`deep-modules.md`](../../rules/deep-modules.md),
 exactly: **module**, **interface**, **implementation**, **depth**, **seam**, **adapter**,

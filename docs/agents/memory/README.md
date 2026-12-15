@@ -7,6 +7,10 @@ line, marked. The layout and the lint are described in the `orchestrate` skill's
 
 ## Entries
 
+- 2026-12-14 [decision] [Adding a new test does not change "the acceptance command and its checks"](2026-12-14-new-tests-do-not-change-the-checks.md): the maintainer's reading of `A8` guard 2, round 10's R10-01.
+- 2026-12-14 [lesson] [An approved tightening changes only with the maintainer](2026-12-14-an-approved-tightening-changes-only-with-the-maintainer.md): `bug-0139`'s `git rm -f`, round 10's R10-11.
+- 2026-12-14 [lesson] [A verifier makes its own 8.3 short path when the temp folder has none](2026-12-14-make-a-real-short-path.md): `bug-0138`'s short-path run.
+- 2026-12-14 [lesson] [A link from a skill's references/ makes no install edge](2026-12-14-a-reference-link-makes-no-install-edge.md): `feat-0129`'s sibling links and fixture line.
 - 2026-12-09 [lesson] [A pipe to `tail` hides the validator's exit code](2026-12-09-a-pipe-hides-the-gate.md): round 9 pushed a close the `backlog` gate had refused.
 - 2026-12-09 [lesson] [Resume a stalled child rather than re-dispatch it](2026-12-09-resume-a-stalled-child.md): `chore-0142`'s fix child finished after a relay.
 - 2026-12-09 [lesson] [The shape read found a reader the exploration did not weigh](2026-12-09-the-shape-read-named-a-reader-nobody-listed.md): the draft publisher, round 9.

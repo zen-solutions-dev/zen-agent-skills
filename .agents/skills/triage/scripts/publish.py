@@ -46,6 +46,7 @@ import contextlib
 import importlib.util
 import io
 import json
+import os
 import posixpath
 import re
 import shutil
@@ -78,6 +79,11 @@ SKIP_NAMES = {"README.md", "_TEMPLATE.md"}
 LINK_RE = re.compile(r"(!?\[[^\]\n]*\]\()([^)\s]+)(\))")
 FENCE_RE = re.compile(r"^ {0,3}(`{3,}|~{3,})")
 SCHEME_RE = re.compile(r"^[A-Za-z][A-Za-z0-9+.-]*:")
+# A `.quests` link read from git's index (`bug-0139`): its exact mode, and how much of its
+# blob is read. The blob's text comes from a clone, so it is compared, never resolved.
+SYMLINK_MODE = "120000"
+LINK_TEXT_LIMIT = 4096
+OBJECT_ID_RE = re.compile(r"^[0-9a-f]{40,64}$")
 
 
 class PublishError(Exception):
@@ -131,6 +137,86 @@ def quests_links_to_tasks(root):
         return False
 
 
+def _git_env():
+    env = dict(os.environ)
+    # The index check only reads: no optional lock, no stat cache rewritten.
+    env["GIT_OPTIONAL_LOCKS"] = "0"
+    return env
+
+
+def _git(root, *args):
+    """Git's stdout as bytes; raises OSError or CalledProcessError, as the caller expects."""
+    return subprocess.run(["git", "-C", str(root), *args], capture_output=True, check=True,
+                          env=_git_env()).stdout
+
+
+def names_the_old_directory(text):
+    """True when a link's text names `.tasks` at the repository root, compared lexically.
+
+    Never resolved or opened: a UNC text resolved on Windows opens a network connection.
+    `.tasks/` and `./.tasks` count; an absolute path or `../elsewhere/.tasks` does not.
+    """
+    if "\0" in text:
+        return False
+    for ending in ("\r\n", "\n", "\r"):
+        if text.endswith(ending):
+            text = text[:-len(ending)]
+            break
+    return posixpath.normpath(text.replace("\\", "/")) == ".tasks"
+
+
+def head_holds_quests(root):
+    """True when `HEAD` holds a `.quests` entry; False without one, or on any git failure.
+
+    Decides the removal advice for a `.quests` link: `git rm .quests` when `HEAD` holds it,
+    `git rm -f .quests` when the link is only staged, since `git rm` refuses an entry whose
+    staged content `HEAD` lacks ("changes staged in the index").
+    """
+    try:
+        return bool(_git(root, "ls-tree", "-z", "HEAD", "--", ".quests"))
+    except (OSError, subprocess.CalledProcessError):
+        return False
+
+
+def index_holds_quests(root):
+    """True when git's index holds an entry at `.quests` itself; False on any git failure."""
+    try:
+        out = _git(root, "ls-files", "-s", "-z", "--", ".quests")
+    except (OSError, subprocess.CalledProcessError):
+        return False
+    return any(entry.partition(b"\t")[2] == b".quests" for entry in out.split(b"\0"))
+
+
+def indexed_quests_link(root):
+    """`(is_link, committed)` for a `.quests` entry git's index holds at mode 120000.
+
+    `is_link` is True only when the entry's blob names `.tasks`. On Windows without the right
+    to make links, git checks such a link out as a plain file holding its text, which
+    `is_symlink()` cannot see (`bug-0139`). Only the indexed blob is read, at most 4 KiB of
+    it, never the working-tree file. `committed` is False when `HEAD` lacks the entry, so the
+    advice says `git rm -f` (`--cached` would leave the plain file on disk, and `git mv` would
+    find its destination taken). Any git failure (not a repository, git missing, a
+    `safe.directory` refusal) reads as no link: the caller runs outside any `try`.
+    """
+    try:
+        sha = None
+        for entry in _git(root, "ls-files", "-s", "-z", "--", ".quests").split(b"\0"):
+            info, _, path = entry.partition(b"\t")
+            fields = info.decode("ascii", "replace").split(" ")
+            if path == b".quests" and len(fields) == 3 and fields[0] == SYMLINK_MODE:
+                sha = fields[1]
+        if sha is None or not OBJECT_ID_RE.match(sha):
+            return False, False
+        if int(_git(root, "cat-file", "-s", sha).strip() or 0) > LINK_TEXT_LIMIT:
+            return False, False
+        data = _git(root, "cat-file", "blob", sha)[:LINK_TEXT_LIMIT]
+        if not names_the_old_directory(data.decode("utf-8", errors="replace")):
+            return False, False
+    except (OSError, ValueError, subprocess.CalledProcessError):
+        return False, False
+    return True, head_holds_quests(root)
+
+
 def read_config(root, validator):
     """`(config, None)` when publishing is on, or `(None, reason)` when it is off.
 
@@ -144,9 +230,18 @@ def read_config(root, validator):
     validator's and sitrep's do, since `git mv .tasks .quests` fails while it is there.
     """
     if quests_links_to_tasks(root):
+        staged_only = index_holds_quests(root) and not head_holds_quests(root)
+        remove = "git rm -f .quests" if staged_only else "git rm .quests"
         return None, (".quests is a link to .tasks/, the tracker's old name, removed in "
-                      "v0.3.0, and is not read; remove the link with git rm .quests, then "
+                      f"v0.3.0, and is not read; remove the link with {remove}, then "
                       "move the directory with git mv .tasks .quests")
+    if not (root / ".quests").is_dir():
+        is_link, committed = indexed_quests_link(root)
+        if is_link:
+            remove = "git rm .quests" if committed else "git rm -f .quests"
+            return None, (".quests is a link to .tasks/, the tracker's old name, removed in "
+                          f"v0.3.0, and is not read; remove the link with {remove}, then "
+                          "move the directory with git mv .tasks .quests")
     if validator is None:
         if (root / ".tasks").is_dir():
             return None, (".tasks/ is the tracker's old name, removed in v0.3.0, and is not "

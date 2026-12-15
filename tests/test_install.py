@@ -3948,3 +3948,267 @@ class RecordFlagTests(_FixtureKit):
                 if result.returncode == 128:
                     self.skipTest(f"not a git checkout: {result.stderr.strip()}")
                 self.assertEqual(0, result.returncode, f"{name} is not gitignored")
+
+
+class RecordWriteFailureTests(_FixtureKit):
+    """bug-0138, item 1: every record-write failure is a `ManifestWriteError` with advice.
+
+    Only the final replace used to turn an `OSError` into one; a failure creating the
+    record's folder, its temporary file, or writing it reached the person as a traceback.
+    """
+
+    def setUp(self):
+        super().setUp()
+        _meta_skill(self.skills, "alpha", "does alpha things when asked")
+        self.default = inst.MANIFEST
+
+    def _beside_the_record(self):
+        return sorted(p.name for p in self.default.parent.iterdir()
+                      if p.name.startswith(self.default.name))
+
+    def _save(self):
+        inst.save_manifest([{"name": "new", "target": str(self.root / "new")}], False)
+
+    def _assert_advised(self, error):
+        message = str(error)
+        self.assertIn(str(self.default), message)
+        self.assertIn("install record", message)
+        self.assertRegex(message, r"(?i)writable")
+        self.assertIsInstance(error.__cause__, OSError)
+        self.assertNotIsInstance(error.__cause__, inst.ManifestWriteError)
+
+    def test_a_failure_to_create_the_temporary_file_is_advised(self):
+        # Tightening 6: a failure of `mkstemp` itself reaches the person as the record
+        # error, never as an UnboundLocalError from the cleanup.
+        disk_full = OSError(28, "No space left on device")
+        with mock.patch.object(inst.tempfile, "mkstemp", side_effect=disk_full):
+            with self.assertRaises(inst.ManifestWriteError) as caught:
+                self._save()
+        self._assert_advised(caught.exception)
+        self.assertIs(caught.exception.__cause__, disk_full)
+        self.assertEqual([], self._beside_the_record())
+
+    def test_a_failure_to_create_the_record_folder_is_advised(self):
+        denied = OSError(28, "No space left on device")
+        with mock.patch.object(inst.Path, "mkdir", side_effect=denied):
+            with self.assertRaises(inst.ManifestWriteError) as caught:
+                self._save()
+        self._assert_advised(caught.exception)
+        self.assertEqual([], self._beside_the_record())
+
+    def test_a_failure_to_write_the_temporary_file_is_advised_and_removes_it(self):
+        real_fdopen = os.fdopen
+
+        class FullDisk:
+            def __init__(self, raw):
+                self.raw = raw
+
+            def __enter__(self):
+                return self
+
+            def __exit__(self, *exc):
+                self.raw.close()
+                return False
+
+            def write(self, data):
+                raise OSError(28, "No space left on device")
+
+        with mock.patch.object(inst.os, "fdopen",
+                               side_effect=lambda h, m: FullDisk(real_fdopen(h, m))):
+            with self.assertRaises(inst.ManifestWriteError) as caught:
+                self._save()
+        self._assert_advised(caught.exception)
+        self.assertEqual([], self._beside_the_record(),
+                         "the temporary file was left beside the record")
+
+    def test_a_failure_of_fdopen_closes_the_raw_handle_and_removes_the_file(self):
+        # Tightening 6: the raw handle is closed, or Windows refuses to remove the file.
+        real_mkstemp = tempfile.mkstemp
+        handles = []
+
+        def recording_mkstemp(*args, **kwargs):
+            handle, name = real_mkstemp(*args, **kwargs)
+            handles.append(handle)
+            return handle, name
+
+        with mock.patch.object(inst.tempfile, "mkstemp", side_effect=recording_mkstemp), \
+                mock.patch.object(inst.os, "fdopen",
+                                  side_effect=OSError(24, "Too many open files")):
+            with self.assertRaises(inst.ManifestWriteError) as caught:
+                self._save()
+        self._assert_advised(caught.exception)
+        self.assertEqual(1, len(handles))
+        with self.assertRaises(OSError, msg="the raw handle was left open"):
+            os.fstat(handles[0])
+        self.assertEqual([], self._beside_the_record(),
+                         "the temporary file was left beside the record")
+
+    def test_a_failed_replace_is_reported_once_not_wrapped_twice(self):
+        # Tightening 7: the replace's own error, with its WinError-based advice, passes
+        # through unchanged.
+        refusal = OSError(13, "being used by another process")
+        refusal.winerror = 32
+        with mock.patch.object(inst.os, "replace", side_effect=refusal), \
+                mock.patch("time.sleep"):
+            with self.assertRaises(inst.ManifestWriteError) as caught:
+                self._save()
+        message = str(caught.exception)
+        self.assertEqual(1, message.count("Could not write the install record"), message)
+        self.assertRegex(message, r"(?i)close whatever holds the file open")
+        self.assertIs(caught.exception.__cause__, refusal)
+        self.assertEqual([], self._beside_the_record())
+
+    def test_an_interrupt_passes_through_unwrapped_and_removes_the_file(self):
+        with mock.patch.object(inst.os, "fdopen", side_effect=KeyboardInterrupt):
+            with self.assertRaises(KeyboardInterrupt):
+                self._save()
+        self.assertEqual([], self._beside_the_record())
+
+    def test_main_reports_a_temporary_file_failure_and_returns_2(self):
+        disk_full = OSError(28, "No space left on device")
+        with mock.patch.object(inst.tempfile, "mkstemp", side_effect=disk_full):
+            code, out = self._call(inst.main, ["--tools", "claude", "--mode", "copy",
+                                               "--profile", "core",
+                                               "--home", str(self.home)])
+        self.assertEqual(2, code, out)
+        self.assertIn("install record", out)
+        self.assertIn(str(self.default), out)
+        self.assertNotIn("Traceback", out)
+        self.assertEqual([], self._beside_the_record())
+
+
+@unittest.skipUnless(SYMLINKS_WORK, "needs symlinks")
+class MovedCheckoutRelinkTests(_FixtureKit):
+    """bug-0138, item 2: a dangling link the record names is relinked by its own text.
+
+    Model: `RenamedSkillTests.test_a_dangling_link_naming_the_recorded_source_is_unedited`.
+    A moved checkout leaves the link dangling; resolving it and resolving the recorded
+    source can give two spellings of one path (an 8.3 short name on Windows), so the
+    link's text, not its resolution, says whether it names the recorded source.
+    """
+
+    def setUp(self):
+        super().setUp()
+        _meta_skill(self.skills, "alpha", "does alpha things when asked")
+        self.src = self.skills / "alpha"
+        self.old = self.root / "old-checkout" / "alpha"
+        self.old.mkdir(parents=True)
+        self.target = self.home / inst.TOOL_SUBPATHS["claude"] / "alpha"
+        self.target.parent.mkdir(parents=True)
+        os.symlink(self.old, self.target, target_is_directory=True)
+        shutil.rmtree(self.old)
+
+    def _entry(self, source, target=None):
+        return {"tool": "claude", "name": "alpha",
+                "target": str(self.target if target is None else target),
+                "mode": "symlink", "source": str(source)}
+
+    @contextlib.contextmanager
+    def _elsewhere(self, text=None):
+        """The dangling target resolves to another spelling; optionally fix its text."""
+        real_resolve = inst.Path.resolve
+        target = os.path.normcase(str(self.target))
+
+        def resolve_elsewhere(path, *args, **kwargs):
+            if os.path.normcase(str(path)) == target:
+                return self.root / "ELSEWHERE" / "alpha"
+            return real_resolve(path, *args, **kwargs)
+
+        with contextlib.ExitStack() as stack:
+            stack.enter_context(mock.patch.object(inst.Path, "resolve", resolve_elsewhere))
+            if text is not None:
+                stack.enter_context(mock.patch.object(inst.os, "readlink",
+                                                      return_value=text))
+            yield
+
+    def _place(self, entries):
+        return inst._place(self.src, self.target, "symlink", False, {"entries": entries})
+
+    def test_a_dangling_link_naming_the_recorded_source_is_relinked(self):
+        with self._elsewhere():
+            status = self._place([self._entry(self.old)])
+        self.assertEqual("relinked", status)
+        self.assertEqual(os.path.normcase(os.path.normpath(os.readlink(self.target))
+                                          .removeprefix("\\\\?\\")),
+                         os.path.normcase(os.path.normpath(str(self.src))))
+
+    def test_an_unresolvable_link_naming_the_recorded_source_is_relinked(self):
+        # Tightening 4 (`chore-0149` item 4, R10-04): the link's text is read before the
+        # `points_to is None` guard, so a link whose resolution fails still matches its
+        # record by text. With the two checks swapped, this is a conflict.
+        real_resolve = inst.Path.resolve
+        target = os.path.normcase(str(self.target))
+
+        def resolve_fails(path, *args, **kwargs):
+            if os.path.normcase(str(path)) == target:
+                raise OSError("cannot resolve the link")
+            return real_resolve(path, *args, **kwargs)
+
+        with mock.patch.object(inst.Path, "resolve", resolve_fails):
+            status = self._place([self._entry(self.old)])
+        self.assertEqual("relinked", status)
+
+    def test_a_link_naming_another_path_stays_a_conflict(self):
+        with self._elsewhere():
+            status = self._place([self._entry(self.root / "someone-else" / "alpha")])
+        self.assertEqual("CONFLICT", status)
+        self.assertTrue(self.target.is_symlink())
+
+    def test_a_link_naming_another_entrys_source_stays_a_conflict(self):
+        # Tightening 1: one entry decides. The entry for this target records one source;
+        # the link's text names the source of a different entry.
+        other_target = self.home / inst.TOOL_SUBPATHS["claude"] / "beta"
+        entries = [self._entry(self.root / "someone-else" / "alpha"),
+                   dict(self._entry(self.old, target=other_target), name="beta")]
+        with self._elsewhere():
+            status = self._place(entries)
+        self.assertEqual("CONFLICT", status)
+
+    def test_a_relative_text_and_source_stay_a_conflict(self):
+        # Tightening 3: a hand-edited relative source cannot match a relative text.
+        relative = os.path.join("old-checkout", "alpha")
+        with self._elsewhere(text=relative):
+            status = self._place([self._entry(relative)])
+        self.assertEqual("CONFLICT", status)
+
+    def test_a_text_with_a_parent_component_stays_a_conflict(self):
+        # Tightening 2: `normpath` collapses `..` lexically; a POSIX kernel resolves it
+        # through a linked directory, so the two can name different places.
+        text = str(self.root / "old-checkout" / "x" / ".." / "alpha")
+        with self._elsewhere(text=text):
+            status = self._place([self._entry(self.old)])
+        self.assertEqual("CONFLICT", status)
+
+
+class LinkTextNamesTests(unittest.TestCase):
+    """bug-0138, items 2 and 3: what `_link_text_names` accepts as naming a source."""
+
+    def _names(self, text, source):
+        with mock.patch.object(inst.os, "readlink", return_value=text):
+            return inst._link_text_names(Path("link"), source)
+
+    def test_a_unc_link_names_its_share_path_on_windows_only(self):
+        # Tightening 5: on Windows `\\?\UNC\` (any case) maps to `\\`; on POSIX a
+        # backslash is a filename character and nothing is mapped.
+        on_windows = os.name == "nt"
+        for prefix in ("\\\\?\\UNC\\", "\\\\?\\unc\\"):
+            with self.subTest(prefix=prefix):
+                self.assertEqual(on_windows,
+                                 self._names(prefix + "srv\\share\\src",
+                                             "\\\\srv\\share\\src"))
+                self.assertFalse(self._names(prefix + "srv\\share\\src",
+                                             "\\\\srv\\other\\src"))
+
+    def test_a_text_with_a_parent_component_never_matches(self):
+        base = os.path.abspath("kit")
+        self.assertFalse(self._names(os.path.join(base, "x", "..", "alpha"),
+                                     os.path.join(base, "alpha")))
+
+    def test_a_relative_text_or_source_never_matches(self):
+        relative = os.path.join("kit", "alpha")
+        self.assertFalse(self._names(relative, relative))
+        self.assertFalse(self._names(os.path.abspath(relative), relative))
+
+    def test_an_absolute_text_naming_the_source_still_matches(self):
+        source = os.path.abspath(os.path.join("kit", "alpha"))
+        self.assertTrue(self._names(source, source))

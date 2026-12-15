@@ -42,8 +42,9 @@ Dated reports about this kit, one per pass. None is loaded into a session unaske
 | [`test suite` flake diagnosis](2026-12-08-test-suite-flake-diagnosis.md) | 2026-12-08 | historical | `chore-0133`'s `systematic-debugging` record: the 2026-12-07 gate failure not reproducible in 11 concurrent runs; its follow-ups became `chore-0135` |
 | [Kit round 8: plan](2026-12-08-kit-r8-plan.md) | 2026-12-08 | historical | The maintainer's answers, children, doors and record for the round that gives each acceptance run its own install home |
 | [Plan F1, slice 1](2026-12-08-plan-f1-first-slice.md) | 2026-12-08 | live | Plan only (`chore-0139`): the loop brief and one by-hand cloud run, `feat-0129` and `feat-0130`, with the maintainer's answers |
-| [Kit round 9: plan](2026-12-09-kit-r9-plan.md) | 2026-12-09 | live | The maintainer's answers, children, doors and record for the round that builds the "Ready to share: v0.3.0" chain |
+| [Kit round 9: plan](2026-12-09-kit-r9-plan.md) | 2026-12-09 | historical | The maintainer's answers, children, doors and record for the round that builds the "Ready to share: v0.3.0" chain |
 | [Xcode agents research](2026-12-09-xcode-research.md) | 2026-12-09 | live | `chore-0145`, research only: which agents Xcode hosts, what they load and from where, whether `install.py` reaches them, and the by-hand Mac checks still owed |
+| [Kit round 10: plan](2026-12-14-kit-r10-plan.md) | 2026-12-14 | live | The maintainer's answers, children, doors and record for the round of the F1 loop brief, install hardening and the hook command shape |
 
 Dogfood records for the Marjana workstreams are under [`2026-11-24-dogfood/`](2026-11-24-dogfood/). Round 2's are under [`2026-11-25-dogfood/`](2026-11-25-dogfood/), and rollout round 3's under [`2026-11-26-dogfood/`](2026-11-26-dogfood/).
 
