@@ -172,7 +172,8 @@ def indexed_quests_link(root):
     to make links, git checks such a link out as a plain file holding its text, which
     `is_symlink()` cannot see (`bug-0139`). Only the indexed blob is read, at most 4 KiB of
     it, never the working-tree file. `committed` is False when `HEAD` lacks the entry, so the
-    advice says `git rm --cached`. Any git failure (not a repository, git missing, a
+    advice says `git rm -f` (`--cached` would leave the plain file on disk, and `git mv` would
+    find its destination taken). Any git failure (not a repository, git missing, a
     `safe.directory` refusal) reads as no link: the caller runs outside any `try`.
     """
     try:
@@ -217,7 +218,7 @@ def read_config(root, validator):
     if not (root / ".quests").is_dir():
         is_link, committed = indexed_quests_link(root)
         if is_link:
-            remove = "git rm .quests" if committed else "git rm --cached .quests"
+            remove = "git rm .quests" if committed else "git rm -f .quests"
             return None, (".quests is a link to .tasks/, the tracker's old name, removed in "
                           f"v0.3.0, and is not read; remove the link with {remove}, then "
                           "move the directory with git mv .tasks .quests")
