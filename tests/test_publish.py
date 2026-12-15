@@ -453,7 +453,8 @@ class OffByDefault(unittest.TestCase):
     def test_indexed_link_texts_that_do_not_name_the_old_directory_are_not_links(self):
         texts = ("/abs/repo/.tasks", "C:/repo/.tasks", "C:\\repo\\.tasks",
                  "\\\\server\\share\\.tasks", "//server/share/.tasks", "../elsewhere/.tasks",
-                 ".tasks\0", ".tasks\0/x", ".tasks\n\n", "", ".tasksx", ".quests")
+                 ".tasks\0", ".tasks\0/x", ".tasks/\0/..", ".tasks\n\n", "", ".tasksx",
+                 ".quests")
         for text in texts:
             with self.subTest(text=text):
                 out = self._off_twice(self._old_tracker_with_quests_entry(text))
