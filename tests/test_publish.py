@@ -449,9 +449,12 @@ class OffByDefault(unittest.TestCase):
             ".tasks", disk_text="../elsewhere/.tasks"))
         self.assert_called_a_link(out)
 
-    def test_a_staged_uncommitted_link_is_removed_from_the_index_only(self):
+    def test_a_staged_uncommitted_link_is_removed_with_force(self):
+        # `--cached` would leave the plain file on disk, and `git mv .tasks .quests` would
+        # then stop with "destination exists"; `-f` removes both the entry and the file.
         out = self._off_twice(self._old_tracker_with_quests_entry(".tasks", commit=False))
-        self.assert_called_a_link(out, remove="git rm --cached .quests")
+        self.assert_called_a_link(out, remove="git rm -f .quests")
+        self.assertNotIn("--cached", out)
 
     def test_a_quests_directory_on_disk_wins_over_the_index(self):
         repo = Repo(extra=ON)
