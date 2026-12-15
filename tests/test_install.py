@@ -4132,6 +4132,22 @@ class MovedCheckoutRelinkTests(_FixtureKit):
                                           .removeprefix("\\\\?\\")),
                          os.path.normcase(os.path.normpath(str(self.src))))
 
+    def test_an_unresolvable_link_naming_the_recorded_source_is_relinked(self):
+        # Tightening 4 (`chore-0149` item 4, R10-04): the link's text is read before the
+        # `points_to is None` guard, so a link whose resolution fails still matches its
+        # record by text. With the two checks swapped, this is a conflict.
+        real_resolve = inst.Path.resolve
+        target = os.path.normcase(str(self.target))
+
+        def resolve_fails(path, *args, **kwargs):
+            if os.path.normcase(str(path)) == target:
+                raise OSError("cannot resolve the link")
+            return real_resolve(path, *args, **kwargs)
+
+        with mock.patch.object(inst.Path, "resolve", resolve_fails):
+            status = self._place([self._entry(self.old)])
+        self.assertEqual("relinked", status)
+
     def test_a_link_naming_another_path_stays_a_conflict(self):
         with self._elsewhere():
             status = self._place([self._entry(self.root / "someone-else" / "alpha")])
