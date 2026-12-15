@@ -165,6 +165,28 @@ def names_the_old_directory(text):
     return posixpath.normpath(text.replace("\\", "/")) == ".tasks"
 
 
+def head_holds_quests(root):
+    """True when `HEAD` holds a `.quests` entry; False without one, or on any git failure.
+
+    Decides the removal advice for a `.quests` link: `git rm .quests` when `HEAD` holds it,
+    `git rm -f .quests` when the link is only staged, since `git rm` refuses an entry whose
+    staged content `HEAD` lacks ("changes staged in the index").
+    """
+    try:
+        return bool(_git(root, "ls-tree", "-z", "HEAD", "--", ".quests"))
+    except (OSError, subprocess.CalledProcessError):
+        return False
+
+
+def index_holds_quests(root):
+    """True when git's index holds an entry at `.quests` itself; False on any git failure."""
+    try:
+        out = _git(root, "ls-files", "-s", "-z", "--", ".quests")
+    except (OSError, subprocess.CalledProcessError):
+        return False
+    return any(entry.partition(b"\t")[2] == b".quests" for entry in out.split(b"\0"))
+
+
 def indexed_quests_link(root):
     """`(is_link, committed)` for a `.quests` entry git's index holds at mode 120000.
 
@@ -192,11 +214,7 @@ def indexed_quests_link(root):
             return False, False
     except (OSError, ValueError, subprocess.CalledProcessError):
         return False, False
-    try:
-        committed = bool(_git(root, "ls-tree", "-z", "HEAD", "--", ".quests"))
-    except (OSError, subprocess.CalledProcessError):
-        committed = False
-    return True, committed
+    return True, head_holds_quests(root)
 
 
 def read_config(root, validator):
@@ -212,8 +230,10 @@ def read_config(root, validator):
     validator's and sitrep's do, since `git mv .tasks .quests` fails while it is there.
     """
     if quests_links_to_tasks(root):
+        staged_only = index_holds_quests(root) and not head_holds_quests(root)
+        remove = "git rm -f .quests" if staged_only else "git rm .quests"
         return None, (".quests is a link to .tasks/, the tracker's old name, removed in "
-                      "v0.3.0, and is not read; remove the link with git rm .quests, then "
+                      f"v0.3.0, and is not read; remove the link with {remove}, then "
                       "move the directory with git mv .tasks .quests")
     if not (root / ".quests").is_dir():
         is_link, committed = indexed_quests_link(root)
