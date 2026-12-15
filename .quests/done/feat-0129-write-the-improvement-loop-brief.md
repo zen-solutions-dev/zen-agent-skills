@@ -2,7 +2,7 @@
 id: feat-0129
 title: Write the improvement loop's brief beside improve-architecture
 type: feat
-status: open
+status: done
 priority: P2
 parent: "ROADMAP Campaign G: rollout (round 8 plan, docs/reviews/2026-12-08-kit-r8-plan.md)"
 depends_on: []
@@ -11,12 +11,13 @@ touched_files:
   - .agents/skills/improve-architecture/references/
   - .agents/skills/improve-architecture/SKILL.md
   - .claude-plugin/
+  - tests/fixtures/supporting-files.txt
 created: 2026-12-14
 ---
 
 ## Problem
 
-Plan F1, slice 1 ([the plan](../docs/reviews/2026-12-08-plan-f1-first-slice.md)) runs the improvement loop once, by hand, from a fresh claude.ai cloud session (`feat-0130`). That session needs a short written brief to follow, and none exists. The maintainer chose on 2026-12-08, through the question picker, where it lives (a reference beside `improve-architecture`'s own, no new skill), how a run recognises a loop pull request (branch prefix `zen/loop-` only, no label), and what the first run covers (the whole repository; build only the top two-way candidate, list every one-way candidate unbuilt).
+Plan F1, slice 1 ([the plan](../../docs/reviews/2026-12-08-plan-f1-first-slice.md)) runs the improvement loop once, by hand, from a fresh claude.ai cloud session (`feat-0130`). That session needs a short written brief to follow, and none exists. The maintainer chose on 2026-12-08, through the question picker, where it lives (a reference beside `improve-architecture`'s own, no new skill), how a run recognises a loop pull request (branch prefix `zen/loop-` only, no label), and what the first run covers (the whole repository; build only the top two-way candidate, list every one-way candidate unbuilt).
 
 ## Scope
 
@@ -38,7 +39,7 @@ Plus **one pointer line** in `improve-architecture`'s `SKILL.md` naming the refe
 - The reference is harness-agnostic (`AGENTS.md` section 5): "list open pull requests" is said in words; a `gh` command may appear only in a clearly labelled optional example.
 - Links resolve where the skill is used: the reference may link files inside `improve-architecture/`, a sibling `SKILL.md` it composes, or `.agents/rules/`, nothing above.
 - House style: no em-dashes, sentence-case headings, no emoji, the maintainer named by role.
-- Read [the plan](../docs/reviews/2026-12-08-plan-f1-first-slice.md) and its parent, Plan F1 (`docs/reviews/2026-11-25-plan-f1-improvement-loop.md`), for the brakes' reasons; do not edit either.
+- Read [the plan](../../docs/reviews/2026-12-08-plan-f1-first-slice.md) and its parent, Plan F1 (`docs/reviews/2026-11-25-plan-f1-improvement-loop.md`), for the brakes' reasons; do not edit either.
 
 ## Acceptance criteria (mechanically verifiable)
 
