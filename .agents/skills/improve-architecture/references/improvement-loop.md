@@ -24,6 +24,7 @@ repository's own conventions. Autonomy follows `A1` to `A11` in
 flowchart LR
   A[Brake check] -- loop PR open --> S[Skip the day, say so]
   A -- last two closed unmerged --> X[Stop and report]
+  A -- loop branch already exists --> S
   A -- clear --> R[improve-architecture, whole repository]
   R --> F{Any two-way candidate?}
   F -- no --> N[No PR, report is the record]
@@ -38,7 +39,7 @@ Before reading any code, list the repository's pull requests whose head branch s
 
 1. **One is open: skip the day.** Say in the final message that an open loop pull request exists,
    name it, and stop. Build nothing, run nothing else, open nothing.
-2. **The last two closed both closed unmerged: stop and report to the person.** Take the two most
+2. **The last two closed loop pull requests were both unmerged: stop and report to the person.** Take the two most
    recently closed loop pull requests. When neither was merged, the person has rejected the loop's
    work twice in a row: build nothing, name both pull requests in the final message, and stop until
    the person says otherwise. Fewer than two closed loop pull requests never trips this brake.
@@ -46,14 +47,18 @@ Before reading any code, list the repository's pull requests whose head branch s
 
 Only when none of these holds does the run go on to section 2.
 
-**Optional, for a harness with the GitHub CLI.** The same lists, by branch prefix:
+**Optional, for a harness with the GitHub CLI.** The same lists, filtered by head branch on the
+server:
 
 ```bash
-gh pr list --state open --json number,headRefName --jq '.[] | select(.headRefName | startswith("zen/loop-"))'
-gh pr list --state closed --limit 50 --json number,headRefName,closedAt,mergedAt --jq '[.[] | select(.headRefName | startswith("zen/loop-"))] | sort_by(.closedAt) | reverse | .[:2]'
+gh pr list --state open --search "head:zen/loop-" --json number,headRefName --jq '.[] | select(.headRefName | startswith("zen/loop-"))'
+gh pr list --state closed --search "head:zen/loop-" --limit 1000 --json number,headRefName,closedAt,mergedAt --jq '[.[] | select(.headRefName | startswith("zen/loop-"))] | sort_by(.closedAt) | reverse | .[:2]'
 ```
 
-A closed pull request whose `mergedAt` is null closed unmerged.
+The search narrows the listing on the server; the `startswith` filter stays the test. The closed
+listing must cover every closed loop pull request, so the two most recent are found however many
+other pull requests closed after them: when the count could reach the limit, raise it. A closed pull
+request whose `mergedAt` is null closed unmerged.
 
 ## 2. The scope and the two-way filter
 
@@ -71,7 +76,9 @@ Then classify every candidate's door from the list in guard 2, never from its si
   script's command line);
 - publish a package, tag or release, send a message, or destroy a resource;
 - change permissions, secrets, CI or hook configuration;
-- change an approved spec, or the acceptance command or any check or test it runs;
+- change an approved spec, or the acceptance command or a check it runs: edit, delete, skip or
+  loosen an existing test, fixture or gate. Adding a new test beside the change is not a change to
+  the checks;
 - need a quest that would be declared `mode: hitl`.
 
 Anything else, with no doubt left, is **two-way**. Record for each candidate the guard 2 item that
@@ -86,14 +93,22 @@ report (section 5) in the final message as the run's record.
 
 ## 3. The build path
 
+**A missing build skill stops the run.** Before building, check that each skill this section names,
+`new-quest`, `tdd`, `house-review` and `pr-describe`, is installed where the run happens. When any
+is not, build nothing: create no branch, open no pull request, and stop with a report naming the
+missing skill.
+
 Build the chosen candidate with these skills, in this order, each read and followed in full:
 
 1. `new-quest`: write the candidate as one quest file in the
    repository's tracker, `mode: afk`, its acceptance the repository's acceptance command. When
    `new-quest` would mark it `mode: hitl`, the candidate was one-way after all: return to section 2,
    list it as one-way, and take the next two-way candidate, or none.
-2. `tdd`: build the change test-first. A change with no behaviour to drive
-   (documentation alone) skips this step and says so.
+2. `tdd`: build the change test-first. The tests it writes are new tests beside the change, which
+   section 2 does not count as a change to the checks. A step that would edit, delete, skip or
+   loosen an existing test, fixture or gate makes the candidate one-way: stop the build, open no
+   pull request, and report it. A change with no behaviour to drive (documentation alone) skips
+   this step and says so.
 3. **The repository's acceptance command**, as its `docs/agents/zen.md` names it under `acceptance`,
    or as its agent-instructions file names it. Run it on the branch head; on a failure, fix and
    re-run, and when it still fails, open no pull request and report the failure.
