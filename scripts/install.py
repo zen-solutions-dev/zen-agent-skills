@@ -493,19 +493,43 @@ def save_manifest(entries, dry):
     # parse is read as empty (see `load_manifest`), so a torn in-place write could erase
     # every other installation the record names; a run interrupted here leaves the old
     # record whole instead. Same directory, so the replace never crosses a filesystem.
+    #
+    # Every step can fail, not only the replace (bug-0138): the folder, the temporary file
+    # and the write each raise `OSError` on a full disk or a read-only directory, and each
+    # becomes the same `ManifestWriteError` the replace raises, so `main()` reports it with
+    # advice instead of a traceback. The replace's own error passes through unwrapped, its
+    # WinError-based advice kept. `temporary` stays None until `mkstemp` returns, so a
+    # failure of `mkstemp` itself is never masked by the cleanup. An interrupt is not an
+    # `OSError`: it is cleaned up after and re-raised as it came.
     data = json.dumps({"entries": entries}, indent=2).encode("utf-8")
-    MANIFEST.parent.mkdir(parents=True, exist_ok=True)
-    handle, temporary = tempfile.mkstemp(prefix=MANIFEST.name + ".", suffix=".tmp",
-                                         dir=str(MANIFEST.parent))
+    temporary = None
     try:
-        with os.fdopen(handle, "wb") as out:
-            out.write(data)
-        _replace_record(temporary)
-    except BaseException:
         try:
-            os.unlink(temporary)
-        except OSError:
-            pass
+            MANIFEST.parent.mkdir(parents=True, exist_ok=True)
+            handle, temporary = tempfile.mkstemp(prefix=MANIFEST.name + ".",
+                                                 suffix=".tmp", dir=str(MANIFEST.parent))
+            try:
+                out = os.fdopen(handle, "wb")
+            except BaseException:
+                # The raw handle is still open, and Windows will not remove an open file.
+                try:
+                    os.close(handle)
+                except OSError:
+                    pass
+                raise
+            with out:
+                out.write(data)
+            _replace_record(temporary)
+        except ManifestWriteError:
+            raise
+        except OSError as exc:
+            raise _record_write_error(exc) from exc
+    except BaseException:
+        if temporary is not None:
+            try:
+                os.unlink(temporary)
+            except OSError:
+                pass
         raise
 
 
@@ -536,12 +560,17 @@ def _replace_record(temporary):
         except OSError as exc:
             retry = getattr(exc, "winerror", None) in _REPLACE_RETRY_ERRORS
             if not retry or attempt + 1 == _REPLACE_ATTEMPTS:
-                raise ManifestWriteError(
-                    f"Could not write the install record at {MANIFEST}: {exc}. The "
-                    f"previous record, if there was one, is unchanged, so this run's "
-                    f"changes on disk are not recorded in it. "
-                    f"{_record_write_advice(exc)}") from exc
+                raise _record_write_error(exc) from exc
             time.sleep(_REPLACE_PAUSE)
+
+
+def _record_write_error(exc) -> ManifestWriteError:
+    """The error a failed record write raises: the record, the cause, and the advice."""
+    return ManifestWriteError(
+        f"Could not write the install record at {MANIFEST}: {exc}. The "
+        f"previous record, if there was one, is unchanged, so this run's "
+        f"changes on disk are not recorded in it. "
+        f"{_record_write_advice(exc)}")
 
 
 def _record_write_advice(exc) -> str:
@@ -1208,6 +1237,12 @@ def _link_text_names(target: Path, source) -> bool:
     for a dangling link: on Windows, where a path may carry a short (8.3) name, resolving a
     link whose source is gone and resolving the recorded source can give two spellings of
     one path (round 9's CI, PR #129). False when either side cannot be read.
+
+    Narrowed by bug-0138, because a relink trusts this answer: both sides must be absolute
+    (a relative text, or a hand-edited relative source, never matches), and a text holding
+    a `..` component never matches, since `normpath` collapses it lexically while a POSIX
+    kernel resolves it through a linked directory. On Windows a long-path UNC text (the
+    long-path marker, then `UNC`, in any case) is read as the server share path it names.
     """
     if not source:
         return False
@@ -1215,8 +1250,15 @@ def _link_text_names(target: Path, source) -> bool:
         text = os.readlink(target)
     except (OSError, ValueError):
         return False
-    if text.startswith("\\\\?\\"):
+    if os.name == "nt" and text[:8].upper() == "\\\\?\\UNC\\":
+        text = "\\\\" + text[8:]
+    elif text.startswith("\\\\?\\"):
         text = text[4:]
+    if not (os.path.isabs(text) and os.path.isabs(str(source))):
+        return False
+    separators = os.sep + (os.altsep or "")
+    if ".." in re.split(f"[{re.escape(separators)}]", text):
+        return False
 
     def norm(path: str) -> str:
         return os.path.normcase(os.path.normpath(path))
@@ -1230,12 +1272,18 @@ def _recorded_link(target: Path, points_to, manifest) -> bool:
     Both halves are needed. The record alone would let a person's link, made after this
     tool's was removed by hand, be repointed; the destination alone cannot be judged
     without the record, because a moved checkout leaves a link to a source that is gone.
+
+    One entry decides (bug-0138): the entry that names this target must also hold the
+    source the link names, either by the link's own text, read first because a dangling
+    link may resolve to nothing or to another spelling of the path, or by resolving.
     """
-    if points_to is None:
-        return False
     for entry in manifest["entries"]:
         if entry.get("target") and _canon(entry["target"]) == _canon(target) \
                 and entry.get("source"):
+            if _link_text_names(target, entry.get("source")):
+                return True
+            if points_to is None:
+                continue
             try:
                 if Path(entry.get("source")).resolve() == points_to:
                     return True
