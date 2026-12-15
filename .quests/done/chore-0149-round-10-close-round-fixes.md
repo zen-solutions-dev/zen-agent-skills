@@ -2,7 +2,7 @@
 id: chore-0149
 title: Round 10's close-round fixes to the loop brief, the publisher, two test gaps and the hook rationale
 type: chore
-status: open
+status: done
 priority: P2
 parent: "ROADMAP Campaign A item 11: Ready to share v0.3.0"
 depends_on: []
@@ -36,6 +36,8 @@ Round 10's one close review (2026-12-14, `740159d..ce08faa`, recorded in the rou
 9. **R10-14, two wording fixes.** `improve-architecture/SKILL.md`'s pointer line is two imperatives joined by a comma; make it one correct sentence. The brief's "The last two closed both closed unmerged" repeats "closed".
 
 Regenerate `.claude-plugin/` with `python scripts/build-adapters.py --marketplace` in the same commit as any change under `.agents/skills/improve-architecture/`.
+
+10. **D10-01, added by the orchestrator's relay on 2026-12-14** from the round's doc-sync pass: `improve-architecture`'s `SKILL.md` said, unqualified, "It reports and proposes. It refactors nothing."; scope that sentence to the skill as a person runs it, leaving the frontmatter `description` as it is.
 
 **Out of scope:** `scripts/install.py`, `.agents/rules/`, any spec, `CHANGELOG.md`, `ROADMAP.md`, the round plan, any closed quest file, and every other path. A finding you think needs a path outside these goes under "Notes for integration".
 

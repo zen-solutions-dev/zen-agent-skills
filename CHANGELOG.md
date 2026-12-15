@@ -88,6 +88,7 @@ Contents, derived from the task log (2026-07-23 to 2026-07-29, now in [`docs/his
 
 ## Task log
 
+- [x] (2026-12-14) Closed [`chore-0149`](.quests/done/chore-0149-round-10-close-round-fixes.md): round 10's close fixes: the loop brief takes the settled guard 2 reading and stops on a missing skill, a staged on-disk link gets `git rm -f`, two test gaps closed, the hook rationale says only what was measured.
 - [x] (2026-12-14) Closed [`bug-0139`](.quests/done/bug-0139-the-triage-publisher-misses-a-quests-link-checked-out-as-a-file.md): the draft `triage` publisher names a `.quests` link to `.tasks/` that Windows checked out as a plain file, reading git's index lexically, bounded and fail-closed; a staged link gets `git rm -f`.
 - [x] (2026-12-14) Closed [`bug-0138`](.quests/done/bug-0138-three-install-record-and-link-path-defects.md): `install.py` advises on every record-write failure, relinks a moved checkout's dangling link when its own text names the source of the same record entry (absolute, no `..`), and reads a long-path UNC link on Windows.
 - [x] (2026-12-14) Closed [`chore-0084`](.quests/done/chore-0084-the-hook-registration-path-form-must-survive-cmd-exe.md) by the maintainer's decision: the hook command stays relative; the rationale records its project-root assumption and two residual cases.
