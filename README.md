@@ -43,6 +43,12 @@ Cursor, VS Code or Copilot, and Codex use project-level adapters instead, and na
 
 `v0.2.0` was tagged on 2026-11-25 and carries the two Marjana rounds below. What has landed since, newest first, goes into the next release, cut on the maintainer's go as [`docs/RELEASING.md`](docs/RELEASING.md) describes.
 
+Kit round 10 (2026-12-14), planned in [the round 10 plan](docs/reviews/2026-12-14-kit-r10-plan.md):
+
+- **Install errors that always say what to check.** A failure creating the install record's folder, its temporary file, or writing it now gets the same advice and exit code 2 as a failed final replace, instead of a traceback.
+- **A moved checkout's links are relinked.** When the kit's checkout moves, `install.py` now relinks a placed link whose own text names the source the install record holds for it, rather than calling it a conflict; a link it did not place is still left alone.
+- **The improvement loop's brief.** `improve-architecture` gains a reference an unattended run follows: check the brakes, build only the top two-way candidate, and open one draft pull request. Nothing schedules it yet.
+
 Kit round 9 (2026-12-09), planned in [the round 9 plan](docs/reviews/2026-12-09-kit-r9-plan.md):
 
 - **A breaking change for adopters: the old names are gone.** v0.2.0 warned on `.tasks/`, `tracker: tasks` and the skill name `new-task`; this release refuses each, with a message naming the fix. Rename the directory with `git mv .tasks .quests`, set `tracker: quests` in `docs/agents/zen.md`, and install with `--skills new-quest`. `sitrep` and the `triage` publisher no longer read `.tasks/`, and an install run keeps a `new-task` copy you edited rather than deleting it.
