@@ -357,6 +357,29 @@ class OffByDefault(unittest.TestCase):
             self.assertEqual(code, 1 if args else 0)
         self.assertEqual(gh.calls, [])
 
+    def test_a_staged_uncommitted_quests_link_on_disk_is_removed_with_force(self):
+        # `chore-0149` item 3 (R10-03): a link staged but not in `HEAD` makes `git rm .quests`
+        # refuse ("changes staged in the index"), so the on-disk branch advises `-f`, as the
+        # index branch does.
+        repo = Repo(extra=ON)
+        self.addCleanup(repo.close)
+        (repo.root / ".quests").rename(repo.root / ".tasks")
+        try:
+            (repo.root / ".quests").symlink_to(".tasks", target_is_directory=True)
+        except (OSError, NotImplementedError):
+            self.skipTest("this system cannot make a directory link")
+        repo.write(".tasks/feat-0001-a.md", quest("feat-0001"))
+        subprocess.run(["git", "-C", str(repo.root), "add", ".quests"], check=True)
+        gh = FakeGitHub()
+        for args in ([], ["--apply"]):
+            code, out = repo.run(*args, runner=gh)
+            self.assertIn("Publishing is off", out)
+            self.assertIn("link", out)
+            self.assertIn("git rm -f .quests", out)
+            self.assertLess(out.index("git rm -f .quests"), out.index("git mv .tasks .quests"))
+            self.assertEqual(code, 1 if args else 0)
+        self.assertEqual(gh.calls, [])
+
     # `bug-0139`: on Windows without the right to make links, git checks a tracked `.quests`
     # link out as a plain file holding the target's text. The publisher reads git's index for
     # it (mode 120000), lexically, never resolving or opening the text as a path. Each entry
