@@ -87,6 +87,28 @@ Bash, from a working directory other than the project:
 
 The build half goes out as an `afk` child with this decision in its brief.
 
+## Decisions
+
+Recorded 2026-12-14 from the round 10 shape read, measured on Windows through `cmd.exe` and Git
+Bash from a working directory other than the project.
+
+- **Chosen: keep the relative command.** It exits 0 from the project root and 2 from another
+  directory under both shells; at `SessionStart` with matcher `startup` the working directory is
+  the launch directory, and the hook takes the project root from its payload's `cwd`. It adds no
+  execution surface and is correct in a worktree. `.claude/settings.json` and `tests/test_hooks.py`
+  are left unchanged; the assumption and its two residual cases are recorded in
+  `docs/rationale/agents-md.md`.
+- **Rejected: a Python one-liner reading `CLAUDE_PROJECT_DIR`.** It runs from any directory under
+  both shells, but `python -c` put the working directory on `sys.path` and a planted `json.py` was
+  imported, so it needs `-I`; in a worktree the variable names the main checkout and would run
+  another checkout's hook; a hybrid trying the working directory first is about 450 characters;
+  with the variable unset, from another directory, it exits 1.
+- **Rejected: two registrations, or a launcher.** Two registrations fire twice and fail
+  `test_the_committed_file_registers_exactly_one_hook`; a launcher must itself be found by path,
+  which is the same problem.
+- Also measured: the `$CLAUDE_PROJECT_DIR` form exits 2 under `cmd.exe` and 0 under Git Bash, so
+  the original criterion 2 would have discriminated the test's shell rather than the harness's.
+
 ## Risks and rollback
 
 The risk is the one `bug-0050` recorded: a registration that looks right, exits non-zero or
