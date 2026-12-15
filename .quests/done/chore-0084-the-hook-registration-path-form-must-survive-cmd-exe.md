@@ -39,6 +39,9 @@ The item is also blocked by `touched_files`: any prefix form trips
 
 ## Scope
 
+(Overtaken 2026-12-14 by the maintainer's decision below: the command was kept, so neither it nor
+`tests/test_hooks.py` changed; the rewritten acceptance criteria are the contract. Kept as written.)
+
 Choose and apply a command shape for the committed registration that is working-directory
 independent **and** survives `cmd.exe`, then make `tests/test_hooks.py` assert that property
 rather than merely tolerate the new form.
@@ -116,7 +119,8 @@ silently does nothing, and reports no error at session start. Any change here mu
 running the committed command through the platform default shell, not by reading it.
 
 Rollback is reverting `.claude/settings.json` to the relative form, which is known-good on all
-three platforms.
+three platforms. (Overtaken 2026-12-14: `.claude/settings.json` did not change; rolling back the
+decision record is reverting `docs/rationale/agents-md.md` and this file.)
 
 ## Acceptance criteria (mechanically verifiable)
 
