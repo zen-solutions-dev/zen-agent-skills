@@ -88,6 +88,7 @@ Contents, derived from the task log (2026-07-23 to 2026-07-29, now in [`docs/his
 
 ## Task log
 
+- [x] (2026-12-14) Closed [`bug-0138`](.quests/done/bug-0138-three-install-record-and-link-path-defects.md): `install.py` advises on every record-write failure, relinks a moved checkout's dangling link when its own text names the source of the same record entry (absolute, no `..`), and reads a long-path UNC link on Windows.
 - [x] (2026-12-14) Closed [`chore-0084`](.quests/done/chore-0084-the-hook-registration-path-form-must-survive-cmd-exe.md) by the maintainer's decision: the committed hook command stays relative; the rationale records that it assumes a project-root start, that the hook reads the root from its payload's `cwd`, and two residual cases.
 - [x] (2026-12-14) Closed [`feat-0129`](.quests/done/feat-0129-write-the-improvement-loop-brief.md): the improvement loop's brief, a reference beside `improve-architecture`: the brake check, the two-way filter from `A8` guard 2, the build path, the `zen/loop-<date>` branch, the report, the scheduled prompt.
 - [x] (2026-12-09) Closed [`chore-0148`](.quests/done/chore-0148-round-9-close-round-fixes.md): round 9's close-round fixes: the `new-task` refusal suggests the whole `--skills` list, `sitrep` names a `.quests` link only when it is one, the publisher names it, and guide and spec wording.

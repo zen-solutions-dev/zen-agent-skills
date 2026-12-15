@@ -2,7 +2,7 @@
 id: bug-0138
 title: Give advice on every record-write failure, relink a moved checkout's link by its text, and read a UNC link
 type: bug
-status: open
+status: done
 priority: P2
 parent: "ROADMAP Campaign A item 11: Ready to share v0.3.0"
 depends_on: []
@@ -15,7 +15,7 @@ created: 2026-12-14
 
 ## Problem
 
-Three defects round 9's verifiers and review left in [`install.py`](../scripts/install.py), each re-read at `740159d` on 2026-12-14 by an exploration child and spot-checked by the orchestrator:
+Three defects round 9's verifiers and review left in [`install.py`](../../scripts/install.py), each re-read at `740159d` on 2026-12-14 by an exploration child and spot-checked by the orchestrator:
 
 1. **A record-write failure with no advice.** `save_manifest` creates the record's folder (`MANIFEST.parent.mkdir`, about line 497), the temporary file (`tempfile.mkstemp`, about 498) and writes it (about 501). Only the final replace (`_replace_record`) turns an `OSError` into `ManifestWriteError` with `_record_write_advice`; an `OSError` from the folder, the temporary file or the write propagates bare, so `main()` does not catch it and the person sees a traceback with no advice.
 2. **A moved checkout's link is refused.** `_place` (about 1128) compares `target.resolve()` with `src.resolve()`, and `_recorded_link` (about 1227) compares the recorded source's `resolve()` with that. For a dangling link (the old checkout moved, which is exactly when a relink is needed) the two spellings of one path can differ (a Windows 8.3 short name against the long name), so a link the record names is reported as `CONFLICT`. Round 9 fixed the same class for the unedited check (`_link_text_names`, commits `208d402` and `536b496`); `_place`'s relink path does not use it.
