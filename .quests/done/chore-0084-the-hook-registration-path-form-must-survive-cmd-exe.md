@@ -2,14 +2,14 @@
 id: chore-0084
 title: The prescribed $CLAUDE_PROJECT_DIR hook registration is inert under cmd.exe, so item 3 of chore-0038 needs a different command shape
 type: chore
-status: open
+status: done
 priority: P2
 parent: "ROADMAP Campaign A: broadly shareable (the public kit)"
 depends_on: []
 mode: afk
 touched_files:
   - docs/rationale/agents-md.md
-  - .quests/chore-0084-the-hook-registration-path-form-must-survive-cmd-exe.md
+  - .quests/done/chore-0084-the-hook-registration-path-form-must-survive-cmd-exe.md
 created: 2026-08-31
 ---
 
@@ -120,7 +120,7 @@ three platforms.
 
 ## Acceptance criteria (mechanically verifiable)
 
-Rewritten on 2026-12-14 for the shape the maintainer chose (below); the original criteria 1 and 2
+Rewritten on 2026-12-14 for the shape the maintainer chose (above); the original criteria 1 and 2
 asked for a command that runs from any working directory, which the chosen shape does not.
 
     python scripts/run-checks.py
